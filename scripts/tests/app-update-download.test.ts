@@ -66,3 +66,9 @@ assert.ok(updaterJava.includes('startsWith("https://")'), "the updater must only
 assert.ok(updaterJava.includes("application/vnd.android.package-archive") && updaterJava.includes("FileProvider"), "the updater must hand the APK to the system installer through the FileProvider");
 assert.ok(checker.includes("ZikrUpdater") && checker.includes("openExternalUrl"), "the banner must use the in-app updater and keep the browser download as fallback");
 assert.ok(checker.includes("resolveAndroidApkDownloadUrl"), "the update URL must stay validated to the app origin");
+
+const releasePage = readFileSync("src/app/admin/release/page.tsx", "utf8");
+assert.ok(
+  releasePage.includes("operationTagIsPublished") && releasePage.includes('status: "published"'),
+  "a release already published on GitHub must not keep the admin release page blocked as signing/building",
+);

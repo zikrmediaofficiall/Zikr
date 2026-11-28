@@ -57,7 +57,22 @@ export default async function AdminReleasePage({
     getAndroidReleaseSigningPreflightStatus().catch(() => null),
   ]);
 
-  const operation = (operationRows?.[0]?.value ?? null) as Operation | null;
+  const storedOperation = (operationRows?.[0]?.value ?? null) as Operation | null;
+  // A release that is already published on GitHub is finished, even when the
+  // stored operation still says signing/building (the publisher runs outside the
+  // admin and cannot update this row). Treat it as published so it never blocks
+  // the next release.
+  const operationTagIsPublished = Boolean(
+    storedOperation?.tag &&
+      latestAndroidRelease?.tag_name === storedOperation.tag &&
+      latestAndroidRelease?.draft !== true,
+  );
+  const operation: Operation | null =
+    storedOperation &&
+    (storedOperation.status === "signing" || storedOperation.status === "building") &&
+    operationTagIsPublished
+      ? { ...storedOperation, status: "published" }
+      : storedOperation;
   const params = await searchParams;
   const operationStartedAt = Date.parse(operation?.startedAt ?? "");
   const operationIsActive = Boolean(
