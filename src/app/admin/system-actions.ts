@@ -2,6 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireAdminPermission, requireAnyAdminPermission } from "@/features/admin/services/admin";
 import { requireAdminStepUp } from "@/features/admin/services/security";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
@@ -262,28 +263,32 @@ export async function markAdminNotificationsReadAction() {
 }
 
 
+const DEFAULT_CUSTOM_SPACE_BY_VARIANT = {
+  wan2_2_fast: "zerogpu-aoti/wan2-2-fp8da-aoti-faster",
+  ltx_fast: "Lightricks/ltx-video-distilled",
+} as const;
+
 export async function saveCustomVideoSpacesAction(formData: FormData) {
   const profile = await requireAdminStepUp("system.manage", "/admin/video/visuals");
   const entries: Array<{ space: string; variant: "wan2_2_fast" | "ltx_fast"; enabled: true }> = [];
   const seen = new Set<string>();
+  let invalid: "space" | "variant" | "duplicate" | null = null;
 
-  for (let index = 1; index <= 5; index += 1) {
+  for (let index = 1; index <= 5 && !invalid; index += 1) {
     const enabled = formData.get("enabled_" + index) === "true";
-    const space = String(formData.get("space_" + index) ?? "").trim();
+    const rawSpace = String(formData.get("space_" + index) ?? "").trim();
     const variant = String(formData.get("variant_" + index) ?? "wan2_2_fast").trim();
     if (!enabled) continue;
-    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(space)) {
-      throw new Error("معرّف Hugging Face Space يجب أن يكون بالشكل owner/space.");
-    }
-    if (variant !== "wan2_2_fast" && variant !== "ltx_fast") {
-      throw new Error("نوع محول الفيديو غير مدعوم.");
-    }
-    if (seen.has(space.toLowerCase())) {
-      throw new Error("لا يمكن إضافة Space نفسها أكثر من مرة.");
-    }
+    if (variant !== "wan2_2_fast" && variant !== "ltx_fast") { invalid = "variant"; break; }
+    // An enabled row with an empty name uses the public free default for its adapter.
+    const space = rawSpace || DEFAULT_CUSTOM_SPACE_BY_VARIANT[variant];
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(space)) { invalid = "space"; break; }
+    if (seen.has(space.toLowerCase())) { invalid = "duplicate"; break; }
     seen.add(space.toLowerCase());
     entries.push({ space, variant, enabled: true });
   }
+  // Show a readable message on the page instead of crashing the admin module.
+  if (invalid) redirect("/admin/video/visuals?spaceError=" + invalid);
 
   await supabaseServerAdminRequest("/rest/v1/admin_settings?on_conflict=key", {
     method: "POST",

@@ -24,7 +24,8 @@ const PROVIDER_LABELS: Partial<Record<VideoProviderName, string>> = {
   hf_custom_5: "Hugging Face · Custom Space 5",
 };
 
-export default async function VideoFactoryVisualsPage() {
+export default async function VideoFactoryVisualsPage({ searchParams }: { searchParams?: Promise<{ spaceError?: string }> }) {
+  const spaceError = (await searchParams)?.spaceError;
   const admin = await requireAdminPermission("video.manage");
   const canManageCustomSpaces = hasAdminPermission(admin.role, "system.manage");
   const adminSettings = await getAdminSettings();
@@ -50,6 +51,11 @@ export default async function VideoFactoryVisualsPage() {
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
+      {spaceError ? (
+        <p role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
+          {spaceError === "duplicate" ? "لا يمكن إضافة Space نفسها أكثر من مرة." : spaceError === "variant" ? "نوع محول الفيديو غير مدعوم." : "معرّف Space يجب أن يكون بالشكل owner/space. لم يُحفظ أي تغيير."}
+        </p>
+      ) : null}
       <header className="space-y-2">
         <Link href="/admin/video" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مصنع الفيديو</Link>
         <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">VIDEO FACTORY / VISUAL PROVIDERS</p>
