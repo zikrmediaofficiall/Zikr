@@ -42,7 +42,7 @@ export default async function VideoFactoryDashboardPage() {
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["طلبات الفيديو النشطة", videoPending, videoFailures === null ? "تعذر قراءة الطابور" : videoFailures ? "يوجد فشل يحتاج مراجعة" : "لا يوجد فشل مرئي", videoFailures ? "danger" : videoFailures === null ? "neutral" : "success"],
-          ["التشغيل الداخلي", "نشط", "التوليد داخل ZIKR، ثم النشر للموقع والمنصات بعد اجتياز QA", "neutral"],
+          ["التشغيل الداخلي", videoPending === null ? null : "متاح", "التوليد داخل ZIKR، ثم النشر للموقع والمنصات بعد اجتياز QA", "neutral"],
           ["المسودات والمراجعة", metricValue("drafts"), "محتوى يحتاج قرارًا تحريريًا", "warning"],
           ["تدقيق الإدارة", metricValue("auditFailures"), "آخر 12 عملية مدققة", "neutral"],
         ].map(([label, value, note, tone]) => (
@@ -54,10 +54,20 @@ export default async function VideoFactoryDashboardPage() {
                 : "border-brand-gold/10 bg-black/15"
           }`}>
             <p className="text-xs text-brand-cream/40">{label}</p>
-            <p className="mt-2 text-3xl font-bold text-brand-gold">{typeof value === "number" ? value.toLocaleString("ar-EG-u-nu-latn") : "غير متاح"}</p>
+            <p className="mt-2 text-3xl font-bold text-brand-gold">{typeof value === "number" ? value.toLocaleString("ar-EG-u-nu-latn") : typeof value === "string" ? value : "غير متاح"}</p>
             <p className="mt-1 text-xs text-brand-cream/35">{note}</p>
           </div>
         ))}
+      </section>
+
+      <section className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-brand-gold">اعتماد الفيديو يدويًا</h2>
+            <p className="mt-1 text-sm leading-7 text-brand-cream/55">راجع الفيديو المكتمل، أكمل فحوص المصدر والصوت والصورة والترجمة والحقوق، ثم اعتمده للنشر. لا يُعتمد أي فيديو تلقائيًا من هذا الزر.</p>
+          </div>
+          <Link href="/admin/video/review" className="rounded-xl bg-brand-gold px-5 py-2.5 text-sm font-bold text-black hover:opacity-90">اعتماد</Link>
+        </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
