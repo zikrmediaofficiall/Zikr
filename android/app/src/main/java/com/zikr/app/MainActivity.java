@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(BrowserPlugin.class);
+        registerPlugin(ZikrUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
 
         if (getBridge() == null) return;

@@ -24,7 +24,18 @@ type VersionResponse = {
   name: string;
 };
 
-type UpdateWindow = Window & { zikrNative?: NativeFacade };
+type UpdaterPlugin = {
+  downloadAndInstall: (options: { url: string }) => Promise<{ status: string }>;
+  addListener?: (
+    event: "progress",
+    handler: (data: { percent: number }) => void,
+  ) => Promise<{ remove: () => Promise<void> }> | { remove: () => void };
+};
+
+type UpdateWindow = Window & {
+  zikrNative?: NativeFacade;
+  Capacitor?: { Plugins?: { ZikrUpdater?: UpdaterPlugin } };
+};
 
 function versionParts(value: string) {
   return value
@@ -50,6 +61,8 @@ export function AppUpdateChecker() {
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [percent, setPercent] = useState<number | null>(null);
+  const [needsPermission, setNeedsPermission] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,7 +131,25 @@ export function AppUpdateChecker() {
         update.apkUrl,
         window.location.origin,
       );
-      await native.openExternalUrl(downloadUrl);
+      const updater = (window as UpdateWindow).Capacitor?.Plugins?.ZikrUpdater;
+      if (updater) {
+        // In-app download and install. Android still shows its own confirmation.
+        setNeedsPermission(false);
+        setPercent(0);
+        const listener = await updater.addListener?.("progress", data =>
+          setPercent(data.percent),
+        );
+        try {
+          const result = await updater.downloadAndInstall({ url: downloadUrl });
+          if (result.status === "needs-permission") setNeedsPermission(true);
+        } finally {
+          await listener?.remove();
+          setPercent(null);
+        }
+      } else {
+        // Older app builds have no in-app installer: open the download instead.
+        await native.openExternalUrl(downloadUrl);
+      }
     } catch (error) {
       console.warn("[app-update] failed to open APK URL", error);
       setOpenError(true);
@@ -144,6 +175,16 @@ export function AppUpdateChecker() {
           الإصدار {update.version} متاح الآن مع تحسينات وإصلاحات جديدة. اضغط
           «تحديث الآن» لتنزيل النسخة الرسمية.
         </p>
+        {needsPermission && (
+          <p className="text-sm text-brand-gold" role="status">
+            اسمح لتطبيق ذِكر بتثبيت التحديثات من شاشة الإعدادات التي فُتحت، ثم ارجع واضغط «تحديث الآن» مرة أخرى.
+          </p>
+        )}
+        {percent !== null && (
+          <p className="text-sm text-brand-cream/75" role="status">
+            جارٍ تنزيل التحديث... {percent}%
+          </p>
+        )}
         {openError && (
           <p className="text-sm text-red-200" role="alert">
             تعذر فتح تنزيل التحديث داخل التطبيق. استخدم{" "}
@@ -166,7 +207,7 @@ export function AppUpdateChecker() {
             disabled={opening}
             aria-busy={opening}
           >
-            {opening ? "جارٍ فتح التحديث..." : "تحديث الآن"}
+            {opening ? "جارٍ تنزيل التحديث..." : "تحديث الآن"}
           </button>
           <button
             type="button"
