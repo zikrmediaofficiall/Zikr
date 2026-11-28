@@ -458,7 +458,7 @@ async function inspectStuckAndroidRelease(tag: string, commitSha: string) {
  * with a different or unverifiable target are never removed.
  */
 export async function recreateStuckAndroidRelease(tag: string, commitSha: string) {
-  if (!/^v\\d+\\.\\d+\\.\\d+$/.test(tag) || !/^[0-9a-f]{40}$/.test(commitSha)) {
+  if (!/^v\d+\.\d+\.\d+$/.test(tag) || !/^[0-9a-f]{40}$/.test(commitSha)) {
     throw new Error("بيانات استرداد إصدار Android غير صالحة.");
   }
 
