@@ -806,3 +806,29 @@ export async function prepareAndroidRelease() {
     notes,
   };
 }
+
+
+/**
+ * Publishes the draft release assets for an already signed tag. The publisher
+ * workflow only accepts a retry dispatched on the immutable tag ref, so the tag
+ * is the dispatch ref (a dispatch on main is skipped by the workflow gate).
+ */
+export async function dispatchAndroidReleasePublish(tag: string) {
+  if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw new Error("وسم الإصدار غير صالح.");
+  const encodedTag = encodeURIComponent(tag);
+  const [release, tagRef] = await Promise.all([
+    getOptionalJson<GitHubRelease>("/repos/" + REPO + "/releases/tags/" + encodedTag),
+    getOptionalJson<GitHubRef>("/repos/" + REPO + "/git/ref/tags/" + encodedTag),
+  ]);
+  if (!tagRef) throw new Error("الوسم غير موجود على GitHub؛ وقّع الإصدار أولًا.");
+  if (release && release.draft !== true) throw new Error("هذا الإصدار منشور بالفعل.");
+  if (!release) {
+    // The signed-tag workflow creates the draft; GitHub's tag lookup does not list drafts, so search them.
+    const all = await githubJson<GitHubRelease[]>("/repos/" + REPO + "/releases?per_page=30");
+    if (!all.some(item => item.tag_name === tag && item.draft === true)) {
+      throw new Error("لا توجد مسودة Release لهذا الوسم.");
+    }
+  }
+  await dispatchGitHubWorkflow("publish-android-release-assets.yml", { retry: "true" }, tag);
+  return { tag, workflowUrl: "https://github.com/" + REPO + "/actions/workflows/publish-android-release-assets.yml" };
+}

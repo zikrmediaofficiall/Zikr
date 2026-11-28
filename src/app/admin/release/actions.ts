@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { requireAdminStepUp } from "@/features/admin/services/security";
 import {
+  dispatchAndroidReleasePublish,
   dispatchPreparedAndroidReleaseTagSigning,
   getAndroidReleaseSigningPreflightStatus,
   prepareAndroidRelease,
@@ -330,4 +331,28 @@ export async function recreateStuckAndroidReleaseAction(formData: FormData) {
       "&commit_sha=" +
       encodeURIComponent(recovery.commitSha),
   );
+}
+
+
+export async function publishAndroidReleaseAssetsAction(formData: FormData) {
+  await requireAdminPermission("release.manage");
+  await requireAdminStepUp("release.manage", "/admin/release");
+  const tag = String(formData.get("tag") ?? "").trim();
+  if (formData.get("confirmPublish") !== "yes") {
+    redirect("/admin/release?android_release_error=" + encodeURIComponent("أكّد نشر ملفات الإصدار أولًا."));
+  }
+  try {
+    await dispatchAndroidReleasePublish(tag);
+  } catch (error) {
+    redirect("/admin/release?android_release_error=" + encodeURIComponent(errorMessage(error)));
+  }
+  await recordAdminAuditEventSafely({
+    action: "android.release.publish.dispatch",
+    permission: "release.manage",
+    resourceType: "android_release_operation",
+    resourceId: tag,
+    metadata: { tag },
+  });
+  revalidatePath("/admin/release");
+  redirect("/admin/release?android_release_published=" + encodeURIComponent(tag));
 }
