@@ -36,6 +36,9 @@ assert.equal(pickClip([{ ...base, id: "g", category: "general" }, { ...base, id:
 assert.equal(pickClip([{ ...base, id: "g", category: "general" }], input)?.id, "g");
 assert.equal(pickClip([{ ...base, id: "k", category: "kids", audience: "kids" }], { ...input, audience: "kids", category: "story" })?.id, "k");
 
+assert.equal(pickClip([{ ...base, id: "p", times_used: 9 }, { ...base, id: "q", times_used: 0 }], { ...input, preferredClipId: "p" })?.id, "p", "chosen scene wins over balance");
+assert.equal(pickClip([{ ...base, id: "q" }], { ...input, preferredClipId: "missing" }), null, "chosen scene is never silently swapped");
+assert.equal(pickClip([{ ...base, id: "p", audience: "kids" }], { ...input, preferredClipId: "p" }), null, "chosen scene still obeys audience");
 assert.equal(getVideoEngineConfig({} as NodeJS.ProcessEnv).clipLibraryEnabled, false, "clip library is off by default");
 assert.equal(getVideoEngineConfig({ CLIP_LIBRARY_ENABLED: "true" } as unknown as NodeJS.ProcessEnv).clipLibraryEnabled, true);
 const rights = {

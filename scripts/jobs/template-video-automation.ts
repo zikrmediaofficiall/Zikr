@@ -2503,6 +2503,10 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         ? (request.content.aiProviderHint as "hf_ltx_fast" | "hf_wan")
         : undefined;
     const clipLibraryEnabled = engineConfig().clipLibraryEnabled;
+    const preferredClipId =
+      typeof request.content?.preferredClipId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(request.content.preferredClipId)
+        ? request.content.preferredClipId
+        : undefined;
     const canUseAiProvider =
       engineConfig().aiEnabled &&
       !["quran", "hadith", "dua", "adhkar"].includes(String(request.category)) &&
@@ -2514,7 +2518,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       !isLaylProgram &&
       !isHadyProgram &&
       !isProphetStoryRequest &&
-      !boundTemplate &&
+      (!boundTemplate || (Boolean(preferredClipId) && clipLibraryEnabled)) &&
       (clipLibraryEnabled || canUseAiProvider)
     ) {
       // Manual reviewed clips do not consume the AI attempt budget and remain available
@@ -2551,6 +2555,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         language: "ar",
         style: scene,
         preferredProvider: clipLibraryEnabled ? "clip_library" : preferredProvider,
+        preferredClipId,
       });
       throwIfVideoLeaseAborted(signal);
       if (aiResult.ok && aiResult.localPath) {

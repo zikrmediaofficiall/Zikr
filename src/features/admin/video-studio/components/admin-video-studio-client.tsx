@@ -115,6 +115,16 @@ export default function AdminVideoStudioClient() {
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [uploadedAudioUrl, setUploadedAudioUrl] = useState("");
   const [uploadedAudioAssetId, setUploadedAudioAssetId] = useState("");
+  const [savedClips, setSavedClips] = useState<Array<{ id: string; title: string; category: string; audience: string; width: number; height: number; duration_seconds: number; status: string }>>([]);
+  const [preferredClipId, setPreferredClipId] = useState("");
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/admin/video-clips", { cache: "no-store" })
+      .then(res => (res.ok ? res.json() : { clips: [] }))
+      .then(data => { if (alive && Array.isArray(data.clips)) setSavedClips(data.clips.filter((clip: { status: string }) => clip.status === "approved")); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
   const [loading, setLoading] = useState(false);
   const [batchLoading, setBatchLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -401,6 +411,7 @@ export default function AdminVideoStudioClient() {
             videoFormat: format,
             hookStyle,
             templateVersionId: templateVersionId || undefined,
+            preferredClipId: preferredClipId || undefined,
             voiceProfile: category === "quran" ? "quran_reciter" : voiceProfile,
             language: "ar",
             resolution: format === "vertical" ? "1080x1920" : "1920x1080",
@@ -700,6 +711,28 @@ export default function AdminVideoStudioClient() {
           <p className="mt-1 text-xs leading-6 text-brand-cream/45">
             يمكن اختيار إصدار نشط ومعتمد فقط. الإصدار المختار يُثبّت داخل الطلب
             ولا يتغير إذا تم تفعيل نسخة أخرى لاحقًا.
+          </p>
+        </div>
+        <div>
+          <label htmlFor="video-saved-scene" className="mb-2 block text-sm text-brand-cream/70">
+            مشهد محفوظ (اختياري)
+          </label>
+          <select
+            id="video-saved-scene"
+            value={preferredClipId}
+            onChange={event => setPreferredClipId(event.target.value)}
+            disabled={loading}
+            className="w-full rounded-lg border border-brand-gold/20 bg-black/30 px-4 py-3 text-brand-cream disabled:opacity-50"
+          >
+            <option value="">اختيار تلقائي متوازن</option>
+            {savedClips.map(clip => (
+              <option key={clip.id} value={clip.id}>
+                {clip.title} — {clip.width >= clip.height ? "أفقي" : "عمودي"} · {clip.duration_seconds}ث
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs leading-6 text-brand-cream/45">
+            تظهر المشاهد المعتمدة فقط. يتحقق العامل من الحقوق والجمهور والاتجاه قبل الاستخدام، وإن لم يصلح المشهد يُسجَّل السبب ولا يُستبدل بمشهد آخر بصمت.
           </p>
         </div>
         {category !== "quran" ? (

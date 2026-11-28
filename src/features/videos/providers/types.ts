@@ -28,6 +28,8 @@ export type VideoGenerationInput = {
   language: "ar";
   style?: string;
   preferredProvider?: VideoProviderName;
+  /** Owner-chosen saved scene. Still must pass every clip rights, audience and orientation check. */
+  preferredClipId?: string;
 };
 
 export type VideoGenerationResult = {
