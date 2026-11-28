@@ -1,4 +1,5 @@
 import "server-only";
+import { fetchWithTokenFallback, githubTokenCandidates } from "./github-token-candidates";
 
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
 
@@ -37,11 +38,10 @@ const REPO = process.env.GITHUB_REPOSITORY?.trim() || "zikrmediaofficiall/Zikr";
 const API = "https://api.github.com";
 
 function token() {
-  return process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN ?? "";
+  return githubTokenCandidates(process.env)[0] ?? "";
 }
 
-function headers(): HeadersInit {
-  const value = token();
+function headers(value = token()): HeadersInit {
   return {
     Accept: "application/vnd.github+json",
     "Content-Type": "application/json",
@@ -52,11 +52,14 @@ function headers(): HeadersInit {
 
 async function githubJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!token()) throw new Error("GITHUB_TOKEN غير مُعد في بيئة الإنتاج.");
-  const response = await fetch(API + path, {
-    ...init,
-    headers: { ...headers(), ...(init.headers ?? {}) },
-    cache: "no-store",
-  });
+  // A rejected token (401 Bad credentials) falls through to the next configured token.
+  const response = await fetchWithTokenFallback(githubTokenCandidates(process.env), (value) =>
+    fetch(API + path, {
+      ...init,
+      headers: { ...headers(value), ...(init.headers ?? {}) },
+      cache: "no-store",
+    }),
+  );
   const body = await response.text();
   let payload: unknown = null;
   try {
