@@ -52,3 +52,17 @@ assert.equal(
 );
 
 console.log("Android update download URL contract checks passed.");
+
+import { readFileSync } from "node:fs";
+
+const updaterJava = readFileSync("android/app/src/main/java/com/zikr/app/ZikrUpdaterPlugin.java", "utf8");
+const mainActivity = readFileSync("android/app/src/main/java/com/zikr/app/MainActivity.java", "utf8");
+const manifest = readFileSync("android/app/src/main/AndroidManifest.xml", "utf8");
+const checker = readFileSync("src/components/layout/app-update-checker.tsx", "utf8");
+
+assert.ok(mainActivity.includes("registerPlugin(ZikrUpdaterPlugin.class)"), "the in-app updater plugin must be registered");
+assert.ok(manifest.includes("android.permission.REQUEST_INSTALL_PACKAGES"), "in-app install needs the install-packages permission");
+assert.ok(updaterJava.includes('startsWith("https://")'), "the updater must only download over HTTPS");
+assert.ok(updaterJava.includes("application/vnd.android.package-archive") && updaterJava.includes("FileProvider"), "the updater must hand the APK to the system installer through the FileProvider");
+assert.ok(checker.includes("ZikrUpdater") && checker.includes("openExternalUrl"), "the banner must use the in-app updater and keep the browser download as fallback");
+assert.ok(checker.includes("resolveAndroidApkDownloadUrl"), "the update URL must stay validated to the app origin");
