@@ -832,3 +832,99 @@ export async function dispatchAndroidReleasePublish(tag: string) {
   await dispatchGitHubWorkflow("publish-android-release-assets.yml", { retry: "true" }, tag);
   return { tag, workflowUrl: "https://github.com/" + REPO + "/actions/workflows/publish-android-release-assets.yml" };
 }
+
+
+export type AndroidReleaseStepState = "done" | "running" | "pending" | "failed";
+export type AndroidReleaseProgress = {
+  phase: "signing" | "building" | "publishing" | "completed" | "failed";
+  reason: string | null;
+  releaseUrl: string | null;
+  steps: Array<{ key: string; label: string; state: AndroidReleaseStepState; detail?: string }>;
+};
+
+type GitHubCombinedStatus = { statuses?: Array<{ context?: string; state?: string }> };
+type GitHubRunList = {
+  workflow_runs?: Array<{ status?: string; conclusion?: string | null; created_at?: string; head_branch?: string; html_url?: string }>;
+};
+
+const CIRCLECI_BUILD_CONTEXTS = [
+  "ci/circleci: android-rebuild",
+  "ci/circleci: android-release-draft",
+  "ci/circleci: android-release-dispatch",
+] as const;
+
+/**
+ * Derives the real state of an Android release from GitHub (tag, release,
+ * assets, CircleCI statuses and workflow runs) instead of trusting the stored
+ * operation row, which nothing outside the admin can update.
+ */
+export async function getAndroidReleaseProgress(
+  tag: string,
+  startedAt: string | null,
+): Promise<AndroidReleaseProgress> {
+  const encodedTag = encodeURIComponent(tag);
+  const tagRef = await getOptionalJson<GitHubRef>("/repos/" + REPO + "/git/ref/tags/" + encodedTag);
+  const releases = await githubJson<GitHubRelease[]>("/repos/" + REPO + "/releases?per_page=30");
+  const release = releases.find(item => item.tag_name === tag) ?? null;
+
+  let commitSha: string | null = null;
+  if (tagRef?.object?.sha) {
+    commitSha = tagRef.object.sha;
+    if (tagRef.object.type === "tag") {
+      const tagObject = await githubJson<{ object?: { sha?: string } }>("/repos/" + REPO + "/git/tags/" + commitSha);
+      commitSha = tagObject.object?.sha ?? null;
+    }
+  }
+  const statuses = commitSha
+    ? await githubJson<GitHubCombinedStatus>("/repos/" + REPO + "/commits/" + commitSha + "/status").catch(() => ({ statuses: [] }))
+    : { statuses: [] };
+  const stateOf = (context: string) => statuses.statuses?.find(item => item.context === context)?.state ?? null;
+  const buildStates = CIRCLECI_BUILD_CONTEXTS.map(stateOf);
+  const buildFailed = buildStates.some(state => state === "failure" || state === "error");
+  const buildDone = buildStates.every(state => state === "success");
+
+  const signRuns = await githubJson<GitHubRunList>(
+    "/repos/" + REPO + "/actions/workflows/sign-android-release-tag.yml/runs?event=workflow_dispatch&per_page=10",
+  ).catch(() => ({ workflow_runs: [] }));
+  const startedMs = startedAt ? Date.parse(startedAt) : Number.NaN;
+  const signRun = (signRuns.workflow_runs ?? []).find(run =>
+    !Number.isFinite(startedMs) || Date.parse(run.created_at ?? "") >= startedMs - 60_000,
+  );
+  const signFailed = Boolean(!tagRef && signRun?.status === "completed" && signRun.conclusion && signRun.conclusion !== "success");
+
+  const publishRuns = await githubJson<GitHubRunList>(
+    "/repos/" + REPO + "/actions/workflows/publish-android-release-assets.yml/runs?branch=" + encodedTag + "&per_page=10",
+  ).catch(() => ({ workflow_runs: [] }));
+  const realPublishRuns = (publishRuns.workflow_runs ?? []).filter(run => run.conclusion !== "skipped");
+  const publishFailures = realPublishRuns.filter(run => run.status === "completed" && run.conclusion === "failure").length;
+  const publishRunning = realPublishRuns.some(run => run.status !== "completed");
+
+  const published = Boolean(release && release.draft !== true);
+  const hasDraft = Boolean(release && release.draft === true);
+
+  const steps: AndroidReleaseProgress["steps"] = [
+    { key: "tag", label: "توقيع الوسم وإنشاء المسودة", state: tagRef ? "done" : signFailed ? "failed" : "running" },
+    {
+      key: "build",
+      label: "بناء APK/AAB والتحقق على CircleCI",
+      state: buildDone ? "done" : buildFailed ? "failed" : tagRef ? "running" : "pending",
+    },
+    {
+      key: "publish",
+      label: "نشر الـRelease وملفاته",
+      state: published ? "done" : publishFailures >= 3 ? "failed" : buildDone ? "running" : "pending",
+      detail: publishRunning ? "جارٍ تشغيل النشر" : undefined,
+    },
+  ];
+
+  let phase: AndroidReleaseProgress["phase"] = "signing";
+  let reason: string | null = null;
+  if (published) phase = "completed";
+  else if (signFailed) { phase = "failed"; reason = "فشل تشغيل توقيع الوسم على GitHub."; }
+  else if (buildFailed) { phase = "failed"; reason = "فشل بناء Android على CircleCI."; }
+  else if (publishFailures >= 3) { phase = "failed"; reason = "فشل نشر ملفات الإصدار 3 مرات؛ استخدم زر النشر اليدوي بعد مراجعة السجل."; }
+  else if (buildDone && hasDraft) phase = "publishing";
+  else if (tagRef) phase = "building";
+
+  return { phase, reason, releaseUrl: release?.html_url ?? null, steps };
+}

@@ -260,6 +260,8 @@ async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
       const latestRunByWorkflow = new Map<string, (typeof workflowRuns)[number]>();
       for (const run of workflowRuns) {
         const path = run.path ?? "";
+        // A skipped run did not do anything (its gate said no), so it must not hide the last real run.
+        if (run.conclusion === "skipped") continue;
         if (GITHUB_WORKFLOW_PATHS.has(path) && !latestRunByWorkflow.has(path)) {
           latestRunByWorkflow.set(path, run);
         }

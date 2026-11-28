@@ -6,6 +6,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { requireAdminStepUp } from "@/features/admin/services/security";
 import {
   dispatchAndroidReleasePublish,
+  getAndroidReleaseProgress,
   dispatchPreparedAndroidReleaseTagSigning,
   getAndroidReleaseSigningPreflightStatus,
   prepareAndroidRelease,
@@ -47,6 +48,11 @@ async function assertNoActiveReleaseOperation() {
     throw new Error("توجد عملية إصدار مجهزة لم يُرسل توقيعها بعد؛ استخدم زر إعادة المحاولة بدل بدء إصدار جديد.");
   }
   if (state.status !== "signing" && state.status !== "building") return;
+  // The real state lives on GitHub: a published or failed release must not block a new one.
+  if (state.tag && /^v\d+\.\d+\.\d+$/.test(state.tag)) {
+    const progress = await getAndroidReleaseProgress(state.tag, state.startedAt ?? null).catch(() => null);
+    if (progress?.phase === "completed" || progress?.phase === "failed") return;
+  }
   const startedAt = Date.parse(state.startedAt ?? "");
   if (!Number.isFinite(startedAt)) {
     throw new Error("توجد عملية إصدار سابقة غير واضحة الحالة. راجع سجلها قبل بدء إصدار آخر.");

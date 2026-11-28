@@ -6,7 +6,11 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminHealth } from "@/features/admin/services/platform";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { getLatestStableAndroidRelease } from "@/features/releases/services/github-android-release";
-import { getAndroidReleaseSigningPreflightStatus } from "@/features/releases/services/github-release-manager";
+import {
+  getAndroidReleaseProgress,
+  getAndroidReleaseSigningPreflightStatus,
+  type AndroidReleaseProgress,
+} from "@/features/releases/services/github-release-manager";
 import {
   createAndroidReleaseAction,
   recreateStuckAndroidReleaseAction,
@@ -57,7 +61,43 @@ export default async function AdminReleasePage({
     getAndroidReleaseSigningPreflightStatus().catch(() => null),
   ]);
 
-  const operation = (operationRows?.[0]?.value ?? null) as Operation | null;
+  const storedOperation = (operationRows?.[0]?.value ?? null) as Operation | null;
+  // Nothing outside the admin updates the stored row (the signer, CircleCI and the
+  // publisher run on GitHub), so while it says signing/building the real state is
+  // derived from GitHub (tag, release, CircleCI, workflow runs). A finished or
+  // failed release is written back so it never blocks the next release.
+  let operation: Operation | null = storedOperation;
+  let releaseProgress: AndroidReleaseProgress | null = null;
+  if (
+    storedOperation?.tag &&
+    /^v\d+\.\d+\.\d+$/.test(storedOperation.tag) &&
+    (storedOperation.status === "signing" || storedOperation.status === "building")
+  ) {
+    releaseProgress = await getAndroidReleaseProgress(storedOperation.tag, storedOperation.startedAt ?? null).catch(() => null);
+    if (releaseProgress) {
+      const nextStatus =
+        releaseProgress.phase === "completed" ? "published"
+        : releaseProgress.phase === "failed" ? "failed"
+        : releaseProgress.phase === "publishing" ? "building"
+        : releaseProgress.phase;
+      operation = {
+        ...storedOperation,
+        status: nextStatus,
+        note:
+          releaseProgress.phase === "completed"
+            ? "اكتمل الإصدار: الوسم موقّع والـRelease منشور بملفاته."
+            : releaseProgress.reason ?? storedOperation.note,
+        releaseUrl: releaseProgress.releaseUrl ?? storedOperation.releaseUrl,
+      };
+      if (releaseProgress.phase === "completed" || releaseProgress.phase === "failed") {
+        await supabaseServerAdminRequest("/rest/v1/admin_settings?on_conflict=key", {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({ key: "android_release_operation", value: operation, updated_at: new Date().toISOString() }),
+        }).catch(error => console.error("[admin/release] could not close release operation:", error));
+      }
+    }
+  }
   const params = await searchParams;
   const operationStartedAt = Date.parse(operation?.startedAt ?? "");
   const operationIsActive = Boolean(
@@ -106,6 +146,25 @@ export default async function AdminReleasePage({
       {typeof params.android_release_published === "string" ? (
         <section role="status" className="rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-4 text-sm leading-7 text-emerald-100">
           أُرسل طلب نشر ملفات الإصدار {params.android_release_published.slice(0, 20)}. تابع حالة "نشر ملفات الإصدار" في صفحة Android بعد دقيقتين.
+        </section>
+      ) : null}
+
+      {releaseProgress ? (
+        <section className="rounded-2xl border border-brand-gold/15 bg-black/15 p-5 text-sm leading-7">
+          <h2 className="font-bold text-brand-gold">تقدم الإصدار {storedOperation?.tag}</h2>
+          <ul className="mt-2 space-y-1">
+            {releaseProgress.steps.map(step => (
+              <li key={step.key} className="flex items-center gap-2 text-brand-cream/80">
+                <span aria-hidden>{step.state === "done" ? "✅" : step.state === "failed" ? "❌" : step.state === "running" ? "⏳" : "▫️"}</span>
+                <span>{step.label}</span>
+                {step.detail ? <span className="text-xs text-brand-cream/50">({step.detail})</span> : null}
+              </li>
+            ))}
+          </ul>
+          {releaseProgress.reason ? <p className="mt-2 text-red-200">{releaseProgress.reason}</p> : null}
+          {releaseProgress.phase === "completed" && releaseProgress.releaseUrl ? (
+            <p className="mt-2"><a className="underline" href={releaseProgress.releaseUrl} target="_blank" rel="noreferrer noopener">فتح الـRelease المنشور</a></p>
+          ) : null}
         </section>
       ) : null}
 
