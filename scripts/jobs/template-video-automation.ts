@@ -1,3 +1,4 @@
+import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
 import { effectiveVideoDailyTarget } from "../../src/features/videos/config/daily-target";
 import { createHash } from "node:crypto";
@@ -3564,7 +3565,9 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     ? await getOptionalFacebookPageCredentials()
     : null;
   throwIfVideoLeaseAborted(signal);
-  if (facebookCredentials?.isEnabled && facebookCredentials.pageId && facebookCredentials.accessToken) {
+  if (!shouldTargetFacebookVideo(content.aiProvider)) {
+    console.info(`[template-video] Facebook skipped for ${request.id}: template renders are not sent to Facebook (owner decision).`);
+  } else if (facebookCredentials?.isEnabled && facebookCredentials.pageId && facebookCredentials.accessToken) {
     targets.push(content.videoFormat === "horizontal" ? "facebook" : "facebook_reels");
   }
   if (!targets.length) return "not_required";
