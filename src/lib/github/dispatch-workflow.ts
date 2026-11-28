@@ -22,7 +22,11 @@ function githubToken() {
 export async function dispatchGitHubWorkflow(
   workflowFile: string,
   inputs: WorkflowInputs = {},
+  ref = "main",
 ) {
+  if (ref !== "main" && !/^v\d+\.\d+\.\d+$/.test(ref)) {
+    throw new Error("GitHub workflow dispatch ref must be main or a release tag.");
+  }
   if (!isGitHubWorkflowDispatchAllowed({
     VERCEL: process.env.VERCEL,
     VERCEL_URL: process.env.VERCEL_URL,
@@ -52,7 +56,7 @@ export async function dispatchGitHubWorkflow(
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ ref: "main", inputs }),
+      body: JSON.stringify({ ref, inputs }),
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     },

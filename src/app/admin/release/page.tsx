@@ -10,6 +10,7 @@ import { getAndroidReleaseSigningPreflightStatus } from "@/features/releases/ser
 import {
   createAndroidReleaseAction,
   recreateStuckAndroidReleaseAction,
+  publishAndroidReleaseAssetsAction,
   retryAndroidReleaseSigningAction,
   runAndroidReleaseSigningPreflightAction,
 } from "./actions";
@@ -99,6 +100,29 @@ export default async function AdminReleasePage({
       {releaseError ? (
         <section role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/5 p-5 text-sm leading-7 text-red-200">
           تعذر إنشاء إصدار Android: {releaseError}
+        </section>
+      ) : null}
+
+      {typeof params.android_release_published === "string" ? (
+        <section role="status" className="rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-4 text-sm leading-7 text-emerald-100">
+          أُرسل طلب نشر ملفات الإصدار {params.android_release_published.slice(0, 20)}. تابع حالة "نشر ملفات الإصدار" في صفحة Android بعد دقيقتين.
+        </section>
+      ) : null}
+
+      {operation?.tag && /^v\d+\.\d+\.\d+$/.test(operation.tag) && (operation.status === "signing" || operation.status === "building") ? (
+        <section className="rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.04] p-5 text-sm leading-7">
+          <h2 className="font-bold text-brand-gold">نشر ملفات الإصدار {operation.tag}</h2>
+          <p className="mt-1 text-brand-cream/60">
+            بعد نجاح التوقيع والبناء على CircleCI، يعمل النشر من الـTag نفسه (وليس من main). سيحوّل المسودة إلى إصدار منشور بملفاته. لا يمكن التراجع عن نشر Release غير قابل للتغيير.
+          </p>
+          <form action={publishAndroidReleaseAssetsAction} className="mt-3 space-y-3">
+            <input type="hidden" name="tag" value={operation.tag} />
+            <label className="flex items-start gap-3 rounded-xl border border-brand-gold/15 bg-black/15 p-3">
+              <input type="checkbox" name="confirmPublish" value="yes" className="mt-1" />
+              <span>أؤكد نشر ملفات {operation.tag} الآن.</span>
+            </label>
+            <button type="submit" className="rounded-xl bg-brand-gold px-5 py-2.5 text-sm font-bold text-black hover:opacity-90">نشر ملفات الإصدار</button>
+          </form>
         </section>
       ) : null}
 

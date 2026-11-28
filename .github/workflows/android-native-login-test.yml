@@ -15,7 +15,13 @@ on:
       - ".github/workflows/android-native-login-test.yml"
   push:
     branches:
+      - main
       - fix/google-native-login-canonical
+    paths:
+      - "android/**"
+      - "capacitor.config.json"
+      - "src/features/auth/**"
+      - ".github/workflows/android-native-login-test.yml"
   workflow_dispatch:
 
 permissions:
