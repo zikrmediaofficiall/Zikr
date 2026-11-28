@@ -104,6 +104,8 @@ export async function POST(request: NextRequest) {
     delete content.audioMediaAssetId;
     delete content.audioMediaAssetOwnerId;
     delete content.audio;
+    // A chosen saved scene must be a clip ID; rights are re-checked by the worker.
+    if (typeof content.preferredClipId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(content.preferredClipId)) delete content.preferredClipId;
     const qualityProfile = {
       version: "2026.1",
       audience: category === "other" ? "general" : "family",

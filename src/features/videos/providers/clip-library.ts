@@ -124,6 +124,8 @@ export function pickClip(
     (!input.format || (input.format === "vertical" ? row.height >= row.width : row.width >= row.height)),
   );
   if (!eligible.length) return null;
+  // An explicitly chosen scene is strict: use it or nothing, never silently swap it.
+  if (input.preferredClipId) return eligible.find((row) => row.id === input.preferredClipId) ?? null;
   return [...eligible].sort((a, b) =>
     (a.category === wanted ? 0 : 1) - (b.category === wanted ? 0 : 1) ||
     a.times_used - b.times_used ||
