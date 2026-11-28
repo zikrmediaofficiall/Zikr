@@ -7,6 +7,7 @@ import { getAdminSettings } from "@/features/admin/services/platform";
 import { saveCustomVideoSpacesAction } from "@/app/admin/system-actions";
 import { AI_VISUAL_POLICY_TEXT, AI_VISUAL_POLICY_VERSION } from "@/features/videos/providers/ai-visual-policy";
 import { getVideoEngineConfig, type VideoProviderName } from "@/features/videos/providers/types";
+import { WORKER_VIDEO_FLAGS } from "@/features/videos/providers/worker-flags";
 import { ProviderHealthSection } from "@/features/videos/components/provider-health-section";
 
 export const dynamic = "force-dynamic";
@@ -70,6 +71,18 @@ export default async function VideoFactoryVisualsPage({ searchParams }: { search
         <Card><p className="text-xs text-brand-cream/40">وضع المجاني فقط</p><p className="mt-2 text-xl font-bold text-brand-cream">{config.freeOnly ? "مفروض" : "غير مفروض"}</p></Card>
         <Card><p className="text-xs text-brand-cream/40">وضع التجربة Dry Run</p><p className={`mt-2 text-xl font-bold ${config.dryRun ? "text-amber-200" : "text-emerald-300"}`}>{config.dryRun ? "مفعّل" : "متوقف"}</p></Card>
         <Card><p className="text-xs text-brand-cream/40">الحد اليومي</p><p className="mt-2 text-xl font-bold text-brand-gold">{config.dailyLimit.toLocaleString("ar-EG-u-nu-latn")}</p></Card>
+      </section>
+
+      <section className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-5">
+        <h2 className="font-bold text-brand-gold">إعدادات المشغّل الفعلي (قراءة فقط)</h2>
+        <p className="mt-1 text-xs leading-6 text-brand-cream/50">المشغّل الذي يولّد الفيديوهات يعمل على GitHub Actions وله إعداداته الخاصة، وقد تختلف عن بيئة الموقع أعلاه.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+          <p>توليد AI: <b className={WORKER_VIDEO_FLAGS.aiEnabled ? "text-emerald-300" : "text-amber-200"}>{WORKER_VIDEO_FLAGS.aiEnabled ? "مفعّل" : "متوقف"}</b></p>
+          <p>LTX Fast: <b className={WORKER_VIDEO_FLAGS.hfLtxFastEnabled ? "text-emerald-300" : "text-amber-200"}>{WORKER_VIDEO_FLAGS.hfLtxFastEnabled ? "مفعّل" : "متوقف"}</b></p>
+          <p>Wan: <b className={WORKER_VIDEO_FLAGS.hfWanEnabled ? "text-emerald-300" : "text-amber-200"}>{WORKER_VIDEO_FLAGS.hfWanEnabled ? "مفعّل" : "متوقف"}</b></p>
+          <p>المجاني فقط: <b className="text-brand-cream">{WORKER_VIDEO_FLAGS.freeVideoProviderEnabled ? "يوجد مزود خارجي" : "مفروض"}</b></p>
+        </div>
+        <p className="mt-2 text-xs text-brand-cream/45">الترتيب: {WORKER_VIDEO_FLAGS.order.join(" ← ")} · الحد اليومي {WORKER_VIDEO_FLAGS.dailyLimit}</p>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
