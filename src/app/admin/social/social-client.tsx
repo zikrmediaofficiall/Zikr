@@ -22,7 +22,7 @@ type QueueItem = SocialPublishQueueItem & {
     approvalStatus: string | null;
   };
 };
-type QueueReadiness = { approvalPending: number; queuedEligible: number };
+type QueueReadiness = { approvalPending: number; approvalPendingWithFile?: number; approvalPendingNoFile?: number; queuedEligible: number };
 type Health = {
   youtubeConfigured: boolean;
   youtubeUploadReady: boolean;
@@ -247,7 +247,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   const [selected, setSelected] = useState<string[]>([]);
   const [selectedPublished, setSelectedPublished] = useState<string[]>([]);
-  const [readiness, setReadiness] = useState<QueueReadiness>({ approvalPending: 0, queuedEligible: 0 });
+  const [readiness, setReadiness] = useState<QueueReadiness>({ approvalPending: 0, approvalPendingWithFile: 0, approvalPendingNoFile: 0, queuedEligible: 0 });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -283,7 +283,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
         note: "تعذر التحقق من حالة النشر؛ يظل النشر متوقفًا بأمان.",
       });
       setOldestQueuedAt(payload.oldestQueuedAt ?? null);
-      setReadiness(payload.readiness ?? { approvalPending: 0, queuedEligible: 0 });
+      setReadiness(payload.readiness ?? { approvalPending: 0, approvalPendingWithFile: 0, approvalPendingNoFile: 0, queuedEligible: 0 });
       setSelected([]);
       setSelectedPublished([]);
     } catch (cause) {
@@ -771,7 +771,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                   href="/admin/video/review"
                   className="inline-flex items-center justify-center rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-sm font-semibold text-amber-200 hover:bg-amber-400/15"
                 >
-                  طلبات تحتاج مراجعة ({readiness.approvalPending})
+                  فيديوهات جاهزة للمراجعة والاعتماد ({readiness.approvalPendingWithFile ?? readiness.approvalPending})
                 </Link>
                 <Link
                   href="/admin/video/requests"
@@ -821,6 +821,9 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             <span className="text-xs text-brand-cream/55">موقوف — فحوص الجودة الآلية غير مكتملة</span>
             <span className="mt-1 block text-2xl font-bold text-amber-200">{readiness.approvalPending}</span>
             <span className="mt-1 block text-xs text-brand-cream/40">فحوص الجودة الآلية الخمسة وسلامة محتوى الأطفال وبيانات السلسلة</span>
+            {(readiness.approvalPendingNoFile ?? 0) > 0 && (
+              <span className="mt-1 block text-xs text-amber-200/80">منها {readiness.approvalPendingNoFile} بدون ملف فيديو (لا يمكن مراجعتها أو اعتمادها)</span>
+            )}
           </button>
           <button type="button" onClick={() => setActiveView("published")} className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-right transition hover:bg-emerald-400/10">
             <span className="text-xs text-brand-cream/55">فيديوهات منشورة</span>

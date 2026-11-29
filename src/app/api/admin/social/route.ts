@@ -296,10 +296,14 @@ export async function GET() {
         },
       };
     }));
-    const approvalPending = rows.filter(item =>
+    const approvalPendingRows = rows.filter(item =>
       isVideoContentType(item.content_type) && item.videoApproval?.approved !== true &&
       (item.status === "queued" || item.status === "partial" || item.status === "failed")
-    ).length;
+    );
+    const approvalPending = approvalPendingRows.length;
+    // Rows without a video file cannot be reviewed or approved; report them separately.
+    const approvalPendingWithFile = approvalPendingRows.filter(item => Boolean(item.video_url?.trim())).length;
+    const approvalPendingNoFile = approvalPending - approvalPendingWithFile;
     const queuedEligible = rows.filter(item =>
       (item.status === "queued" || item.status === "partial" || item.status === "failed") &&
       (!isVideoContentType(item.content_type) || item.videoApproval?.approved === true)
@@ -397,7 +401,7 @@ export async function GET() {
       {
         items: rows,
         counts,
-        readiness: { approvalPending, queuedEligible },
+        readiness: { approvalPending, approvalPendingWithFile, approvalPendingNoFile, queuedEligible },
         platformStats,
         socialAnalytics,
         oldestQueuedAt,
