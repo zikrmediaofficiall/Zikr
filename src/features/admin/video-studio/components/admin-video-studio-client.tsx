@@ -133,9 +133,25 @@ export default function AdminVideoStudioClient() {
 
   const isLocked = IS_SOURCE_LOCKED(category);
   const narrationLength = useMemo(() => narration.trim().length, [narration]);
-  const selectedSource = sources.find(source => source.id === sourceId);
-  const selectedAudience =
-    selectedSource?.audience === "kids" ? "kids" : "general";
+  const [audienceChoice, setAudienceChoice] = useState<"general" | "kids">(
+    "general"
+  );
+  const kidsAvailable = category === "story";
+  const selectedAudience: "general" | "kids" =
+    kidsAvailable && audienceChoice === "kids" ? "kids" : "general";
+  const visibleSources = useMemo(
+    () =>
+      sources.filter(source =>
+        selectedAudience === "kids"
+          ? source.audience === "kids"
+          : source.audience !== "kids"
+      ),
+    [sources, selectedAudience]
+  );
+  const visibleClips = useMemo(
+    () => savedClips.filter(clip => clip.audience === selectedAudience),
+    [savedClips, selectedAudience]
+  );
   const compatibleTemplates = activeTemplates.filter(
     template => template.audience === selectedAudience
   );
@@ -150,6 +166,22 @@ export default function AdminVideoStudioClient() {
       ),
     [selectedAudience]
   );
+
+  useEffect(() => {
+    if (
+      sourceId &&
+      category !== "quran" &&
+      category !== "other" &&
+      !sourcesLoading &&
+      !visibleSources.some(source => source.id === sourceId)
+    ) {
+      setSourceId("");
+      setNarration("");
+    }
+    if (preferredClipId && !visibleClips.some(clip => clip.id === preferredClipId)) {
+      setPreferredClipId("");
+    }
+  }, [sourceId, preferredClipId, visibleSources, visibleClips, category, sourcesLoading]);
 
   useEffect(() => {
     if (
@@ -683,6 +715,31 @@ export default function AdminVideoStudioClient() {
       </section>
 
       <Card className="space-y-5 border-brand-gold/20 p-6">
+        <div role="group" aria-label="جمهور الفيديو">
+          <span className="mb-2 block text-sm text-brand-cream/70">
+            جمهور الفيديو (أنت تختاره لكل فيديو)
+          </span>
+          <div className="flex gap-2">
+            {(["general", "kids"] as const).map(option => {
+              const disabled = option === "kids" && !kidsAvailable;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  disabled={disabled}
+                  aria-pressed={selectedAudience === option}
+                  onClick={() => setAudienceChoice(option)}
+                  className={`rounded-full border px-5 py-2 text-sm transition disabled:opacity-40 ${selectedAudience === option ? "border-brand-gold/60 bg-brand-gold/15 text-brand-gold" : "border-brand-gold/15 text-brand-cream/70"}`}
+                >
+                  {option === "kids" ? "أطفال" : "عام"}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-xs leading-6 text-brand-cream/45">
+            الاختيار يحدد المصادر والقوالب والمشاهد والصوت المتاحة. فيديوهات الأطفال تتاح من قسم القصص فقط وتمر بفحص الأطفال الآلي ولا تُعتمد يدويًا.
+          </p>
+        </div>
         <div>
           <label
             htmlFor="video-template-version"
@@ -725,7 +782,7 @@ export default function AdminVideoStudioClient() {
             className="w-full rounded-lg border border-brand-gold/20 bg-black/30 px-4 py-3 text-brand-cream disabled:opacity-50"
           >
             <option value="">اختيار تلقائي متوازن</option>
-            {savedClips.map(clip => (
+            {visibleClips.map(clip => (
               <option key={clip.id} value={clip.id}>
                 {clip.title} — {clip.width >= clip.height ? "أفقي" : "عمودي"} · {clip.duration_seconds}ث
               </option>
@@ -820,7 +877,7 @@ export default function AdminVideoStudioClient() {
               id="source-select"
               value={sourceId}
               onChange={event => {
-                const source = sources.find(
+                const source = visibleSources.find(
                   item => item.id === event.target.value
                 );
                 if (source) selectSource(source);
@@ -829,17 +886,17 @@ export default function AdminVideoStudioClient() {
                   setNarration("");
                 }
               }}
-              disabled={sourcesLoading || sources.length === 0}
+              disabled={sourcesLoading || visibleSources.length === 0}
               className="w-full rounded-lg border border-brand-gold/20 bg-black/30 px-4 py-3 text-brand-cream disabled:opacity-50"
             >
               <option value="">
                 {sourcesLoading
                   ? "جارٍ تحميل المصادر المنشورة…"
-                  : sources.length
+                  : visibleSources.length
                     ? "اختر مصدرًا"
                     : "لا توجد مصادر منشورة مطابقة حاليًا"}
               </option>
-              {sources.map(source => (
+              {visibleSources.map(source => (
                 <option key={source.id} value={source.id}>
                   {source.title} — {source.sourceLabel}
                   {source.grade ? ` (${source.grade})` : ""}
@@ -966,7 +1023,7 @@ export default function AdminVideoStudioClient() {
           {sourceId && isLocked && (
             <a
               href={
-                sources.find(source => source.id === sourceId)?.sourceUrl ||
+                visibleSources.find(source => source.id === sourceId)?.sourceUrl ||
                 (category === "quran"
                   ? `https://quran.com/${surahId}/${ayahNumber}`
                   : "#")
