@@ -771,7 +771,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                   href="/admin/video/review"
                   className="inline-flex items-center justify-center rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-sm font-semibold text-amber-200 hover:bg-amber-400/15"
                 >
-                  فيديوهات جاهزة للمراجعة والاعتماد ({readiness.approvalPendingWithFile ?? readiness.approvalPending})
+                  مراجعة الفيديوهات الجاهزة للاعتماد ({readiness.approvalPendingWithFile ?? readiness.approvalPending})
                 </Link>
                 <Link
                   href="/admin/video/requests"
