@@ -634,6 +634,18 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
         </div>
       </header>
 
+      {reviewOnly && !loading && (
+        <section aria-label="ملخص المراجعة" className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/80">
+          <p>
+            <strong className="text-amber-200">{requests.filter((r) => r.status === "completed" && Boolean(r.video_url) && !isContentApproved(r.content)).length}</strong>{" "}
+            فيديو جاهز للمراجعة والاعتماد (له ملف فيديو ولم يُعتمد بعد).
+          </p>
+          <p className="text-xs text-brand-cream/55">
+            افتح الفيديو، وعلّم قائمة الفحص (المصدر، الصوت، المشاهد، التعليقات، الحقوق)، ثم اضغط زر الاعتماد في بطاقته. الطلبات بدون ملف فيديو لا تظهر لها أزرار اعتماد. إن كان الطابور فارغًا فلا توجد فيديوهات تنتظر اعتمادك.
+          </p>
+        </section>
+      )}
+
       <PurgeGeneratedVideosControl onCompleted={load} />
 
       {error && <div role="alert" className="whitespace-pre-wrap break-words rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-200">{error}</div>}
