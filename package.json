@@ -123,7 +123,7 @@
     "admin:settings:check": "tsx scripts/tests/admin-settings-registry.test.ts && tsx scripts/tests/video-daily-target-cap.test.ts && node scripts/tests/admin-settings-versioning.test.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "7.6.10",
+    "@capacitor/android": "7.6.11",
     "@capacitor/app": "7.0.2",
     "@capacitor/browser": "7.0.5",
     "@capacitor/camera": "7.0.2",
