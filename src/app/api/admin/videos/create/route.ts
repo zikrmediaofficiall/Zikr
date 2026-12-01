@@ -21,6 +21,7 @@ import { SHOW_TOPIC_BACKGROUNDS, SHOW_TOPIC_THEMES, backgroundForTheme } from "@
 import { validateHadyEpisodeForProduction, type HadyEpisode } from "@/features/videos/shows/episode-contract";
 import { resolvePromotionalVideoScheduledAt, resolvePromotionalVideoConcept, DEFAULT_PROMO_VIDEO_TIME_ZONE } from "@/features/videos/data/promotional-video-campaign";
 import { getServerEnv } from "@/lib/env";
+import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
 
 const VALID_CATEGORIES = [
   "quran",
@@ -672,9 +673,22 @@ export async function POST(request: NextRequest) {
       (auditError) => console.error("[api/admin/videos/create] audit event failed after committed mutation:", auditError),
     );
 
+    // Start the worker right away so a requested video is generated (and then
+    // published by the QA-gated publisher) without waiting for the next
+    // scheduled run. Best effort: the request is already saved and the
+    // scheduled worker remains the fallback.
+    const workerDispatched = await dispatchGitHubWorkflow("generate-ai-video.yml", {
+      batch_size: "1",
+      urgent: "true",
+    }).then(() => true, (dispatchError) => {
+      console.error("[api/admin/videos/create] request saved but immediate worker dispatch failed:", dispatchError);
+      return false;
+    });
+
     return NextResponse.json(
       {
         ...result,
+        workerDispatched,
         auditRecorded,
         audioChoice: humanAudioUrl
           ? "human_recording"
