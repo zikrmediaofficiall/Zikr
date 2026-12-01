@@ -210,6 +210,13 @@ export async function requestVideoAutomationRunAction() {
       outcome: "failed",
       metadata: { requestedAt, batchSize, error: message.slice(0, 500) },
     }).catch(() => {});
+    if (message.startsWith("GitHub workflow dispatch failed")) {
+      // The failure is already stored on the request and shown on the page as
+      // "حالة الطلب العاجل"; rethrowing would replace the whole page with the
+      // generic admin error screen (e.g. when the worker workflow is disabled).
+      revalidatePath("/admin/automation");
+      return;
+    }
     throw error;
   }
 
