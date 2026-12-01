@@ -202,7 +202,7 @@ export const ADMIN_SETTING_REGISTRY: readonly AdminSettingDefinition[] = [
     editable: true,
     key: "video_automation_daily_target",
     label: "الهدف اليومي للفيديوهات",
-    description: "الهدف اليومي للفيديوهات. الحد الأقصى يطابق ما يعالجه عامل الفيديو فعليًا (فيديوهان يوميًا في مرحلة التجربة).",
+    description: "الهدف اليومي للفيديوهات. الحد الأقصى يطابق ما يعالجه عامل الفيديو فعليًا (أربعة فيديوهات يوميًا).",
     category: "video",
     owner: "Video Operations",
     dependencies: ["video-automation-quota", "video-generation-worker", "supabase.admin_settings"],

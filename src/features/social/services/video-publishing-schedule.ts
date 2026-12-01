@@ -1,9 +1,12 @@
 export const VIDEO_PUBLISH_TIME_ZONE = "Africa/Cairo";
 export const VIDEO_PUBLISH_SLOTS = [
-  // Two posts a day (cut from three on 2026-11-26) in the afternoon/evening windows, aligned with the
-  // publisher's :07/:22/:37/:52 cron. The 05:37 slot was dropped to reduce repetitive output.
+  // Four posts a day (raised from two on 2026-12-01 at the owner's request, Telegram 44995136),
+  // spread across late morning to evening Cairo time and aligned with the publisher's
+  // :07/:22/:37/:52 cron. Order matters: slots must stay sorted by time.
+  { hour: 11, minute: 22 },
   { hour: 14, minute: 22 },
   { hour: 17, minute: 52 },
+  { hour: 20, minute: 52 },
 ] as const;
 export const VIDEO_PUBLISH_DAILY_PLATFORM_LIMIT = VIDEO_PUBLISH_SLOTS.length;
 const SLOT_MATCH_TOLERANCE_MS = 90 * 60 * 1000;

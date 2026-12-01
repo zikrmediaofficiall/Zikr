@@ -173,3 +173,7 @@ The production Google OAuth web client currently backs both the ZIKR Google sign
 Do not substitute the application's post-login `/auth/callback` route for the Supabase provider callback. Google validates the redirect URI against the specific OAuth client ID used in the request; protocol, hostname, path, and trailing slash must match exactly. The YouTube worker uses the same `YOUTUBE_CLIENT_ID` during authorization and token exchange.
 
 Facebook Page publishing requests the least-privilege permissions required by the implemented workflow: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, and `read_insights`. The Page comment-moderation permission `pages_manage_engagement` is intentionally not requested or required for video posting. Add it only if a future, explicitly implemented comment-management feature needs it and Meta has enabled the permission for this app.
+
+## Daily volume: 4 videos a day (2026-12-01)
+
+The owner raised the pilot cap from 2 to 4 videos a day (Telegram 44995136). The worker target (`DAILY_VIDEO_TARGET=4`, `MAX_VIDEO_DAILY_TARGET=4`) and the publish slots changed together: 11:22, 14:22, 17:52 and 20:52 Cairo time, one post per platform per slot (YouTube Shorts and Facebook Reels). The editorial mix stays the stable 14-video cycle (Quran 4, Dua 4, Hadith 2, Kids 2, Adhkar 1, verified story 1). Providers stay free-only. Automated QA remains the publishing gate.
