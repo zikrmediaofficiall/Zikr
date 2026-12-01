@@ -65,9 +65,10 @@ const GENERAL_CATEGORY_TIERS: Record<string, readonly (readonly string[])[]> = {
     ["paper", "minimal-cream", "emerald"],
   ],
   dua: [
-    ["moonlit-sea", "lantern-glow", "dawn", "rose", "starfield", "midnight-skyline", "satin-night", "rainy-window"],
-    ["night", "calm", "watercolor-sky", "desert-rose", "oasis-dawn"],
-    ["gold", "mountain-dawn", "coastal-blue"],
+    ["moonlit-sea", "lantern-glow", "dawn", "rose", "rainy-window", "watercolor-sky"],
+    ["calm", "desert-rose", "oasis-dawn", "gold", "coastal-blue", "mountain-dawn"],
+    // Dark renders are the likeliest to fail the near-black frame QA, so they come last.
+    ["night", "starfield", "midnight-skyline", "satin-night"],
   ],
   story: [
     ["old-city", "desert-caravan", "heritage", "cinematic", "mountain-dawn", "desert-dusk"],
