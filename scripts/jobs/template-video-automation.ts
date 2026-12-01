@@ -3551,6 +3551,14 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     console.log(`[template-video] Social publishing skipped for test request ${request.id}`);
     return "not_required";
   }
+  // Synthetic narration (Edge TTS / gTTS) has no documented licence for external publishing.
+  // Until the owner clears it, only verified recitation or human recordings reach YouTube/Facebook;
+  // the video itself stays available inside ZIKR. Lift with AUTO_VIDEO_PUBLISH_ALLOW_SYNTHETIC_TTS=true.
+  const externalNarrationCleared = content.audioSource === "quran-ayah-cdn" || content.audioSource === "human_recording";
+  if (!externalNarrationCleared && process.env.AUTO_VIDEO_PUBLISH_ALLOW_SYNTHETIC_TTS !== "true") {
+    console.log(`[template-video] External publishing held for ${request.id}: synthetic narration is not cleared for platform publishing; the video stays internal.`);
+    return "not_required";
+  }
   const key = request.automation_key || request.id;
   const publicPath =
     typeof content.publicPath === "string" && content.publicPath.startsWith("/")
