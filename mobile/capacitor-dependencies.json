@@ -1,8 +1,8 @@
 {
   "dependencies": {
     "@capacitor/core": "7.6.9",
-    "@capacitor/android": "7.6.10",
-    "@capacitor/ios": "7.6.9",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/ios": "7.6.11",
     "@capacitor/app": "7.0.2",
     "@capacitor/browser": "7.0.5",
     "@capacitor/camera": "7.0.2",
