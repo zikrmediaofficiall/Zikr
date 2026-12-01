@@ -372,6 +372,64 @@ assert.equal(inspectVideoQueueItemApproval(kidsAutomatedQueueItem).approved, tru
 assert.equal(inspectVideoQueueItemExternalApproval(kidsAutomatedQueueItem).approved, true,
   "Kids videos may publish externally after complete source-locked automated QA without human approval");
 assert.equal(isVideoQueueItemApprovedForPublishing(kidsAutomatedQueueItem), true);
+
+// Kids series episodes are stored under the generic "other" category while their
+// visuals are registered for original-kids-fiction. The external gate must check
+// the registered topic, not the category string.
+const kidsSeriesSnapshot = { ...snapshot, category: "other", audience: "kids", kidsVideoQaStatus: "passed" };
+const kidsSeriesSnapshotHash = buildVideoApprovalSnapshotHash(kidsSeriesSnapshot);
+assert.equal(typeof kidsSeriesSnapshotHash, "string");
+const kidsSeriesApproval = createAutomatedVideoQaApproval({ snapshot: kidsSeriesSnapshot, checks, reviewedAt: now });
+assert.ok(kidsSeriesApproval, "a complete automated QA record must exist for the kids series fixture");
+const kidsSeriesContent = {
+  ...completeKidsContent,
+  ...kidsSeriesApproval,
+  approvalSnapshotHash: kidsSeriesSnapshotHash,
+  type: "kids_story_episode",
+  templateBindingMode: "studio",
+  templateId: "template-kids-adventure",
+  templateSlug: "kids-adventure",
+  templateVersionId: "template-version-kids-adventure",
+  templateAssetKey: "kids-adventure",
+  templateConfigSnapshot: { assetKey: "kids-adventure", defaultFormat: "vertical", motion: "slow" },
+  render: {
+    storyboard: {
+      version: "zikr-storyboard-v1",
+      scenes: [
+        { id: "scene-1", index: 0, assetKey: "kids-animals", startSeconds: 0, durationSeconds: 10 },
+        { id: "scene-2", index: 1, assetKey: "kids-forest", startSeconds: 9.8, durationSeconds: 10 },
+      ],
+    },
+  },
+};
+const kidsSeriesQueueItem = {
+  ...kidsQueueItem,
+  request: { ...request, category: "other", content: kidsSeriesContent },
+};
+assert.equal(
+  inspectVideoQueueItemExternalApproval(kidsSeriesQueueItem).approved,
+  true,
+  "an original kids fiction episode stored as other must pass the rights gate on its registered topic",
+);
+assert.equal(
+  inspectVideoQueueItemExternalApproval({
+    ...kidsSeriesQueueItem,
+    request: {
+      ...kidsSeriesQueueItem.request,
+      content: { ...kidsSeriesContent, type: "general_reminder", sourceType: "editorial", aiMode: "general_reminder" },
+    },
+  }).approved,
+  false,
+  "kids content that is not original fiction must keep failing on its unregistered category topic",
+);
+assert.equal(
+  inspectVideoQueueItemExternalApproval({
+    ...kidsSeriesQueueItem,
+    request: { ...kidsSeriesQueueItem.request, category: "kids-values", content: kidsSeriesContent },
+  }).approved,
+  false,
+  "changing the stored category must invalidate the automated approval fingerprint",
+);
 assert.equal(isAutomatedKidsVideoApprovalRecorded({
   ...kidsAutomatedContent,
   automatedVideoQa: { ...(kidsAutomatedContent.automatedVideoQa as Record<string, unknown>), checks: { ...checks, rightsReviewed: false } },
