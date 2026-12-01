@@ -299,7 +299,10 @@ jobs:
           shell: /bin/bash
           command: |
             set -euo pipefail
-            pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+            # The small runner was killed (out of memory) during a parallel install on
+            # three consecutive daily runs. Install serially with a capped Node heap.
+            export NODE_OPTIONS=--max-old-space-size=1024
+            pnpm install --frozen-lockfile --prefer-offline --reporter=append-only --child-concurrency=1 --network-concurrency=4
           no_output_timeout: 20m
       - run:
           name: Validate production content-sync credentials
