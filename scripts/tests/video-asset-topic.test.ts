@@ -119,12 +119,12 @@ const generalCandidates: VideoTemplateCandidateInput[] = [
     config: { assetKey: "minimal-studio", defaultFormat: "vertical", motion: "slow" },
   },
   {
-    templateId: "t-moonlit",
-    slug: "moonlit-sea",
+    templateId: "t-dawn",
+    slug: "dawn",
     audience: "general",
-    versionId: "v-moonlit",
+    versionId: "v-dawn",
     version: 1,
-    config: { assetKey: "moonlit-sea", defaultFormat: "vertical", motion: "slow" },
+    config: { assetKey: "dawn", defaultFormat: "vertical", motion: "slow" },
   },
 ];
 const duaSelection = selectAutomatedVideoTemplate({
@@ -136,5 +136,5 @@ const duaSelection = selectAutomatedVideoTemplate({
   assetTopic: "dua",
 });
 assert.ok(duaSelection);
-assert.equal(duaSelection.templateAssetKey, "moonlit-sea");
+assert.equal(duaSelection.templateAssetKey, "dawn");
 assert.equal(allowed(duaSelection.templateAssetKey, "general", "dua"), true);
