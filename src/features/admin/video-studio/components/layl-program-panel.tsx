@@ -104,7 +104,7 @@ export default function LaylProgramPanel() {
             contentFormat: "weekly_program_episode", videoFormat: "vertical", resolution: "1080x1920",
             visualTheme: LAYL_VISUAL_THEME, visualBackground: activeEpisode.visualBackground, sourceType: "editorial",
             sourceLabel: activeEpisode.referenceLabel, sourceUrl: activeEpisode.referenceUrl,
-            editorialNote: activeEpisode.editorialNote, skipSocialPublish: true,
+            editorialNote: activeEpisode.editorialNote,
             approvalStatus: "awaiting_human_review",
           },
         }),
