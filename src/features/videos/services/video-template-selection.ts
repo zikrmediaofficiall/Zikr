@@ -4,6 +4,7 @@ import {
   type VideoTemplateAudience,
   type VideoTemplateConfig,
 } from "./template-config";
+import { inspectVideoAssetUse } from "./video-asset-registry";
 import { versionedTemplateLabel } from "./video-template-version";
 
 export type VideoTemplateCandidateInput = {
@@ -176,6 +177,16 @@ export function selectAutomatedVideoTemplate(
       tieBreak,
     }];
   });
+
+  // Prefer templates whose background is registered for this topic on both the
+  // public site and social, so the external-publication rights gate accepts the
+  // finished video. Falls back to the full list when none qualify.
+  const topicApproved = ranked.filter(({ config, candidate }) =>
+    (["public_site", "social"] as const).every((destination) =>
+      inspectVideoAssetUse({ assetKey: config.assetKey, audience: candidate.audience, destination, topic: category }).allowed,
+    ),
+  );
+  if (topicApproved.length > 0) ranked.splice(0, ranked.length, ...topicApproved);
 
   ranked.sort((left, right) =>
     left.score - right.score ||

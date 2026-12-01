@@ -114,4 +114,25 @@ assert.deepEqual(bound.templateConfigSnapshot, first.templateConfigSnapshot);
 assert.equal(bound.videoFormat, "vertical");
 assert.equal(bound.resolution, "1080x1920");
 
+import { inspectVideoAssetUse } from "../../src/features/videos/services/video-asset-registry";
+for (const category of ["hadith", "dua", "quran", "adhkar"]) {
+  const slugs = ["satin-night", "midnight-skyline", "cinematic", "mountain-dawn", "calm", "paper", "dawn", "library", "moonlit-sea", "lantern-glow"];
+  for (let day = 0; day < 12; day += 1) {
+    const picked = selectAutomatedVideoTemplate({
+      candidates: slugs.map((slug) => candidate("id-" + slug, slug, "general")),
+      usage: [],
+      audience: "general",
+      category,
+      automationKey: category + ":day-" + day + ":slot-0",
+    });
+    assert.ok(picked);
+    for (const destination of ["public_site", "social"] as const) {
+      assert.equal(
+        inspectVideoAssetUse({ assetKey: picked.templateAssetKey, audience: "general", destination, topic: category }).allowed,
+        true,
+        category + " must not pick " + picked.templateAssetKey + " (not approved for this topic on " + destination + ").",
+      );
+    }
+  }
+}
 console.log("✅ Automated template selection is deterministic, audience-safe, balanced, and pins immutable Studio versions.");
