@@ -42,14 +42,48 @@ export type SelectAutomatedVideoTemplateInput = {
   automationKey: string;
 };
 
-const GENERAL_CATEGORY_PREFERENCES: Record<string, readonly string[]> = {
-  quran: ["manuscript-library", "andalusian-arch", "geometric-mosaic", "heritage", "paper", "calm"],
-  hadith: ["library", "manuscript-library", "paper", "olive-branch", "calm"],
-  adhkar: ["olive-grove", "olive-branch", "botanical", "oasis-dawn", "calm"],
-  dua: ["moonlit-sea", "lantern-glow", "dawn", "rose", "calm"],
-  story: ["old-city", "desert-caravan", "heritage", "cinematic", "mountain-dawn"],
-  other: ["minimal-studio", "calm", "night", "lantern-glow", "paper"],
+/**
+ * Suitability tiers per content category. Tier 0 is the best fit, then 1 and 2.
+ * Every other general-audience template is tier 3: still eligible, so the whole
+ * catalog is used, but only after better fits have been rotated through.
+ * "layl" belongs to a specialised show and is never picked by the generic selector.
+ */
+const GENERAL_CATEGORY_TIERS: Record<string, readonly (readonly string[])[]> = {
+  quran: [
+    ["manuscript-library", "andalusian-arch", "geometric-mosaic", "sunlit-arch", "mosaic-blue"],
+    ["heritage", "geometric", "marble", "emerald", "gold", "paper", "library"],
+    ["calm", "dawn", "minimal-cream", "satin-night", "midnight-skyline"],
+  ],
+  hadith: [
+    ["library", "manuscript-library", "paper", "minimal-cream", "olive-branch"],
+    ["calm", "heritage", "marble", "sunlit-arch", "minimal-studio", "olive-grove"],
+    ["dawn", "gold", "emerald", "botanical", "old-city"],
+  ],
+  adhkar: [
+    ["olive-grove", "olive-branch", "botanical", "oasis-dawn", "dawn"],
+    ["watercolor-sky", "mountain-dawn", "calm", "coastal-blue", "sunlit-arch", "rose"],
+    ["paper", "minimal-cream", "emerald"],
+  ],
+  dua: [
+    ["moonlit-sea", "lantern-glow", "dawn", "rose", "starfield", "midnight-skyline", "satin-night", "rainy-window"],
+    ["night", "calm", "watercolor-sky", "desert-rose", "oasis-dawn"],
+    ["gold", "mountain-dawn", "coastal-blue"],
+  ],
+  story: [
+    ["old-city", "desert-caravan", "heritage", "cinematic", "mountain-dawn", "desert-dusk"],
+    ["oasis-dawn", "desert-rose", "starfield", "coastal-blue"],
+    ["calm", "night"],
+  ],
+  other: [
+    ["minimal-studio", "calm", "night", "lantern-glow", "paper"],
+    ["dawn", "gold", "emerald", "marble", "minimal-cream", "heritage"],
+  ],
 };
+
+const EXCLUDED_FROM_AUTOMATION = new Set<string>(["layl"]);
+const TIER_WEIGHT = 300;
+const CATEGORY_USE_WEIGHT = 400;
+const GLOBAL_USE_WEIGHT = 10;
 
 const KIDS_CATEGORY_PREFERENCES = [
   "kids-adventure",
@@ -83,11 +117,13 @@ function preferenceRank(
   category: string,
 ): number {
   const normalized = category.trim().toLowerCase();
-  const preferences = audience === "kids"
-    ? KIDS_CATEGORY_PREFERENCES
-    : (GENERAL_CATEGORY_PREFERENCES[normalized] ?? GENERAL_CATEGORY_PREFERENCES.other);
-  const index = preferences.indexOf(assetKey as never);
-  return index < 0 ? preferences.length + 1 : index;
+  if (audience === "kids") {
+    const index = (KIDS_CATEGORY_PREFERENCES as readonly string[]).indexOf(assetKey);
+    return index < 0 ? KIDS_CATEGORY_PREFERENCES.length : index;
+  }
+  const tiers = GENERAL_CATEGORY_TIERS[normalized] ?? GENERAL_CATEGORY_TIERS.other;
+  const tier = tiers.findIndex((assets) => assets.includes(assetKey));
+  return (tier < 0 ? tiers.length : tier) * TIER_WEIGHT;
 }
 
 /**
@@ -124,11 +160,12 @@ export function selectAutomatedVideoTemplate(
 
     const config = parseVideoTemplateConfig(candidate.config);
     if (!config || !isVideoTemplateAssetAllowedForAudience(config.assetKey, candidate.audience)) return [];
+    if (EXCLUDED_FROM_AUTOMATION.has(config.assetKey)) return [];
 
     const categoryCount = categoryUsage.get(candidate.templateId) ?? 0;
     const globalCount = totalUsage.get(candidate.templateId) ?? 0;
     const rank = preferenceRank(config.assetKey, candidate.audience, category);
-    const score = categoryCount * 1_000 + globalCount * 10 + rank;
+    const score = categoryCount * CATEGORY_USE_WEIGHT + globalCount * GLOBAL_USE_WEIGHT + rank;
     const tieBreak = stableHash(`${automationKey}|${candidate.slug}|${candidate.version}`);
 
     return [{
