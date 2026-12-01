@@ -33,8 +33,8 @@ importers:
         specifier: 7.0.5
         version: 7.0.5(@capacitor/core@7.6.9)
       '@capacitor/ios':
-        specifier: 7.6.9
-        version: 7.6.9(@capacitor/core@7.6.9)
+        specifier: 7.6.11
+        version: 7.6.11(@capacitor/core@7.6.9)
       '@capacitor/keyboard':
         specifier: 7.0.6
         version: 7.0.6(@capacitor/core@7.6.9)
@@ -292,8 +292,8 @@ packages:
     peerDependencies:
       '@capacitor/core': '>=7.0.0'
 
-  '@capacitor/ios@7.6.9':
-    resolution: {integrity: sha512-LANP81TfwuJk1zq9EuF+J5AJK71rKDgXB5XD+VFJQHC7BxSH4Dsma6DSMyrjFT03jtqc/0JTMEfSMBE7go3ZjA==}
+  '@capacitor/ios@7.6.11':
+    resolution: {integrity: sha512-VAXzFv5PtvRHLblVaLr2uQnPKEd/YPxsmy/jgDpCld6N0OLY9NhBGT9V1IxQxqUjT54DvyhKuKzz/1shtEoRXQ==}
     peerDependencies:
       '@capacitor/core': ^7.6.0
 
@@ -3074,7 +3074,7 @@ snapshots:
     dependencies:
       '@capacitor/core': 7.6.9
 
-  '@capacitor/ios@7.6.9(@capacitor/core@7.6.9)':
+  '@capacitor/ios@7.6.11(@capacitor/core@7.6.9)':
     dependencies:
       '@capacitor/core': 7.6.9
 
