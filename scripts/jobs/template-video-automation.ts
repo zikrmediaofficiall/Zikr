@@ -2823,7 +2823,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         captionPolicyVersion: VIDEO_AUDIO_POLICY_VERSION,
         captionTextWordCount: narrationText.trim().split(/\\s+/u).filter(Boolean).length,
         visualEngine: storyboard ? storyboard.version : (aiVideoPath ? "provider-video" : "single-template"),
-        storyboard: storyboard ? {
+        ...(storyboard ? { storyboard: {
           version: storyboard.version,
           sceneCount: storyboard.scenes.length,
           totalDurationSeconds: storyboard.totalDurationSeconds,
@@ -2837,7 +2837,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
             transitionIn: scene.transitionIn,
             cameraPath: scene.cameraPath,
           })),
-        } : null,
+        } } : {}),
       },
     };
     return {

@@ -87,7 +87,7 @@ assert.ok(worker.includes("buildVideoStoryboard({"), "Normal template fallback r
 assert.ok(worker.includes("renderStoryboardBackground("), "Storyboard scenes must be composed by the existing FFmpeg worker.");
 assert.ok(worker.includes("buildVideoStoryboardFilterGraph("), "FFmpeg xfade filters must come from the tested storyboard filter builder.");
 assert.ok(worker.includes("makeAss(\n        text,"), "The exact approved narration remains the sole source for final captions.");
-assert.ok(worker.includes("storyboard: storyboard ?"), "The stored render record must retain the applied storyboard plan.");
+assert.ok(worker.includes("...(storyboard ? { storyboard: {"), "The stored render record must retain the applied storyboard plan.");
 assert.ok(worker.includes("templateVersion"), "Storyboard renders must retain immutable Template Studio version metadata.");
 import { inspectVideoAssetUse } from "../../src/features/videos/services/video-asset-registry";
 for (const category of ["hadith", "dua", "quran", "adhkar"]) {
