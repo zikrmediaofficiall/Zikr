@@ -85,6 +85,26 @@ const invalidOnly = selectAutomatedVideoTemplate({
 });
 assert.equal(invalidOnly, null, "Invalid or audience-mismatched configs must not be selected.");
 
+
+// Whole-catalog rotation: every active general template can be chosen, best fits first, no tight repeats.
+import { VIDEO_TEMPLATE_ASSETS } from "../../src/features/videos/services/template-config";
+const allGeneral = VIDEO_TEMPLATE_ASSETS.filter((asset) => !asset.startsWith("kids-")).map((asset) => candidate(`t-${asset}`, asset, "general"));
+for (const category of ["quran", "hadith", "dua"]) {
+  const usage: VideoTemplateUsage[] = [];
+  const picks: string[] = [];
+  for (let index = 0; index < 24; index += 1) {
+    const pick = selectAutomatedVideoTemplate({ candidates: allGeneral, usage, audience: "general", category, automationKey: `${category}:${index}` });
+    assert.ok(pick);
+    assert.notEqual(pick.templateAssetKey, "layl", "The specialised Layl show template is never picked by the generic selector.");
+    picks.push(pick.templateAssetKey);
+    usage.push({ templateId: pick.templateId, category });
+  }
+  assert.ok(new Set(picks).size >= 10, `${category} should rotate across many templates, got ${new Set(picks).size}`);
+  assert.equal(new Set(picks.slice(0, 5)).size, 5, `${category}: first five picks must all differ`);
+}
+const quranTop = selectAutomatedVideoTemplate({ candidates: allGeneral, usage: [], audience: "general", category: "quran", automationKey: "q:0" });
+assert.ok(quranTop && ["manuscript-library", "andalusian-arch", "geometric-mosaic", "sunlit-arch", "mosaic-blue"].includes(quranTop.templateAssetKey));
+
 const bound = applyAutomatedVideoTemplateBinding({ textAr: "نص موثق", audience: "general" }, first);
 assert.equal(bound.templateBindingMode, "studio");
 assert.equal(bound.templateVersionId, first.templateVersionId);
