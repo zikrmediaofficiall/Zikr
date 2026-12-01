@@ -5,6 +5,7 @@ import {
   type VideoTemplateAudience,
 } from "./template-config";
 import { inspectVideoAssetUse } from "./video-asset-registry";
+import { isNearBlackVideoAsset } from "./video-asset-brightness";
 
 export type VideoStoryboardCameraPath =
   | "center"
@@ -141,6 +142,11 @@ function orderedAssets(input: BuildVideoStoryboardInput): VideoTemplateAsset[] {
     ),
   );
   const audienceAssets = topicApproved.length >= 4 ? topicApproved : audienceCatalogue;
+  // Near-black backgrounds render under the P08 near-black frame threshold, so
+  // automated storyboards fill their scenes with brighter backgrounds. A pin
+  // chosen by an operator is still honoured for the opening scene.
+  const brightAudienceAssets = audienceAssets.filter((asset) => !isNearBlackVideoAsset(asset));
+  const fillAssets = brightAudienceAssets.length >= 2 ? brightAudienceAssets : audienceAssets;
   const preferred = input.audience === "kids"
     ? (KIDS_CATEGORY_ASSETS[category] ?? KIDS_CATEGORY_ASSETS.other)
     : (CATEGORY_ASSETS[category] ?? CATEGORY_ASSETS.other);
@@ -151,8 +157,8 @@ function orderedAssets(input: BuildVideoStoryboardInput): VideoTemplateAsset[] {
       : null;
   const combined = [
     ...(primary ? [primary] : []),
-    ...preferred.filter((asset) => audienceAssets.includes(asset)),
-    ...audienceAssets,
+    ...preferred.filter((asset) => fillAssets.includes(asset)),
+    ...fillAssets,
   ];
   return [...new Set(combined)];
 }

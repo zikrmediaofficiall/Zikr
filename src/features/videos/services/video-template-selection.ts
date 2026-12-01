@@ -5,6 +5,7 @@ import {
   type VideoTemplateConfig,
 } from "./template-config";
 import { inspectVideoAssetUse } from "./video-asset-registry";
+import { isNearBlackVideoAsset } from "./video-asset-brightness";
 import { versionedTemplateLabel } from "./video-template-version";
 
 export type VideoTemplateCandidateInput = {
@@ -169,6 +170,9 @@ export function selectAutomatedVideoTemplate(
     const config = parseVideoTemplateConfig(candidate.config);
     if (!config || !isVideoTemplateAssetAllowedForAudience(config.assetKey, candidate.audience)) return [];
     if (EXCLUDED_FROM_AUTOMATION.has(config.assetKey)) return [];
+    // Near-black backgrounds render under the P08 near-black frame threshold, so
+    // automated videos are never pinned to one. Operator pins still work.
+    if (isNearBlackVideoAsset(config.assetKey)) return [];
 
     const categoryCount = categoryUsage.get(candidate.templateId) ?? 0;
     const globalCount = totalUsage.get(candidate.templateId) ?? 0;
