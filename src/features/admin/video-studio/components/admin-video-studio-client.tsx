@@ -81,16 +81,15 @@ const AUDIO_TYPES = [
   "audio/webm",
 ];
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
-const DAILY_SHORT_VIDEO_CAP = 3;
-const PUBLISH_SLOTS = ["14:22", "17:52"];
+const DAILY_SHORT_VIDEO_CAP = 4;
+const PUBLISH_SLOTS = ["11:22", "14:22", "17:52", "20:52"];
 const MIX_LABELS = [
   "القرآن 4/14",
-  "الدعاء 3/14",
+  "الدعاء 4/14",
   "الحديث 2/14",
   "الأطفال 2/14",
   "الأذكار 1/14",
   "قصة موثقة 1/14",
-  "رسالة عامة 1/14",
 ];
 
 export default function AdminVideoStudioClient() {
@@ -648,14 +647,14 @@ export default function AdminVideoStudioClient() {
           </div>
           <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-4 py-3 text-sm text-emerald-100">
             <strong className="block text-emerald-200">
-              الحصة اليومية: {DAILY_SHORT_VIDEO_CAP}/3
+              الحصة اليومية: {DAILY_SHORT_VIDEO_CAP}/{DAILY_SHORT_VIDEO_CAP}
             </strong>
             <span className="text-xs text-emerald-100/70">
               دفعة الاستوديو لا تتجاوزها
             </span>
           </div>
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PUBLISH_SLOTS.map((slot, index) => (
             <div
               key={slot}
