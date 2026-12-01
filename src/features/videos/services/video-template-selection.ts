@@ -208,6 +208,7 @@ export function applyAutomatedVideoTemplateBinding(
 ): Record<string, unknown> {
   return {
     ...content,
+    audience: typeof content.audience === "string" && content.audience.trim() ? content.audience : selection.templateAudience,
     templateBindingMode: "studio",
     templateId: selection.templateId,
     templateSlug: selection.templateSlug,

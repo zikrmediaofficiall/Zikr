@@ -89,4 +89,17 @@ assert.ok(worker.includes("buildVideoStoryboardFilterGraph("), "FFmpeg xfade fil
 assert.ok(worker.includes("makeAss(\n        text,"), "The exact approved narration remains the sole source for final captions.");
 assert.ok(worker.includes("storyboard: storyboard ?"), "The stored render record must retain the applied storyboard plan.");
 assert.ok(worker.includes("templateVersion"), "Storyboard renders must retain immutable Template Studio version metadata.");
+import { inspectVideoAssetUse } from "../../src/features/videos/services/video-asset-registry";
+for (const category of ["hadith", "dua", "quran", "adhkar"]) {
+  const topical = buildVideoStoryboard({ requestId: "request-topic-" + category, category, audience: "general", durationSeconds: 25 });
+  for (const scene of topical.scenes) {
+    for (const destination of ["public_site", "social"] as const) {
+      assert.equal(
+        inspectVideoAssetUse({ assetKey: scene.assetKey, audience: "general", destination, topic: category }).allowed,
+        true,
+        category + " storyboard scene " + scene.assetKey + " must be allowed for " + destination + " so external publishing is not blocked.",
+      );
+    }
+  }
+}
 console.log("Video storyboard timeline, audience safety, FFmpeg transitions, and caption-authority tests passed.");

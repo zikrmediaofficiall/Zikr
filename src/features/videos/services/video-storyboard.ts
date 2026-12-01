@@ -4,6 +4,7 @@ import {
   type VideoTemplateAsset,
   type VideoTemplateAudience,
 } from "./template-config";
+import { inspectVideoAssetUse } from "./video-asset-registry";
 
 export type VideoStoryboardCameraPath =
   | "center"
@@ -122,15 +123,23 @@ function orderedAssets(input: BuildVideoStoryboardInput): VideoTemplateAsset[] {
     throw new Error("Requested visual theme is not among the audience-approved visual assets for the requested storyboard audience.");
   }
   const category = input.category.trim().toLowerCase();
-  const audienceAssets = VIDEO_TEMPLATE_ASSETS.filter((asset) =>
+  const audienceCatalogue = VIDEO_TEMPLATE_ASSETS.filter((asset) =>
     isVideoTemplateAssetAllowedForAudience(asset, input.audience),
   );
+  // Only use visuals whose registered topics include this category, so the
+  // external-publication rights gate does not reject the finished storyboard.
+  const topicApproved = audienceCatalogue.filter((asset) =>
+    (["public_site", "social"] as const).every((destination) =>
+      inspectVideoAssetUse({ assetKey: asset, audience: input.audience, destination, topic: category }).allowed,
+    ),
+  );
+  const audienceAssets = topicApproved.length >= 4 ? topicApproved : audienceCatalogue;
   const preferred = input.audience === "kids"
     ? (KIDS_CATEGORY_ASSETS[category] ?? KIDS_CATEGORY_ASSETS.other)
     : (CATEGORY_ASSETS[category] ?? CATEGORY_ASSETS.other);
-  const primary = safeAsset(input.templateAssetKey, input.audience)
+  const primary = safeAsset(input.templateAssetKey, input.audience) && audienceAssets.includes(input.templateAssetKey)
     ? input.templateAssetKey
-    : safeAsset(input.visualTheme, input.audience)
+    : safeAsset(input.visualTheme, input.audience) && audienceAssets.includes(input.visualTheme)
       ? input.visualTheme
       : null;
   const combined = [
