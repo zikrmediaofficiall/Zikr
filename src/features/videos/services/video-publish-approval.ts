@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { isKidsVideoContentMarker, normalizeVideoAudience, normalizeVideoMarker } from "./video-audience-visibility";
 import { inspectVideoAssetUse } from "./video-asset-registry";
+import { resolveVideoAssetTopic } from "./video-asset-topic";
 import { isVideoMediaFactsValid, verifyQaSnapshot, type QaSnapshot } from "./video-frame-diversity";
 
 export const REQUIRED_VIDEO_APPROVAL_CHECKS = ["sourceVerified", "audioReviewed", "visualsReviewed", "captionsReviewed", "rightsReviewed"] as const;
@@ -597,18 +598,28 @@ export function inspectVideoQueueItemExternalApproval(input: {
         missingChecks: ["rightsReviewed"],
       };
     }
+    // Original kids fiction episodes are stored under the generic "other"
+    // category, so the assets are checked against the topic they are actually
+    // registered for instead of the editorial category string.
+    const assetTopic = resolveVideoAssetTopic({
+      category: input.request.category,
+      audience,
+      contentType: content.type,
+      sourceType: content.sourceType,
+      aiMode: content.aiMode,
+    });
     for (const assetKey of referencedAssetKeys) {
       const publicSiteDecision = inspectVideoAssetUse({
         assetKey,
         audience,
         destination: "public_site",
-        topic: input.request.category,
+        topic: assetTopic,
       });
       const socialDecision = inspectVideoAssetUse({
         assetKey,
         audience,
         destination: "social",
-        topic: input.request.category,
+        topic: assetTopic,
       });
       if (!publicSiteDecision.allowed || !socialDecision.allowed) {
         return {

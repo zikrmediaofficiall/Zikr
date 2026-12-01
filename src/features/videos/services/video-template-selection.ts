@@ -41,6 +41,11 @@ export type SelectAutomatedVideoTemplateInput = {
   audience: VideoTemplateAudience;
   category: string;
   automationKey: string;
+  /**
+   * Rights topic used for the background filter. Defaults to the category;
+   * original kids fiction passes "original-kids-fiction".
+   */
+  assetTopic?: string | null;
 };
 
 /**
@@ -137,6 +142,7 @@ export function selectAutomatedVideoTemplate(
   input: SelectAutomatedVideoTemplateInput,
 ): SelectedVideoTemplate | null {
   const category = input.category.trim().toLowerCase();
+  const assetTopic = (input.assetTopic ?? input.category).trim().toLowerCase();
   const automationKey = input.automationKey.trim();
   if (!category || !automationKey) return null;
 
@@ -183,7 +189,7 @@ export function selectAutomatedVideoTemplate(
   // finished video. Falls back to the full list when none qualify.
   const topicApproved = ranked.filter(({ config, candidate }) =>
     (["public_site", "social"] as const).every((destination) =>
-      inspectVideoAssetUse({ assetKey: config.assetKey, audience: candidate.audience, destination, topic: category }).allowed,
+      inspectVideoAssetUse({ assetKey: config.assetKey, audience: candidate.audience, destination, topic: assetTopic }).allowed,
     ),
   );
   if (topicApproved.length > 0) ranked.splice(0, ranked.length, ...topicApproved);

@@ -62,6 +62,7 @@ import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, video
 import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../src/features/videos/services/video-template-version";
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
+import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
 import { AI_VISUAL_POLICY_VERSION, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
@@ -416,12 +417,20 @@ function bindAutomatedVideoContent(
   automationKey: string,
 ): Record<string, unknown> {
   const audience = content.audience === "kids" ? "kids" : "general";
+  const assetTopic = resolveVideoAssetTopic({
+    category,
+    audience,
+    contentType: content.type,
+    sourceType: content.sourceType,
+    aiMode: content.aiMode,
+  });
   const selection = selectAutomatedVideoTemplate({
     candidates: catalog.candidates,
     usage: catalog.usage,
     audience,
     category,
     automationKey,
+    assetTopic,
   });
   if (!selection) {
     throw new Error("No active Template Studio version matches category " + category + " and audience " + audience + ".");
@@ -2656,6 +2665,13 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
           category: request.category,
           audience: request.content?.audience === "kids" ? "kids" : "general",
           durationSeconds: duration,
+          assetTopic: resolveVideoAssetTopic({
+            category: request.category,
+            audience: request.content?.audience === "kids" ? "kids" : "general",
+            contentType: request.content?.type,
+            sourceType: request.content?.sourceType,
+            aiMode: request.content?.aiMode,
+          }),
           templateAssetKey: boundTemplate?.config.assetKey ?? null,
           visualTheme: requestedVisualTheme,
           ...(kidsProductionManifest ? {

@@ -57,6 +57,12 @@ export type BuildVideoStoryboardInput = {
   templateAssetKey?: VideoTemplateAsset | null;
   visualTheme?: VideoTemplateAsset | null;
   visualBeats?: readonly VideoStoryboardVisualBeat[];
+  /**
+   * Rights topic used to pick the visuals. Defaults to the request category;
+   * callers pass the resolved topic when the content is registered under a
+   * topic that differs from its editorial category (original kids fiction).
+   */
+  assetTopic?: string | null;
 };
 
 const CATEGORY_ASSETS: Record<string, readonly VideoTemplateAsset[]> = {
@@ -123,14 +129,15 @@ function orderedAssets(input: BuildVideoStoryboardInput): VideoTemplateAsset[] {
     throw new Error("Requested visual theme is not among the audience-approved visual assets for the requested storyboard audience.");
   }
   const category = input.category.trim().toLowerCase();
+  const assetTopic = (input.assetTopic ?? input.category).trim().toLowerCase();
   const audienceCatalogue = VIDEO_TEMPLATE_ASSETS.filter((asset) =>
     isVideoTemplateAssetAllowedForAudience(asset, input.audience),
   );
-  // Only use visuals whose registered topics include this category, so the
+  // Only use visuals whose registered topics include this topic, so the
   // external-publication rights gate does not reject the finished storyboard.
   const topicApproved = audienceCatalogue.filter((asset) =>
     (["public_site", "social"] as const).every((destination) =>
-      inspectVideoAssetUse({ assetKey: asset, audience: input.audience, destination, topic: category }).allowed,
+      inspectVideoAssetUse({ assetKey: asset, audience: input.audience, destination, topic: assetTopic }).allowed,
     ),
   );
   const audienceAssets = topicApproved.length >= 4 ? topicApproved : audienceCatalogue;
