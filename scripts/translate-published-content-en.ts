@@ -293,10 +293,20 @@ async function loadCandidates(dataset: Dataset): Promise<RawRow[]> {
 }
 
 async function translateDataset(dataset: Dataset): Promise<{ generated: number; failed: number; candidates: number }> {
-  const rows = await loadCandidates(dataset);
+  const candidates = await loadCandidates(dataset);
   let generated = 0;
   let failed = 0;
-  console.info("[translation] " + dataset.type + ": " + rows.length + " published rows need English fields.");
+  // A published row can have an empty target field and no source text to translate.
+  // Those are not translation backlog: reporting them as such made every run look
+  // like it had work and then silently generated nothing.
+  const rows = candidates.filter((row) => dataset.fields.some((field) => asText(row[field.source])));
+  const emptySource = candidates.length - rows.length;
+  console.info(
+    "[translation] " + dataset.type + ": " + rows.length + " published rows need English fields." +
+      (emptySource > 0
+        ? " " + emptySource + " published rows have empty Arabic source text and cannot be translated."
+        : ""),
+  );
   for (const row of rows) {
     const fields = missingFields(dataset, row);
     if (!row.id || !row.updated_at || !Number.isFinite(Date.parse(row.updated_at)) || !fields.length) {
