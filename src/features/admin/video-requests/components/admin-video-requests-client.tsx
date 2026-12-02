@@ -289,6 +289,8 @@ type AdminVideoRequestsClientProps = { canManageKids: boolean; canDelete?: boole
 
 export default function AdminVideoRequestsClient({ canManageKids, canDelete = false, reviewOnly = false }: AdminVideoRequestsClientProps) {
   const [requests, setRequests] = useState<VideoGenerationRequest[]>([]);
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState<number | null>(null);
   const [filter, setFilter] = useState<QueueFilter>(reviewOnly ? "review" : "all");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [selectedReviewIds, setSelectedReviewIds] = useState<Set<string>>(() => new Set());
@@ -306,19 +308,24 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
     sourceVerified: false, audioReviewed: false, visualsReviewed: false, captionsReviewed: false, rightsReviewed: false,
   });
 
-  const load = useCallback(async () => {
+  const PAGE_SIZE = 200;
+  const load = useCallback(async (targetPage = 0) => {
+    const safePage = Number.isFinite(targetPage) && targetPage > 0 ? Math.floor(targetPage) : 0;
     setLoading(true);
     setSelectedIds(new Set());
     setSelectedReviewIds(new Set());
     setError("");
     try {
-      const response = await fetch("/api/admin/videos", { cache: "no-store" });
-      const data = await response.json().catch(() => []);
+      const response = await fetch(`/api/admin/videos?limit=${PAGE_SIZE}&offset=${safePage * PAGE_SIZE}`, { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(data.error || "تعذر تحميل طابور الفيديو.");
       }
-      const nextRequests: VideoGenerationRequest[] = Array.isArray(data) ? data : [];
+      // Older responses were a bare array; the paginated response is an envelope.
+      const nextRequests: VideoGenerationRequest[] = Array.isArray(data) ? data : Array.isArray(data.requests) ? data.requests : [];
       setRequests(nextRequests);
+      setTotal(typeof data.total === "number" ? data.total : null);
+      setPage(safePage);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "تعذر تحميل طابور الفيديو.");
       setRequests([]);
@@ -333,7 +340,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
 
   const counts = useMemo(
     () => ({
-      all: requests.length,
+      all: total ?? requests.length,
       pending: requests.filter((r) => r.status === "pending").length,
       processing: requests.filter((r) => r.status === "processing").length,
       completed: requests.filter((r) => r.status === "completed").length,
@@ -342,7 +349,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       cancelled: requests.filter((r) => r.status === "cancelled").length,
       review: requests.filter((r) => r.stale_processing || (r.status === "completed" && Boolean(r.video_url) && !isContentApproved(r.content)) || r.status === "failed" || r.status === "cancelled").length,
     }),
-    [requests],
+    [requests, total],
   );
 
   const visible = filter === "all"
@@ -697,6 +704,12 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
           <Button variant="outline" onClick={() => void load()} disabled={loading}>تحديث</Button>
         </div>
       </header>
+
+      <section aria-label="تصفح الصفحات" className="flex flex-wrap items-center gap-3 text-xs text-brand-cream/50">
+        <span>صفحة {page + 1} · يُعرض أحدث {requests.length} طلب{total !== null ? ` من أصل ${total}` : ""} · الترشيح أدناه يعمل داخل الصفحة الحالية.</span>
+        {page > 0 && <button type="button" onClick={() => void load(page - 1)} disabled={loading} className="rounded-lg border border-brand-gold/20 px-3 py-1 disabled:opacity-40">السابق</button>}
+        {(total === null ? requests.length === PAGE_SIZE : (page + 1) * PAGE_SIZE < total) && <button type="button" onClick={() => void load(page + 1)} disabled={loading} className="rounded-lg border border-brand-gold/20 px-3 py-1 disabled:opacity-40">التالي</button>}
+      </section>
 
       {reviewOnly && !loading && (
         <section aria-label="ملخص المراجعة" className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/80">

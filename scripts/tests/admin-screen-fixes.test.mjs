@@ -95,5 +95,12 @@ assert.ok(stepUpRunbook.includes("step_up_required"), "Step-up runbook must docu
 assert.ok(queues.includes("exactStatusCounts"), "Queue counters must use exact per-status counts");
 assert.ok(queues.includes("supabaseServerAdminCount"), "Queue page must read exact counts from the admin count helper");
 assert.ok(queues.includes("العدادات من عينة آخر"), "Queue page must label counters that fall back to the sample");
+assert.ok(videoRequestApi.includes("supabaseServerAdminCount('video_generation_requests')"), "Video requests API must return an exact total");
+assert.ok(videoRequestApi.includes("searchParams.get('limit')") && videoRequestApi.includes("searchParams.get('offset')"), "Video requests API must accept limit/offset");
+const videoRequestsClient = read("src/features/admin/video-requests/components/admin-video-requests-client.tsx");
+assert.ok(videoRequestsClient.includes("offset=${safePage * PAGE_SIZE}"), "Video requests client must page through the API");
+assert.ok(videoRequestsClient.includes("من أصل"), "Video requests client must show the exact total");
+const videoAutomation = read("src/features/videos/services/video-automation.ts");
+assert.ok(videoAutomation.includes("getAllVideoRequests(limit = 200, offset = 0)"), "Video request inventory must accept pagination params");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
