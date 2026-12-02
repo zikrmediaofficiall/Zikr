@@ -148,7 +148,16 @@ const preflightCallIndex = agentSource.indexOf("await handleQuranFoundationPrefl
 const runLedgerInsertIndex = agentSource.indexOf('.insert({ started_at: startedAt, status: "running" })');
 assert.ok(preflightHandlerIndex >= 0 && preflightHandlerIndex < preflightCallIndex && preflightCallIndex < runLedgerInsertIndex,
   "the Prelive preflight must run before creating a run ledger row");
-assert.match(agentSource, /environment !== "prelive"/, "the preflight endpoint must refuse Production credentials");
+assert.match(agentSource, /mode !== "qf_preflight" && mode !== "qf_production_preflight"/,
+  "the handler must expose only the explicit Prelive and Production smoke modes");
+assert.ok(agentSource.includes('const expectedEnvironment = mode === "qf_preflight" ? "prelive" : "production"'),
+  "each smoke mode must be bound to its matching environment");
+assert.match(agentSource, /environment !== expectedEnvironment/,
+  "the smoke handler must reject credentials configured for the wrong environment");
+assert.match(agentSource, /environment: expectedEnvironment/,
+  "the smoke response must report the environment actually tested");
+assert.match(agentSource, /databaseWrites: 0/, "the smoke endpoints must not write to the review queue");
+assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
 assert.match(agentSource, /databaseWrites: 0/, "the preflight endpoint must not write to the review queue");
 assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
 assert.match(agentSource, /QF_CLIENT_ID/);
