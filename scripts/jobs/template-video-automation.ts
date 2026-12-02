@@ -31,6 +31,7 @@ import { buildVideoSocialQueueUpdateFilter } from "../../src/features/social/ser
 import { resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
+import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -1473,6 +1474,23 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
  */
 export const ALL_TYPE_VIDEO_MODES = [0, 1, 2, 3, 4, 5] as const;
 
+/**
+ * The most recent Quran request's reciter, so the rotation continues where the
+ * last video left off instead of restarting at the same voice every batch.
+ */
+async function lastQuranReciterCode(): Promise<string | null> {
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ content: Record<string, unknown> | null }>>(
+      "/rest/v1/video_generation_requests?category=eq.quran&select=content&order=created_at.desc&limit=1",
+    );
+    const code = rows?.[0]?.content?.reciterCode;
+    return typeof code === "string" && code.trim() ? code.trim() : null;
+  } catch (error) {
+    console.warn("[template-video] Could not read the last Quran reciter; starting the rotation at the top.", error instanceof Error ? error.message : String(error));
+    return null;
+  }
+}
+
 export async function seedAutomatedVideoRequests(
   batchSize = BATCH_SIZE,
   options: { allTypes?: boolean } = {},
@@ -1560,6 +1578,9 @@ export async function seedAutomatedVideoRequests(
       const row = await getQuranRow(day * 16 + slot);
       const surahName = await getSurahName(row.surah_id);
       const sourceUrl = `https://quran.com/${row.surah_id}/${row.ayah_number}`;
+      // Every Quran video takes the next reciter in the verified rotation, so a
+      // batch uses different voices and the choice is recorded on the request.
+      const reciter = pickNextQuranReciter(await lastQuranReciterCode());
       payload = {
         title: buildQuranVideoTitle({ surahName, surahId: row.surah_id, ayahNumber: row.ayah_number, ayahText: row.text_uthmani || row.text_ar }),
         description: `فيديو آلي يعرض آية موثقة من ${surahName} مع تصميم ذِكر ومصدر مباشر.`,
@@ -1570,7 +1591,11 @@ export async function seedAutomatedVideoRequests(
           sourceType: "quran",
           sourceId: `quran:${row.surah_id}:${row.ayah_number}`,
           sourceUrl,
-          sourceLabel: `القرآن الكريم — سورة ${surahName}، الآية ${row.ayah_number}`,
+          sourceLabel: `القرآن الكريم — سورة ${surahName}، الآية ${row.ayah_number} — ${quranReciterAttribution(reciter)}`,
+          reciterCode: reciter.code,
+          reciterNameAr: reciter.nameAr,
+          reciterNameEn: reciter.nameEn,
+          reciterSource: reciter.source,
           surahId: row.surah_id,
           ayahNumber: row.ayah_number,
           textAr: row.text_uthmani || row.text_ar,
@@ -2270,8 +2295,14 @@ export async function validateSourceContent(request: GeneratedRequest) {
   }
 }
 
-async function getVerifiedQuranAyahAudioUrl(surahId: number, ayahNumber: number, signal?: AbortSignal) {
-  const url = QURAN_AYAH_AUDIO_BASE_URL.replace(/\/$/, "") + "/" + String(surahId).padStart(3, "0") + String(ayahNumber).padStart(3, "0") + ".mp3";
+async function getVerifiedQuranAyahAudioUrl(
+  surahId: number,
+  ayahNumber: number,
+  reciterCode: unknown,
+  signal?: AbortSignal,
+) {
+  // The reciter is explicit: a Quran video never falls back to synthetic speech.
+  const url = quranAyahAudioUrl(resolveQuranVideoReciter(reciterCode), surahId, ayahNumber);
   try {
     const response = await fetch(url, {
       method: "GET",
@@ -2526,15 +2557,31 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
 
     let audioUrl = await contentAudioUrl(request);
     if (request.category === "quran" && !audioUrl) {
+      const reciter = resolveQuranVideoReciter(request.content?.reciterCode);
       const verifiedAyahAudio = await getVerifiedQuranAyahAudioUrl(
         Number(request.content?.surahId),
         Number(request.content?.ayahNumber),
+        reciter.code,
         signal,
       );
       throwIfVideoLeaseAborted(signal);
       if (verifiedAyahAudio) {
         audioUrl = verifiedAyahAudio;
-        request.content = { ...request.content, audioUrl: verifiedAyahAudio, audioSource: "quran-ayah-cdn" };
+        const attribution = quranReciterAttribution(reciter);
+        const existingLabel = typeof request.content?.sourceLabel === "string" ? request.content.sourceLabel : "";
+        request.content = {
+          ...request.content,
+          audioUrl: verifiedAyahAudio,
+          audioSource: "quran-ayah-cdn",
+          reciterCode: reciter.code,
+          reciterNameAr: reciter.nameAr,
+          reciterNameEn: reciter.nameEn,
+          reciterSource: reciter.source,
+          reciterAudit: quranReciterAuditTrail(reciter),
+          sourceLabel: existingLabel.includes(attribution) || !existingLabel
+            ? existingLabel || attribution
+            : existingLabel + " — " + attribution,
+        };
       }
     }
     if (request.category === "quran" && !audioUrl) {
