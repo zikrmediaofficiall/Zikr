@@ -1,4 +1,3 @@
-import { getVideoEngineConfig } from "@/features/videos/providers/types";
 import { WORKER_VIDEO_FLAGS } from "@/features/videos/providers/worker-flags";
 import {
   missingRequiredSecretNames,
@@ -23,7 +22,6 @@ async function readRecentRequests(): Promise<{ rows: ProviderRequestRow[]; ok: b
 
 /** Server component. The parent admin page must already enforce video.manage. */
 export async function ProviderHealthSection() {
-  const engine = getVideoEngineConfig();
   const { rows, ok } = await readRecentRequests();
   const health = summarizeProviderHealth(rows);
   const missing = missingRequiredSecretNames(process.env);
@@ -41,7 +39,7 @@ export async function ProviderHealthSection() {
       <header className="space-y-2">
         <h2 className="text-2xl font-bold text-brand-gold">صحة مزودات الفيديو</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          قراءة فقط من آخر 300 طلب. الأسرار تُعرض بأسمائها الناقصة فقط، ولا تظهر قيمها. الهدف اليومي الحالي: {engine.dailyLimit} فيديو.
+          قراءة فقط من آخر 300 طلب. الأسرار تُعرض بأسمائها الناقصة فقط، ولا تظهر قيمها. الهدف اليومي الحالي للعامل: {WORKER_VIDEO_FLAGS.dailyLimit} فيديو.
         </p>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           حالة التشغيل من بيئة العامل الفعلية: الترتيب {WORKER_VIDEO_FLAGS.order.join(" ← ")} · الحد اليومي {WORKER_VIDEO_FLAGS.dailyLimit}. المزودون يعملون داخل عامل GitHub Actions، وبيئة الموقع لا تحمل إلا أسماء الأسرار.
