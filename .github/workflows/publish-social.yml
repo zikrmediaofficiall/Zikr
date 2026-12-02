@@ -4,14 +4,20 @@ on:
   # Drain only post-launch queue rows and retry deferred providers after cooldowns.
   # This bounded poll complements the immediate run after successful generation.
   schedule:
+    # Two offset crons instead of one: GitHub silently drops scheduled events
+    # while CI runs are in flight (2026-12-02: no tick fired between 16:34 and
+    # 20:00 UTC, so the queue sat idle for over an hour). A second offset makes
+    # a fully quiet hour much less likely; both runs are bounded and serialized
+    # by the shared concurrency group.
     - cron: "7,22,37,52 * * * *"
+    - cron: "3,18,33,48 * * * *"
   workflow_run:
     # The Quality Gate is the fallback trigger: GitHub drops scheduled events
     # while a burst of CI runs is in flight (2026-12-02: the 02:52 and 03:07
     # ticks never fired during the merge train, and two due queue rows sat
     # untouched). CI finishing is exactly when the scheduler goes quiet, so the
     # publisher drains one bounded item per completed gate run instead.
-    workflows: ["ZIKR Autonomous AI Video Worker", "ZIKR Internal Site Content Generator", "ZIKR Quality Gate"]
+    workflows: ["ZIKR Autonomous AI Video Worker", "ZIKR Internal Site Content Generator", "ZIKR Quality Gate", "ZIKR Finalization Controlled Release"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
