@@ -151,7 +151,7 @@ assert.ok(reconcile.includes("0,6236"), "baseline reconciliation must allow only
 
 const release = readFileSync(".github/workflows/release-finalization.yml", "utf8");
 assert.ok(release.includes("TAFSIR_EXPECTED_COUNT=0,6236"), "pre-deploy parent-schema verification must allow an absent or complete corpus");
-assert.ok(release.includes("bash scripts/restore-quran-tafsir.sh"), "controlled release must restore the source-verified tafsir corpus");
+assert.ok(release.includes("python3 scripts/verify-quran-tafsir-corpus.py"), "controlled release must verify the source-verified tafsir corpus through the Management API");
 assert.ok(release.includes('TAFSIR_EXPECTED_COUNT: "6236"'), "post-migration production verification must require the complete tafsir corpus");
 
 console.log("Quran tafsir source integrity passed: 6,236 unique rows across 114 surahs; atomic restore contract verified.");

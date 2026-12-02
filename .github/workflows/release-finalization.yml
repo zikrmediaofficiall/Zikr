@@ -288,8 +288,8 @@ jobs:
           # release SHA is already recorded in production (the Supabase GitHub
           # integration applies migrations when they land on main). The parent
           # worktree then cannot contain that version, so the subset check refuses
-          # even though the release commit carries the file and step 25 applies any
-          # pending migration by version anyway.
+          # even though the release commit carries the file and production already
+          # records it.
           #
           # So: run the parent check first. If, and only if, it fails solely because
           # production records versions that the parent does not have, re-run the same
@@ -401,37 +401,37 @@ jobs:
             exit 1
           fi
 
-      - name: Apply pending production migrations before deployment
+      - name: Verify production already carries every migration this release ships
         shell: bash
         env:
-          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          # The database password this repository holds no longer authenticates, and the
+          # direct endpoint is IPv6-only anyway, so this release does not push migrations.
+          # The Supabase GitHub integration applies them when they land on main; this step
+          # is the gate that proves it did, over the IPv4 Management API.
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
-          SUPABASE_REGION: eu-west-2
         run: |
           set -euo pipefail
-          # Runners have no IPv6 route, so the direct db.<ref> endpoint refuses the
-          # connection on its AAAA address. The pooler is IPv4 and takes the same
-          # credentials under the project-qualified user.
-          SUPABASE_DB_URL="$(python3 scripts/supabase-pooler-url.py)"
-          export SUPABASE_DB_URL
-          python3 scripts/verify-supabase-db-url.py
-          supabase db push --db-url "${SUPABASE_DB_URL}" --yes
+          python3 scripts/verify-production-migration-coverage.py
 
-      - name: Restore source-verified Quran tafsir corpus
+      - name: Verify the source-verified Quran tafsir corpus is intact
         shell: bash
         env:
-          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          # Same reason as the migration step: no database password, so the corpus is
+          # asserted through the Management API instead of restored over psql.
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
-          SUPABASE_REGION: eu-west-2
+          TAFSIR_EXPECTED_COUNT: "6236"
         run: |
           set -euo pipefail
-          SUPABASE_DB_URL="$(python3 scripts/supabase-pooler-url.py)"
-          export SUPABASE_DB_URL
-          bash scripts/restore-quran-tafsir.sh
+          python3 scripts/verify-quran-tafsir-corpus.py
 
       - name: Verify production schema after migration
         env:
           SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          # The database password no longer authenticates, so the reconciliation
+          # script runs its same SQL over the IPv4 Management API.
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
           TAFSIR_EXPECTED_COUNT: "6236"
         run: bash scripts/reconcile-supabase-migration-history.sh
