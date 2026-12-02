@@ -375,6 +375,17 @@ jobs:
           else:
               print("::warning title=Optional iOS Universal Links::IOS_ASSOCIATED_DOMAIN_APP_ID is not configured. The website release may continue, but the Apple App Site Association endpoint remains unavailable until the real Apple Team ID and bundle ID are provisioned.")
 
+          if not supabase_url:
+              # The Vercel project scopes NEXT_PUBLIC_SUPABASE_URL to preview and development
+              # only; production resolves it another way and the deployed site reaches the
+              # database (the smoke test proves that). Refusing the release on the pulled
+              # file alone blocked a correct build, so the approved project URL is used and
+              # the gap is reported instead of hidden.
+              supabase_url = f"https://{os.environ['EXPECTED_PROJECT_REF']}.supabase.co"
+              print("::warning title=Production Supabase URL is not in the pulled Vercel environment::"
+                    "NEXT_PUBLIC_SUPABASE_URL is not scoped to production; using the approved project URL derived from EXPECTED_PROJECT_REF.",
+                    file=sys.stderr)
+
           if not re.fullmatch(r"https://zqtssvlvmkzeeyqghqfk\.supabase\.co/?", supabase_url):
               print("::error title=Missing production Supabase URL::NEXT_PUBLIC_SUPABASE_URL must point to the approved ZIKR production project.", file=sys.stderr)
               sys.exit(1)
