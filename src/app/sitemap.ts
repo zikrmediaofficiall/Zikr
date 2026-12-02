@@ -10,6 +10,7 @@ import { getPublicContentLibrary } from "@/features/content-library/services/con
 import { getKidsContent } from "@/features/kids/services/kids-content";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { localizePath } from "@/lib/i18n/paths";
 import { appRoutes, isNoindexPath, siteConfig } from "@/lib/site";
 import { filterIndexableSitemapRoutes, getSitemapShard, getSitemapShardCountForEntryCount } from "@/lib/seo/sitemap-shards";
 import { PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
@@ -47,6 +48,33 @@ function route(path = "", options: Omit<SitemapEntry, "url">): SitemapEntry {
 
 function uniqueRoutes(routes: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
   return Array.from(new Map(routes.map(entry => [entry.url, entry])).values());
+}
+
+/**
+ * Publish both locales and declare the hreflang pair on each entry.
+ *
+ * English lives on real /en paths, so every Arabic entry gets an English twin and
+ * both carry ar/en/x-default alternates. Arabic URLs are unchanged.
+ */
+function withEnglishAlternates(routes: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
+  const baseUrl = siteConfig.url.replace(/\/$/, "");
+  const entries: MetadataRoute.Sitemap = [];
+
+  for (const entry of routes) {
+    const path = entry.url.startsWith(baseUrl) ? entry.url.slice(baseUrl.length) || "/" : null;
+    if (path === null) {
+      entries.push(entry);
+      continue;
+    }
+    const arabicUrl = `${baseUrl}${path === "/" ? "" : path}`;
+    const englishPath = localizePath(path, "en");
+    const englishUrl = `${baseUrl}${englishPath}`;
+    const languages = { ar: arabicUrl, en: englishUrl, "x-default": arabicUrl };
+    entries.push({ ...entry, url: arabicUrl, alternates: { ...entry.alternates, languages } });
+    entries.push({ ...entry, url: englishUrl, alternates: { ...entry.alternates, languages } });
+  }
+
+  return uniqueRoutes(entries);
 }
 
 export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
@@ -106,7 +134,7 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       siteConfig.url,
       isNoindexPath,
     );
-    return safeEntries;
+    return withEnglishAlternates(safeEntries);
   } catch (error) {
     console.error("[sitemap] Error generating dynamic routes:", error);
     const fallbackEntries = uniqueRoutes(staticRoutes);
