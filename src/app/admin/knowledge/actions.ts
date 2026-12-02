@@ -178,6 +178,9 @@ export async function saveScholarAction(formData: FormData) {
 
 export async function saveSurahAction(formData: FormData) {
   await requireAdminPermission("knowledge.manage");
+  // Surah metadata is knowledge content like the hadith, companion and scholar
+  // edits, so it takes the same step-up re-authentication (review finding P1).
+  await requireAdminStepUp("content.publish", "/admin/knowledge");
   const surahId = Number(text(formData, 'id'));
   const order = Number(text(formData, 'order'));
   const ayahsCount = Number(text(formData, 'ayahs_count'));
