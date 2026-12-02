@@ -170,6 +170,20 @@ for (const item of items) {
   }
 }
 
+// The reverse direction. Every route the governance doc documents must still have
+// a page and a navigation entry. This is what catches a page and its navigation
+// entry being deleted together: the route table is the one inventory that a
+// removal does not touch by accident, so a stale row is the signal.
+const documentedAdminRoutes = [...new Set([...docs.matchAll(/^\|\s*`(\/admin[^`]*)`/gm)].map((match) => match[1]))];
+for (const href of documentedAdminRoutes) {
+  if (!existsSync(join(root, routeFile(href)))) {
+    failures.push("governance doc documents a route that has no page: " + href);
+  }
+  if (!items.some((item) => item.href === href)) {
+    failures.push("governance doc documents a route missing from ADMIN_NAVIGATION: " + href);
+  }
+}
+
 const adminRoot = join(root, "src/app/admin");
 function walk(dir) {
   const out = [];
