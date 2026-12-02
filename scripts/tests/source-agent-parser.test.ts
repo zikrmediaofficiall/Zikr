@@ -181,6 +181,7 @@ assert.equal(
 );
 
 const agentSource = readFileSync("supabase/functions/source-verified-content-agent/index.ts", "utf8");
+const quranClientSource = readFileSync("supabase/functions/source-verified-content-agent/quran-foundation.ts", "utf8");
 const parserPreflightIndex = agentSource.indexOf("getSourceParserSkipReason(source)");
 const externalFetchIndex = agentSource.indexOf("await fetch(resolveFetchUrl(source)");
 assert.ok(parserPreflightIndex >= 0 && parserPreflightIndex < externalFetchIndex, "unsupported/catalog-only providers must be skipped before any network request");
@@ -210,8 +211,8 @@ assert.match(agentSource, /databaseWrites: 0/, "readiness checks must not write 
 assert.match(agentSource, /status: "pending"/, "the pilot must stage items for editorial review only");
 assert.match(agentSource, /publishingPerformed: false/, "the pilot must never publish content");
 assert.match(agentSource, /source.enabled !== false/, "manual ingestion must require the QF source to remain disabled");
-assert.match(agentSource, /content.tafsirs.read/, "tafsir reads must use the dedicated Quran Foundation scope");
-assert.match(agentSource, /content.quran.read/, "Quran text reads must use the dedicated Quran Foundation scope");
+assert.match(quranClientSource, /content.tafsirs.read/, "tafsir reads must use the dedicated Quran Foundation scope");
+assert.match(quranClientSource, /content.quran.read/, "Quran text reads must use the dedicated Quran Foundation scope");
 assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
 assert.match(agentSource, /databaseWrites: 0/, "the preflight endpoint must not write to the review queue");
 assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
