@@ -1,4 +1,4 @@
-import { pickClip, type ClipLibraryStore } from "./clip-library";
+import { CLIP_SEQUENCE_MAX_SHOTS, pickClipSequence, type ClipLibraryStore } from "./clip-library";
 import type { VideoGenerationInput, VideoGenerationResult, VideoProvider } from "./types";
 
 /**
@@ -23,15 +23,19 @@ export class ClipLibraryVideoProvider implements VideoProvider {
       return { ok: false, provider: this.name, error: "clip library is disabled" };
     }
     const rows = await this.store.listApproved();
-    const clip = pickClip(rows, input, this.cloudName);
+    // Several distinct clips, not one looped still: the render cuts between them, which is
+    // what keeps a two-minute episode inside the P08 frame-diversity check.
+    const clips = pickClipSequence(rows, input, this.cloudName, CLIP_SEQUENCE_MAX_SHOTS);
+    const clip = clips[0];
     if (!clip) {
       return { ok: false, provider: this.name, error: "no approved Cloudinary clip matches this request" };
     }
-    await this.store.markUsed(clip.id);
+    for (const used of clips) await this.store.markUsed(used.id);
     return {
       ok: true,
       provider: this.name,
       videoUrl: clip.video_url,
+      videoUrls: clips.map((entry) => entry.video_url),
       providerJobId: clip.id,
       durationSeconds: clip.duration_seconds,
       width: clip.width,

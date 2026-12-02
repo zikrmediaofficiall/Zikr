@@ -70,6 +70,7 @@ import { AI_VISUAL_POLICY_VERSION, aiVisualPolicyPromptLine } from "../../src/fe
 import { detectBurnedInText, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
+import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
 import { SupabaseClipLibraryStore } from "../../src/features/videos/providers/clip-library-supabase-store";
 import { MAX_PROVIDER_VIDEO_BYTES, readBoundedMediaResponse } from "../../src/features/videos/providers/media-response";
 import { resolveFreeVideoProviderDownloadUrl } from "../../src/features/videos/providers/free-api-provider";
@@ -2696,31 +2697,55 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       } else if (aiResult.ok && aiResult.localPath) {
         aiVideoPath = aiResult.localPath;
       } else if (aiResult.ok && aiResult.videoUrl) {
-        const remoteVideoUrl = aiResult.provider === "free_api"
-          ? resolveFreeVideoProviderDownloadUrl(
-              aiResult.videoUrl,
-              process.env.FREE_VIDEO_PROVIDER_URL ?? "",
-              process.env.FREE_VIDEO_PROVIDER_ALLOWED_HOSTS ?? "",
-            )
-          : aiResult.provider === "clip_library"
-            ? assertCloudinaryVideoUrl(aiResult.videoUrl, "Clip library", process.env.CLOUDINARY_CLOUD_NAME)
-            : null;
-        if (!remoteVideoUrl) {
+        // A clip-library result can carry several approved clips. Each is downloaded and
+        // cut into one sequence, so a two-minute episode changes shot instead of looping a
+        // single eight-second clip. Every URL goes through the same allowlist check.
+        const remoteVideoUrls = (aiResult.videoUrls && aiResult.videoUrls.length > 0
+          ? aiResult.videoUrls
+          : [aiResult.videoUrl])
+          .map((url) => aiResult.provider === "free_api"
+            ? resolveFreeVideoProviderDownloadUrl(
+                url,
+                process.env.FREE_VIDEO_PROVIDER_URL ?? "",
+                process.env.FREE_VIDEO_PROVIDER_ALLOWED_HOSTS ?? "",
+              )
+            : aiResult.provider === "clip_library"
+              ? assertCloudinaryVideoUrl(url, "Clip library", process.env.CLOUDINARY_CLOUD_NAME)
+              : null);
+        if (remoteVideoUrls.length === 0 || remoteVideoUrls.some((url) => !url)) {
           throw new Error("Video provider returned a URL outside its configured HTTPS media allowlist.");
         }
-        const response = await fetch(remoteVideoUrl, {
-          redirect: "error",
-          signal: videoOperationSignal(signal, 60_000),
-        });
-        if (!response.ok) {
-          throw new Error("Video provider returned a media URL that could not be downloaded.");
+        const downloadedPaths: string[] = [];
+        for (const [index, remoteVideoUrl] of remoteVideoUrls.entries()) {
+          const response = await fetch(remoteVideoUrl as string, {
+            redirect: "error",
+            signal: videoOperationSignal(signal, 60_000),
+          });
+          if (!response.ok) {
+            throw new Error("Video provider returned a media URL that could not be downloaded.");
+          }
+          const videoBytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
+          if (videoBytes.byteLength < 1024) {
+            throw new Error("Video provider media download is empty or suspiciously small.");
+          }
+          const clipPath = remoteVideoUrls.length > 1
+            ? temp + "/ai-source-" + index + ".mp4"
+            : temp + "/ai-source.mp4";
+          await writeFile(clipPath, videoBytes);
+          downloadedPaths.push(clipPath);
         }
-        const videoBytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
-        if (videoBytes.byteLength < 1024) {
-          throw new Error("Video provider media download is empty or suspiciously small.");
+        const allowlistedUrls = remoteVideoUrls as string[];
+        if (shouldBuildClipSequence(aiResult.provider, allowlistedUrls) && downloadedPaths.length > 1) {
+          aiVideoPath = await buildClipSequence({
+            tempDir: temp,
+            inputPaths: downloadedPaths,
+            width,
+            height,
+            signal,
+          });
+        } else {
+          aiVideoPath = downloadedPaths[0];
         }
-        aiVideoPath = temp + "/ai-source.mp4";
-        await writeFile(aiVideoPath, videoBytes);
       }
       request.content = {
         ...request.content,

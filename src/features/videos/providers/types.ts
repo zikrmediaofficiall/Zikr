@@ -37,6 +37,8 @@ export type VideoGenerationResult = {
   provider: VideoProviderName;
   localPath?: string;
   videoUrl?: string;
+  /** Additional approved clips this result is cut from, in shot order (clip library only). */
+  videoUrls?: string[];
   providerJobId?: string;
   durationSeconds?: number;
   width?: number;
