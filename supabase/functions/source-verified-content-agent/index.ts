@@ -68,13 +68,15 @@ async function handleQuranFoundationPreflight(request: Request): Promise<Respons
     typeof body === "object" && body !== null && "mode" in body
       ? body.mode
       : null;
-  if (mode !== "qf_preflight") return null;
+  if (mode !== "qf_preflight" && mode !== "qf_production_preflight") return null;
 
-  // This smoke route is restricted to Prelive and never writes to the queue
-  // or run ledger.
+  // Both smoke routes are authenticated, environment-bound, and read-only.
+  // The explicit mode prevents an accidental production call from being
+  // mistaken for a Prelive test (or vice versa).
   const environment = Deno.env.get("QF_ENV") ?? "prelive";
-  if (environment !== "prelive") {
-    return json({ ok: false, error: "prelive_only_smoke" }, 409);
+  const expectedEnvironment = mode === "qf_preflight" ? "prelive" : "production";
+  if (environment !== expectedEnvironment) {
+    return json({ ok: false, error: "environment_mode_mismatch", expectedEnvironment }, 409);
   }
 
   const client = getQuranFoundationClient();
@@ -95,7 +97,7 @@ async function handleQuranFoundationPreflight(request: Request): Promise<Respons
 
     return json({
       ok: true,
-      environment: "prelive",
+      environment: expectedEnvironment,
       chapterCount: parsed.items.length,
       sampleChapters: parsed.items.slice(0, 3).map(({ externalId, title }) => ({
         externalId,
@@ -104,6 +106,7 @@ async function handleQuranFoundationPreflight(request: Request): Promise<Respons
       databaseWrites: 0,
     });
   } catch (error) {
+    // Do not return provider response bodies, access tokens, or credentials.
     return json({
       ok: false,
       error: error instanceof Error ? error.message : "quran_foundation_preflight_failed",
