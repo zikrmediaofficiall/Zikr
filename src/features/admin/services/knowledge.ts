@@ -63,6 +63,11 @@ export type KnowledgeBook = {
   name_en: string;
 };
 
+export type KnowledgeHadithFilter = {
+  query?: string;
+  page?: number;
+};
+
 export type KnowledgeAdminData = {
   companions: KnowledgeCompanion[];
   scholars: KnowledgeScholar[];
@@ -83,9 +88,29 @@ export type KnowledgeAdminData = {
     hadiths: string | null;
     books: string | null;
   };
+  hadithSearch: {
+    query: string;
+    page: number;
+    pageSize: number;
+    hasMore: boolean;
+  };
 };
 
-export async function getKnowledgeAdminData(): Promise<KnowledgeAdminData> {
+export async function getKnowledgeAdminData(filter: KnowledgeHadithFilter = {}): Promise<KnowledgeAdminData> {
+  // Review finding P2: server-side search + pagination for the hadith edit list,
+  // so older hadiths stay reachable instead of only the latest 12.
+  const hadithPageSize = 12;
+  const requestedPage = filter.page ?? 1;
+  const hadithPage = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.min(Math.floor(requestedPage), 10000) : 1;
+  const hadithQuery = (filter.query ?? "").trim().slice(0, 120);
+  let hadithPath =
+    "/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,text_en,narrator_ar,narrator_en,chapter,grade_ar,grade_en,ref,published&order=created_at.desc";
+  if (hadithQuery) {
+    const escaped = hadithQuery.replace(/[%*,()\\.]/g, " ");
+    const pattern = `*${encodeURIComponent(escaped)}*`;
+    hadithPath += `&or=(text_ar.ilike.${pattern},narrator_ar.ilike.${pattern},chapter.ilike.${pattern})`;
+  }
+  hadithPath += `&limit=${hadithPageSize}&offset=${(hadithPage - 1) * hadithPageSize}`;
   const [companions, scholars, surahs, hadiths, books] = await Promise.all([
     readAdminRows<KnowledgeCompanion>(
       "/rest/v1/companions?select=id,name_ar,name_en,slug,bio_ar,bio_en,category,thumbnail_url,featured_image_url,order_num,published,metadata&order=order_num.asc&limit=100",
@@ -96,9 +121,7 @@ export async function getKnowledgeAdminData(): Promise<KnowledgeAdminData> {
     readAdminRows<KnowledgeSurah>(
       "/rest/v1/quran_surahs?select=id,name_ar,name_en,name_translation,slug,order,ayahs_count,revelation_place&order=order.asc&limit=114",
     ),
-    readAdminRows<KnowledgeHadith>(
-      "/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,text_en,narrator_ar,narrator_en,chapter,grade_ar,grade_en,ref,published&order=created_at.desc&limit=12",
-    ),
+    readAdminRows<KnowledgeHadith>(hadithPath),
     readAdminRows<KnowledgeBook>(
       "/rest/v1/hadith_books?select=id,name_ar,name_en&order=name_ar.asc&limit=100",
     ),
@@ -123,6 +146,12 @@ export async function getKnowledgeAdminData(): Promise<KnowledgeAdminData> {
       surahs: surahs.error,
       hadiths: hadiths.error,
       books: books.error,
+    },
+    hadithSearch: {
+      query: hadithQuery,
+      page: hadithPage,
+      pageSize: hadithPageSize,
+      hasMore: hadiths.rows.length === hadithPageSize,
     },
   };
 }
