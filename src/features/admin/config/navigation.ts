@@ -46,6 +46,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/health", label: "صحة النظام", permission: "system.manage", icon: "heart-pulse" },
       { href: "/admin/free-tier", label: "حدود الخطط المجانية", permission: "system.manage", icon: "heart-pulse" },
       { href: "/admin/notifications", label: "التنبيهات", permission: "notifications.manage", icon: "bell" },
+      { href: "/admin/reminders", label: "التذكيرات", permission: "notifications.manage", icon: "bell" },
     ],
   },
   {
@@ -57,6 +58,8 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/library", label: "مكتبة المحتوى", permission: "library.manage", icon: "library" },
       { href: "/admin/editorial", label: "التحرير والنشر", permission: "knowledge.manage", icon: "pen-line" },
       { href: "/admin/categories", label: "التصنيفات", permission: "content.manage", icon: "tags" },
+      { href: "/admin/occasions", label: "المناسبات", permission: "content.manage", icon: "calendar" },
+      { href: "/admin/relations", label: "الربط بين المحتوى", permission: "content.manage", icon: "share-2" },
       { href: "/admin/sections", label: "الأقسام وترتيبها", permission: "sections.manage", icon: "panels-top-left" },
       { href: "/admin/search", label: "البحث والفهرسة", permission: "content.manage", icon: "search" },
     ],

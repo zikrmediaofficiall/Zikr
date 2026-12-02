@@ -31,6 +31,7 @@ import { buildVideoSocialQueueUpdateFilter } from "../../src/features/social/ser
 import { resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
+import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -66,9 +67,10 @@ import { bindRenderAssetsToContent, renderAssetKeyFromTemplatePath, resolveRende
 import { generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
 import { AI_VISUAL_POLICY_VERSION, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
-import { detectBurnedInText, type TextArtifactFrame } from "../../src/features/videos/services/video-text-artifact-detection";
+import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
+import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
 import { SupabaseClipLibraryStore } from "../../src/features/videos/providers/clip-library-supabase-store";
 import { MAX_PROVIDER_VIDEO_BYTES, readBoundedMediaResponse } from "../../src/features/videos/providers/media-response";
 import { resolveFreeVideoProviderDownloadUrl } from "../../src/features/videos/providers/free-api-provider";
@@ -89,8 +91,8 @@ import {
 } from "../../src/features/videos/services/video-frame-diversity";
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
-import { paginateCaptionText, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
-import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration } from "../../src/features/videos/services/render-duration";
+import { paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
+import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
@@ -746,6 +748,8 @@ async function createVideoTechnicalQaSnapshot(
   canaryId: string,
   tempDirectory: string,
   signal?: AbortSignal,
+  visualMode: TextArtifactMode = "provider",
+  excludedTextBands?: readonly ExcludedBand[],
 ): Promise<QaSnapshot> {
   throwIfVideoLeaseAborted(signal);
   const [probe, fileStats] = await Promise.all([probeMedia(videoPath, signal), stat(videoPath)]);
@@ -841,9 +845,12 @@ async function createVideoTechnicalQaSnapshot(
     if (rawText.byteLength !== 96 * 54) continue;
     textFrames.push({ timeSeconds: timestamp, width: 96, height: 54, pixels: Array.from(rawText) });
   }
-  const textReport = detectBurnedInText(textFrames);
+  const textReport = detectBurnedInText(textFrames, { mode: visualMode, excludedBands: excludedTextBands });
   if (!textReport.passed) {
     throw new Error("P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "));
+  }
+  if (textReport.warnings.length > 0) {
+    console.warn("[template-video] P08 text warnings for " + canaryId + ": " + textReport.warnings.join("; "));
   }
   const report = measureFrameDiversity(frames, { mode: "template" });
   if (report.warnings?.length) {
@@ -1462,7 +1469,35 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
   return created;
 }
 
-export async function seedAutomatedVideoRequests(batchSize = BATCH_SIZE) {
+/**
+ * A batch run must cover every video type we ship, not one rotating category
+ * (2026-12-02 owner instruction). The order is fixed so a batch always produces
+ * Quran, Hadith, Dua, Adhkar, a verified story and a kids episode.
+ */
+export const ALL_TYPE_VIDEO_MODES = [0, 1, 2, 3, 4, 5] as const;
+
+/**
+ * The most recent Quran request's reciter, so the rotation continues where the
+ * last video left off instead of restarting at the same voice every batch.
+ */
+async function lastQuranReciterCode(): Promise<string | null> {
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ content: Record<string, unknown> | null }>>(
+      "/rest/v1/video_generation_requests?category=eq.quran&select=content&order=created_at.desc&limit=1",
+    );
+    const code = rows?.[0]?.content?.reciterCode;
+    return typeof code === "string" && code.trim() ? code.trim() : null;
+  } catch (error) {
+    console.warn("[template-video] Could not read the last Quran reciter; starting the rotation at the top.", error instanceof Error ? error.message : String(error));
+    return null;
+  }
+}
+
+export async function seedAutomatedVideoRequests(
+  batchSize = BATCH_SIZE,
+  options: { allTypes?: boolean } = {},
+) {
+  const allTypes = options.allTypes === true;
   if (process.env.AUTO_VIDEO_ENABLED?.toLowerCase() === "false") return 0;
   if (await isVideoGenerationPaused()) return 0;
   const now = new Date();
@@ -1520,13 +1555,22 @@ export async function seedAutomatedVideoRequests(batchSize = BATCH_SIZE) {
   const pacedAllowance = Math.max(0, dueByNow - alreadySeededToday);
   // Run Now bypasses time-of-day pacing only. It never bypasses the daily quota.
   const remainingRunBatch = Math.max(0, batchSize - promoCreated);
-  const allowed = Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance);
+  // An all-types batch is defined by type coverage, so it seeds one request per
+  // type and is not paced down to the rotating short-form ceiling. Dedupe keys
+  // still prevent a second request for the same type on the same day.
+  const allowed = allTypes
+    ? ALL_TYPE_VIDEO_MODES.length
+    : Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance);
+  // An empty catalogue here means the Cairo day's quota is already spent, so no
+  // template selection was loaded. Seed nothing instead of failing the run: a
+  // broken catalogue throws inside loadTemplateSelectionCatalog before this point.
+  if (!templateCatalog.candidates.length) return created;
 
   for (let i = 0; i < allowed; i += 1) {
     if (await isVideoGenerationPaused()) break;
     const slot = dailyQuota.nextSlot + i;
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
-    const mode = resolveAutomatedVideoMode(day * 3 + slot);
+    const mode = allTypes ? ALL_TYPE_VIDEO_MODES[i] : resolveAutomatedVideoMode(day * 3 + slot);
 
     let payload: Record<string, unknown>;
     let key = "";
@@ -1540,6 +1584,9 @@ export async function seedAutomatedVideoRequests(batchSize = BATCH_SIZE) {
       const row = await getQuranRow(day * 16 + slot);
       const surahName = await getSurahName(row.surah_id);
       const sourceUrl = `https://quran.com/${row.surah_id}/${row.ayah_number}`;
+      // Every Quran video takes the next reciter in the verified rotation, so a
+      // batch uses different voices and the choice is recorded on the request.
+      const reciter = pickNextQuranReciter(await lastQuranReciterCode());
       payload = {
         title: buildQuranVideoTitle({ surahName, surahId: row.surah_id, ayahNumber: row.ayah_number, ayahText: row.text_uthmani || row.text_ar }),
         description: `فيديو آلي يعرض آية موثقة من ${surahName} مع تصميم ذِكر ومصدر مباشر.`,
@@ -1550,7 +1597,11 @@ export async function seedAutomatedVideoRequests(batchSize = BATCH_SIZE) {
           sourceType: "quran",
           sourceId: `quran:${row.surah_id}:${row.ayah_number}`,
           sourceUrl,
-          sourceLabel: `القرآن الكريم — سورة ${surahName}، الآية ${row.ayah_number}`,
+          sourceLabel: `القرآن الكريم — سورة ${surahName}، الآية ${row.ayah_number} — ${quranReciterAttribution(reciter)}`,
+          reciterCode: reciter.code,
+          reciterNameAr: reciter.nameAr,
+          reciterNameEn: reciter.nameEn,
+          reciterSource: reciter.source,
           surahId: row.surah_id,
           ayahNumber: row.ayah_number,
           textAr: row.text_uthmani || row.text_ar,
@@ -2250,8 +2301,14 @@ export async function validateSourceContent(request: GeneratedRequest) {
   }
 }
 
-async function getVerifiedQuranAyahAudioUrl(surahId: number, ayahNumber: number, signal?: AbortSignal) {
-  const url = QURAN_AYAH_AUDIO_BASE_URL.replace(/\/$/, "") + "/" + String(surahId).padStart(3, "0") + String(ayahNumber).padStart(3, "0") + ".mp3";
+async function getVerifiedQuranAyahAudioUrl(
+  surahId: number,
+  ayahNumber: number,
+  reciterCode: unknown,
+  signal?: AbortSignal,
+) {
+  // The reciter is explicit: a Quran video never falls back to synthetic speech.
+  const url = quranAyahAudioUrl(resolveQuranVideoReciter(reciterCode), surahId, ayahNumber);
   try {
     const response = await fetch(url, {
       method: "GET",
@@ -2506,15 +2563,31 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
 
     let audioUrl = await contentAudioUrl(request);
     if (request.category === "quran" && !audioUrl) {
+      const reciter = resolveQuranVideoReciter(request.content?.reciterCode);
       const verifiedAyahAudio = await getVerifiedQuranAyahAudioUrl(
         Number(request.content?.surahId),
         Number(request.content?.ayahNumber),
+        reciter.code,
         signal,
       );
       throwIfVideoLeaseAborted(signal);
       if (verifiedAyahAudio) {
         audioUrl = verifiedAyahAudio;
-        request.content = { ...request.content, audioUrl: verifiedAyahAudio, audioSource: "quran-ayah-cdn" };
+        const attribution = quranReciterAttribution(reciter);
+        const existingLabel = typeof request.content?.sourceLabel === "string" ? request.content.sourceLabel : "";
+        request.content = {
+          ...request.content,
+          audioUrl: verifiedAyahAudio,
+          audioSource: "quran-ayah-cdn",
+          reciterCode: reciter.code,
+          reciterNameAr: reciter.nameAr,
+          reciterNameEn: reciter.nameEn,
+          reciterSource: reciter.source,
+          reciterAudit: quranReciterAuditTrail(reciter),
+          sourceLabel: existingLabel.includes(attribution) || !existingLabel
+            ? existingLabel || attribution
+            : existingLabel + " — " + attribution,
+        };
       }
     }
     if (request.category === "quran" && !audioUrl) {
@@ -2625,31 +2698,55 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       } else if (aiResult.ok && aiResult.localPath) {
         aiVideoPath = aiResult.localPath;
       } else if (aiResult.ok && aiResult.videoUrl) {
-        const remoteVideoUrl = aiResult.provider === "free_api"
-          ? resolveFreeVideoProviderDownloadUrl(
-              aiResult.videoUrl,
-              process.env.FREE_VIDEO_PROVIDER_URL ?? "",
-              process.env.FREE_VIDEO_PROVIDER_ALLOWED_HOSTS ?? "",
-            )
-          : aiResult.provider === "clip_library"
-            ? assertCloudinaryVideoUrl(aiResult.videoUrl, "Clip library", process.env.CLOUDINARY_CLOUD_NAME)
-            : null;
-        if (!remoteVideoUrl) {
+        // A clip-library result can carry several approved clips. Each is downloaded and
+        // cut into one sequence, so a two-minute episode changes shot instead of looping a
+        // single eight-second clip. Every URL goes through the same allowlist check.
+        const remoteVideoUrls = (aiResult.videoUrls && aiResult.videoUrls.length > 0
+          ? aiResult.videoUrls
+          : [aiResult.videoUrl])
+          .map((url) => aiResult.provider === "free_api"
+            ? resolveFreeVideoProviderDownloadUrl(
+                url,
+                process.env.FREE_VIDEO_PROVIDER_URL ?? "",
+                process.env.FREE_VIDEO_PROVIDER_ALLOWED_HOSTS ?? "",
+              )
+            : aiResult.provider === "clip_library"
+              ? assertCloudinaryVideoUrl(url, "Clip library", process.env.CLOUDINARY_CLOUD_NAME)
+              : null);
+        if (remoteVideoUrls.length === 0 || remoteVideoUrls.some((url) => !url)) {
           throw new Error("Video provider returned a URL outside its configured HTTPS media allowlist.");
         }
-        const response = await fetch(remoteVideoUrl, {
-          redirect: "error",
-          signal: videoOperationSignal(signal, 60_000),
-        });
-        if (!response.ok) {
-          throw new Error("Video provider returned a media URL that could not be downloaded.");
+        const downloadedPaths: string[] = [];
+        for (const [index, remoteVideoUrl] of remoteVideoUrls.entries()) {
+          const response = await fetch(remoteVideoUrl as string, {
+            redirect: "error",
+            signal: videoOperationSignal(signal, 60_000),
+          });
+          if (!response.ok) {
+            throw new Error("Video provider returned a media URL that could not be downloaded.");
+          }
+          const videoBytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
+          if (videoBytes.byteLength < 1024) {
+            throw new Error("Video provider media download is empty or suspiciously small.");
+          }
+          const clipPath = remoteVideoUrls.length > 1
+            ? temp + "/ai-source-" + index + ".mp4"
+            : temp + "/ai-source.mp4";
+          await writeFile(clipPath, videoBytes);
+          downloadedPaths.push(clipPath);
         }
-        const videoBytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
-        if (videoBytes.byteLength < 1024) {
-          throw new Error("Video provider media download is empty or suspiciously small.");
+        const allowlistedUrls = remoteVideoUrls as string[];
+        if (shouldBuildClipSequence(aiResult.provider, allowlistedUrls) && downloadedPaths.length > 1) {
+          aiVideoPath = await buildClipSequence({
+            tempDir: temp,
+            inputPaths: downloadedPaths,
+            width,
+            height,
+            signal,
+          });
+        } else {
+          aiVideoPath = downloadedPaths[0];
         }
-        aiVideoPath = temp + "/ai-source.mp4";
-        await writeFile(aiVideoPath, videoBytes);
       }
       request.content = {
         ...request.content,
@@ -2830,6 +2927,9 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       "subtitles=" + assPath + ":fontsdir=/usr/share/fonts/truetype/noto",
       "format=yuv420p",
     ].join(",");
+    // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage
+    // ceiling, so the ceiling is derived from this render's own length.
+    const renderBitrateCapBps = resolveRenderVideoBitrateCap(duration, isVertical);
     const args = [
       "-y", ...(aiVideoPath || animatedBackground ? ["-stream_loop", "-1", "-i", backgroundPath] : ["-loop", "1", "-framerate", "30", "-i", backgroundPath]), "-i", audioPath,
       "-map", "0:v:0",
@@ -2837,7 +2937,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       "-t", duration.toFixed(2),
       "-vf", filter,
       "-c:v", "libx264", "-preset", "medium", "-crf", String(VIDEO_OUTPUT_CRF), "-profile:v", "high",
-      "-maxrate", isVertical ? "8M" : "10M", "-bufsize", isVertical ? "16M" : "20M",
+      "-maxrate", String(renderBitrateCapBps), "-bufsize", String(renderBitrateCapBps * 2),
       "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart",
       "-metadata:s:v:0", "language=ara",
       "-c:a", "aac", "-b:a", VIDEO_AUDIO_BITRATE, "-ar", "48000", "-ac", "2",
@@ -2861,10 +2961,31 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     const renderDurationMs = Date.now() - renderStartedAt;
 
     const outputStats = await stat(outputPath);
+    console.log(
+      "[template-video] Rendered " + request.id + ": " + (outputStats.isFile() ? outputStats.size + " bytes" : "no regular file") +
+        " for " + duration.toFixed(1) + "s at a " + Math.round(renderBitrateCapBps / 1000) + "kbps ceiling.",
+    );
     if (!outputStats.isFile() || outputStats.size < 1024 || outputStats.size > MAX_PROVIDER_VIDEO_BYTES) {
-      throw new Error("Rendered MP4 must be between 1 KiB and 50 MiB before it is read into memory.");
+      throw new Error(
+        "Rendered MP4 must be between 1 KiB and 50 MiB before it is read into memory (got " +
+          (outputStats.isFile() ? outputStats.size + " bytes" : "no regular file") +
+          " for " + duration.toFixed(1) + "s at a " + Math.round(renderBitrateCapBps / 1000) + "kbps ceiling).",
+      );
     }
-    const videoTechnicalQa = await createVideoTechnicalQaSnapshot(outputPath, request.id, temp, signal);
+    // Generated provider or clip-library footage can genuinely carry burned-in
+    // captions; a project template background cannot, so its findings are warnings.
+    // Layl draws its own captions into a band this composition computes. That band is our
+    // layer, not footage, so the burned-in text screen ignores exactly it and nothing else.
+    // Every other render keeps the full provider screen with no exclusion.
+    const captionBand = isLaylProgram ? resolveCaptionBandRatio(composition) : null;
+    const videoTechnicalQa = await createVideoTechnicalQaSnapshot(
+      outputPath,
+      request.id,
+      temp,
+      signal,
+      aiVideoPath ? "provider" : "template",
+      captionBand ? [captionBand] : undefined,
+    );
     request.content = {
       ...request.content,
       videoTechnicalQa,

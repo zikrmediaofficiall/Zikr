@@ -9,9 +9,16 @@ export const dynamic = 'force-static';
 const CURRENT_RELEASE_FINGERPRINT =
   '0C:4B:DA:43:75:DB:C5:CE:2C:7F:40:54:AE:0B:70:FD:CA:D0:4B:5E:99:AC:F9:79:4C:B5:27:F2:95:EF:25:E0';
 
+// A colon-separated SHA-256 certificate fingerprint: 32 uppercase hex pairs.
+const FINGERPRINT_PATTERN = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
+
 export function GET() {
-  const fingerprint =
-    process.env.ANDROID_APP_LINKS_SHA256?.trim() || CURRENT_RELEASE_FINGERPRINT;
+  // Production was serving the literal string "[SENSITIVE]" because that redacted
+  // placeholder had been pasted into ANDROID_APP_LINKS_SHA256, which silently broke
+  // App Links for every install. An override that is not a real fingerprint is
+  // ignored rather than published.
+  const override = process.env.ANDROID_APP_LINKS_SHA256?.trim().toUpperCase() ?? "";
+  const fingerprint = FINGERPRINT_PATTERN.test(override) ? override : CURRENT_RELEASE_FINGERPRINT;
 
   return NextResponse.json([
     {

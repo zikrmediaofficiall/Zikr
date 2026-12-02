@@ -1,6 +1,6 @@
 {
- "migrationCount": 484,
- "latestMigration": "20261201190000_video_clip_library_description_tags",
+ "migrationCount": 493,
+ "latestMigration": "20261202193000_quran_ayahs_audio_url_index",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -178,6 +178,13 @@
    "dropped": false
   },
   {
+   "table": "content_auto_publish_audit",
+   "createdIn": "20261202080000",
+   "rls": true,
+   "policies": 1,
+   "dropped": false
+  },
+  {
    "table": "content_library",
    "createdIn": "20260901105000",
    "rls": true,
@@ -187,6 +194,13 @@
   {
    "table": "content_publish_queue",
    "createdIn": "20261021235117",
+   "rls": true,
+   "policies": 1,
+   "dropped": false
+  },
+  {
+   "table": "content_relations",
+   "createdIn": "20261202120000",
    "rls": true,
    "policies": 1,
    "dropped": false
@@ -322,6 +336,20 @@
    "createdIn": "20260807090000",
    "rls": true,
    "policies": 4,
+   "dropped": false
+  },
+  {
+   "table": "occasion_reminders",
+   "createdIn": "20261202140000",
+   "rls": true,
+   "policies": 1,
+   "dropped": false
+  },
+  {
+   "table": "occasions",
+   "createdIn": "20261202103000",
+   "rls": true,
+   "policies": 1,
    "dropped": false
   },
   {
@@ -1060,6 +1088,12 @@
   },
   {
    "path": "/api/kids/videos",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
+   "path": "/api/occasions/upcoming",
    "methods": [
     "GET"
    ]

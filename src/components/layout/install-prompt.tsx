@@ -77,7 +77,20 @@ export function InstallPrompt() {
     try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* storage unavailable */ }
   }, []);
 
-  if (!visible || onKidsPlayRoute) return null;
+  const shown = visible && !onKidsPlayRoute;
+
+  // The banner is fixed to the bottom edge, so without reserved space it covers the last row
+  // of every page. Reserve exactly its height while it is on screen.
+  useEffect(() => {
+    if (!shown) return;
+    const previous = document.body.style.paddingBottom;
+    document.body.style.paddingBottom = 'calc(5.5rem + env(safe-area-inset-bottom))';
+    return () => {
+      document.body.style.paddingBottom = previous;
+    };
+  }, [shown]);
+
+  if (!shown) return null;
 
   return (
     <div

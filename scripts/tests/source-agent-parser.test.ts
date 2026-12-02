@@ -12,6 +12,52 @@ import {
 } from "../../supabase/functions/_shared/scheduler-auth";
 
 const retrievedAt = "2026-11-14T00:00:00.000Z";
+const sunnahPayload = {
+  total: 23000,
+  limit: 100,
+  previous: null,
+  next: 2,
+  data: [
+    {
+      collection: "bukhari",
+      hadithNumber: "1",
+      hadith: [
+        { lang: "en", body: "Actions are judged by intentions.", urn: 1 },
+        { lang: "ar", body: "<p>إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ</p>", chapterNumber: "1", chapterTitle: "بدء الوحي", urn: 1 },
+      ],
+      grades: [{ graded_by: "Al-Albani", grade: "صحيح" }],
+    },
+    {
+      collection: "muslim",
+      hadithNumber: "2",
+      hadith: [{ lang: "en", body: "A second hadith.", urn: 2 }],
+      grades: [],
+    },
+  ],
+};
+const sunnahResult = parseSourceItems({ parser_key: "sunnah_api" }, sunnahPayload, retrievedAt);
+assert.equal(getSourceParserSkipReason({ parser_key: "sunnah_api" }), null);
+assert.equal(sunnahResult.kind, "items");
+if (sunnahResult.kind === "items") {
+  assert.equal(sunnahResult.items.length, 1, "only Arabic source text is queued");
+  assert.equal(sunnahResult.items[0].externalId, "sunnah:bukhari:1");
+  assert.equal(sunnahResult.items[0].sourceUrl, "https://sunnah.com/bukhari:1");
+  assert.equal(sunnahResult.items[0].body, "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ");
+  assert.deepEqual(sunnahResult.items[0].metadata.grades, [{ graded_by: "Al-Albani", grade: "صحيح" }]);
+  assert.equal(sunnahResult.items[0].metadata.chapterTitle, "بدء الوحي");
+}
+assert.deepEqual(
+  parseSourceItems({ parser_key: "sunnah_api" }, { data: "bad" }, retrievedAt),
+  { kind: "skipped", reason: "invalid_provider_payload" },
+);
+assert.deepEqual(
+  parseSourceItems({ parser_key: "sunnah_api" }, { data: [{ collection: "bukhari", hadithNumber: "1", hadith: [{ lang: "en", body: "English only" }] }] }, retrievedAt),
+  { kind: "skipped", reason: "no_arabic_hadiths" },
+);
+assert.deepEqual(
+  parseSourceItems({ parser_key: "sunnah_api" }, { data: [{ collection: "../evil", hadithNumber: "1", hadith: [{ lang: "ar", body: "unsafe ref" }] }] }, retrievedAt),
+  { kind: "skipped", reason: "no_arabic_hadiths" },
+);
 const catalogResult = parseSourceItems(
   { parser_key: "alquran_cloud" },
   { data: { surahs: [{ number: 1, name: "Al-Fatiha" }] } },
@@ -25,7 +71,7 @@ assert.deepEqual(
 
 assert.equal(getSourceParserSkipReason({ parser_key: "alquran_cloud" }), "catalog_only_source");
 assert.equal(getSourceParserSkipReason({ parser_key: "quran_foundation_v4" }), null);
-assert.equal(getSourceParserSkipReason({ parser_key: "sunnah_api" }), "parser_not_implemented");
+assert.equal(getSourceParserSkipReason({ parser_key: "sunnah_api" }), null, "the reviewed Sunnah.com parser is implemented");
 
 const chaptersPayload = {
   chapters: [
@@ -135,8 +181,9 @@ assert.equal(
 );
 
 const agentSource = readFileSync("supabase/functions/source-verified-content-agent/index.ts", "utf8");
+const quranClientSource = readFileSync("supabase/functions/source-verified-content-agent/quran-foundation.ts", "utf8");
 const parserPreflightIndex = agentSource.indexOf("getSourceParserSkipReason(source)");
-const externalFetchIndex = agentSource.indexOf("await fetch(source.fetch_url");
+const externalFetchIndex = agentSource.indexOf("fetchProviderJson(resolveFetchUrl(source)");
 assert.ok(parserPreflightIndex >= 0 && parserPreflightIndex < externalFetchIndex, "unsupported/catalog-only providers must be skipped before any network request");
 assert.match(agentSource, /redirect:\s*"error"/, "provider fetches must not follow unreviewed redirects");
 assert.match(agentSource, /signal:\s*AbortSignal\.timeout\(10_000\)/, "provider fetches must have a bounded timeout");
@@ -148,15 +195,24 @@ const preflightCallIndex = agentSource.indexOf("await handleQuranFoundationPrefl
 const runLedgerInsertIndex = agentSource.indexOf('.insert({ started_at: startedAt, status: "running" })');
 assert.ok(preflightHandlerIndex >= 0 && preflightHandlerIndex < preflightCallIndex && preflightCallIndex < runLedgerInsertIndex,
   "the Prelive preflight must run before creating a run ledger row");
-assert.match(agentSource, /mode !== "qf_preflight" && mode !== "qf_production_preflight"/,
-  "the handler must expose only the explicit Prelive and Production smoke modes");
+assert.match(agentSource, /body.mode !== "qf_content_preflight"/,
+  "the readiness probe must be an explicit authenticated mode");
+assert.match(agentSource, /body.mode !== "qf_ingest_fatiha_pilot"/,
+  "the controlled pilot must be an explicit authenticated mode");
+assert.match(agentSource, /qf_ingest_fatiha_pilot/,
+  "the pilot path must create a separately auditable review-only batch");
 assert.ok(agentSource.includes('const expectedEnvironment = mode === "qf_preflight" ? "prelive" : "production"'),
   "each smoke mode must be bound to its matching environment");
 assert.match(agentSource, /environment !== expectedEnvironment/,
   "the smoke handler must reject credentials configured for the wrong environment");
 assert.match(agentSource, /environment: expectedEnvironment/,
   "the smoke response must report the environment actually tested");
-assert.match(agentSource, /databaseWrites: 0/, "the smoke endpoints must not write to the review queue");
+assert.match(agentSource, /databaseWrites: 0/, "readiness checks must not write to the database");
+assert.match(agentSource, /status: "pending"/, "the pilot must stage items for editorial review only");
+assert.match(agentSource, /publishingPerformed: false/, "the pilot must never publish content");
+assert.match(agentSource, /source.enabled !== false/, "manual ingestion must require the QF source to remain disabled");
+assert.match(quranClientSource, /content.tafsirs.read/, "tafsir reads must use the dedicated Quran Foundation scope");
+assert.match(quranClientSource, /content.quran.read/, "Quran text reads must use the dedicated Quran Foundation scope");
 assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
 assert.match(agentSource, /databaseWrites: 0/, "the preflight endpoint must not write to the review queue");
 assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
@@ -167,6 +223,50 @@ const genericProviderBranch = agentSource.indexOf("} else {", quranFoundationBra
 const legacyBearerHeader = agentSource.indexOf('headers.set("Authorization", `Bearer ${key}`)');
 assert.ok(quranFoundationBranch >= 0 && genericProviderBranch > quranFoundationBranch && legacyBearerHeader > genericProviderBranch,
   "the legacy Bearer API-key scheme must remain outside the Quran Foundation OAuth branch");
+
+const scopedRequests: Array<{ url: string; init?: RequestInit }> = [];
+const scopedFetch: typeof fetch = async (input, init) => {
+  const url = String(input);
+  scopedRequests.push({ url, init });
+  if (url.endsWith("/oauth2/token")) {
+    const scope = new URLSearchParams(String(init?.body ?? "")).get("scope");
+    return new Response(JSON.stringify({
+      access_token: `scoped-token-${scope}`,
+      expires_in: 3600,
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }
+  if (url.includes("/resources/tafsirs")) {
+    return new Response(JSON.stringify({ tafsirs: [{ id: 151, name: "Tafsir al-Muyassar", slug: "ar-tafsir-al-muyassar" }] }), { status: 200 });
+  }
+  if (url.includes("/tafsirs/151/by_chapter/1")) {
+    return new Response(JSON.stringify({ tafsirs: [{ id: 1, verse_key: "1:1", text: "test tafsir" }] }), { status: 200 });
+  }
+  if (url.includes("/verses/by_chapter/1")) {
+    return new Response(JSON.stringify({ verses: [{ id: 1, chapter_id: 1, verse_number: 1, verse_key: "1:1", text_uthmani: "بِسْمِ اللَّهِ" }] }), { status: 200 });
+  }
+  return new Response(JSON.stringify({ chapters: chaptersPayload.chapters }), { status: 200 });
+};
+const scopedClient = createQuranFoundationClient({
+  clientId: "test-client",
+  clientSecret: "test-secret",
+  environment: "production",
+  fetchImpl: scopedFetch,
+});
+await scopedClient.fetchVersesByChapter(1, 1, 50);
+await scopedClient.fetchTafsirResources("ar");
+await scopedClient.fetchTafsirsByChapter(151, 1, 1, 50);
+const scopedTokenBodies = scopedRequests
+  .filter(request => request.url.endsWith("/oauth2/token"))
+  .map(request => String(request.init?.body));
+assert.ok(scopedTokenBodies.some(body => body.includes("scope=content.quran.read")));
+assert.ok(scopedTokenBodies.some(body => body.includes("scope=content.tafsirs.read")));
+assert.equal(scopedRequests.filter(request => request.url.endsWith("/oauth2/token")).length, 2,
+  "Quran and tafsir should each cache a token for their own scope");
+assert.ok(scopedRequests.some(request => request.url.includes("/content/api/v4/verses/by_chapter/1")));
+assert.ok(scopedRequests.some(request => request.url.includes("/content/api/v4/resources/tafsirs?language=ar")));
+assert.ok(scopedRequests.some(request => request.url.includes("/content/api/v4/tafsirs/151/by_chapter/1")));
+await assert.rejects(() => scopedClient.fetchVersesByChapter(115), /between 1 and 114/);
+await assert.rejects(() => scopedClient.fetchTafsirsByChapter(151, 1, 1, 51), /between 1 and 50/);
 
 const qfRequests: Array<{ url: string; init?: RequestInit }> = [];
 let tokenIssueCount = 0;
@@ -195,7 +295,7 @@ const qfClient = createQuranFoundationClient({
 });
 await qfClient.fetchChapters();
 await qfClient.fetchChapters();
-assert.equal(tokenIssueCount, 1, "a valid OAuth token must be cached across content requests");
+assert.equal(tokenIssueCount, 1, "a valid Quran scope token must be cached across content requests");
 assert.equal(
   qfRequests[0].url,
   "https://prelive-oauth2.quran.foundation/oauth2/token",

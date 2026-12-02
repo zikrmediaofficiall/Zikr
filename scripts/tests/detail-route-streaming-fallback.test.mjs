@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const videoPage = readFileSync("src/app/videos/[slug]/page.tsx", "utf8");
-const duaPage = readFileSync("src/app/dua/[slug]/page.tsx", "utf8");
+const videoPage = readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8");
+const duaPage = readFileSync("src/app/(ar)/dua/[slug]/page.tsx", "utf8");
 const videoService = readFileSync("src/features/videos/services/videos.ts", "utf8");
 
 for (const [name, source] of [["video", videoPage], ["dua", duaPage]]) {

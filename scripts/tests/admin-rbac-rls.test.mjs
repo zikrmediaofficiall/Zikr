@@ -75,11 +75,11 @@ const rlsEventTriggerMigration = readFileSync(
   "utf8",
 );
 const editorialActions = readFileSync(
-  resolve(process.cwd(), "src/app/admin/editorial-actions.ts"),
+  resolve(process.cwd(), "src/app/(ar)/admin/editorial-actions.ts"),
   "utf8",
 );
 const queuesPage = readFileSync(
-  resolve(process.cwd(), "src/app/admin/queues/page.tsx"),
+  resolve(process.cwd(), "src/app/(ar)/admin/queues/page.tsx"),
   "utf8",
 );
 const socialRoute = readFileSync(
@@ -87,11 +87,11 @@ const socialRoute = readFileSync(
   "utf8",
 );
 const socialAdminPage = readFileSync(
-  resolve(process.cwd(), "src/app/admin/social/page.tsx"),
+  resolve(process.cwd(), "src/app/(ar)/admin/social/page.tsx"),
   "utf8",
 );
 const socialAdminClient = readFileSync(
-  resolve(process.cwd(), "src/app/admin/social/social-client.tsx"),
+  resolve(process.cwd(), "src/app/(ar)/admin/social/social-client.tsx"),
   "utf8",
 );
 const writtenSocialRoute = readFileSync(
@@ -99,11 +99,11 @@ const writtenSocialRoute = readFileSync(
   "utf8",
 );
 const writtenStudioPage = readFileSync(
-  resolve(process.cwd(), "src/app/admin/social/written-studio/page.tsx"),
+  resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/page.tsx"),
   "utf8",
 );
 const writtenStudioClient = readFileSync(
-  resolve(process.cwd(), "src/app/admin/social/written-studio/written-studio-client.tsx"),
+  resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx"),
   "utf8",
 );
 const videoRoute = readFileSync(
@@ -123,7 +123,7 @@ const videoAutomation = readFileSync(
   "utf8",
 );
 const systemActions = readFileSync(
-  resolve(process.cwd(), "src/app/admin/system-actions.ts"),
+  resolve(process.cwd(), "src/app/(ar)/admin/system-actions.ts"),
   "utf8",
 );
 const adminSettingsRegistry = readFileSync(
@@ -131,7 +131,7 @@ const adminSettingsRegistry = readFileSync(
   "utf8",
 );
 const videoVisualsPage = readFileSync(
-  resolve(process.cwd(), "src/app/admin/video/visuals/page.tsx"),
+  resolve(process.cwd(), "src/app/(ar)/admin/video/visuals/page.tsx"),
   "utf8",
 );
 

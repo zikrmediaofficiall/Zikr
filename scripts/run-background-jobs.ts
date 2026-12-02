@@ -10,6 +10,7 @@ import { buildRunNowRequestDeleteFilter, evaluateBackgroundJobOutcome, isSameRun
 import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../src/features/videos/services/background-job-settings";
 import { supabaseServerAdminRequest } from "../src/lib/supabase/admin-rest";
 import { notifyNewQueueFailures } from "./jobs/admin-queue-alerts";
+import { planOccasionReminderDeliveries } from "../src/features/occasions/services/occasion-reminder-delivery";
 type VideoAutomationRunNow = {
   requestedAt: string;
   requestId?: string | null;
@@ -264,7 +265,7 @@ async function processVideos(settings: VideoAutomationSettings) {
 
   // Seed first so an old backlog cannot indefinitely starve today's scheduled requests.
   // Queue claiming remains atomic inside processTemplateVideoQueue().
-  const seeded = await isVideoGenerationPaused() ? 0 : await seedAutomatedVideoRequests(settings.batchSize);
+  const seeded = await isVideoGenerationPaused() ? 0 : await seedAutomatedVideoRequests(settings.batchSize, { allTypes: true });
   console.log(`[background-jobs] Seeded ${seeded} new video request(s) before queue processing.`);
 
   const result = await drainQueue(settings.batchSize);
@@ -398,6 +399,19 @@ async function main() {
     console.log(`[background-jobs] Cleared completed urgent video run request ${runNowRequestedAt}.`);
   }
 
+  // Occasion reminders are planned here rather than in SQL because the Hijri to
+  // Gregorian resolution lives in the app (Umm al-Qura), not in Postgres. Planning
+  // is idempotent, so a second pass on the same day queues nothing new.
+  const occasionReminders = target === "all" || target === "videos"
+    ? await planOccasionReminderDeliveries().catch((error) => {
+        console.error("[background-jobs] Occasion reminder planning failed:", error instanceof Error ? error.message : String(error));
+        return { due: 0, subscriptions: 0, planned: 0 };
+      })
+    : { due: 0, subscriptions: 0, planned: 0 };
+  if (occasionReminders.due > 0 || occasionReminders.planned > 0) {
+    console.log("[background-jobs] Occasion reminders:", JSON.stringify(occasionReminders));
+  }
+
   const shouldPublishScheduledContent = shouldRunScheduledContentPublishing({
     target,
     videoDryRun: VIDEO_DRY_RUN,
@@ -453,6 +467,7 @@ async function main() {
     videos,
     sitePublishing,
     social,
+    occasionReminders,
     insights,
     insightsFailed,
     queueAlerts,

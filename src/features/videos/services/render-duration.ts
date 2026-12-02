@@ -37,3 +37,18 @@ export function resolveRenderDuration(
 
   return Math.min(maxAllowed, desired);
 }
+
+/**
+ * Every generated video is stored under the project's 50 MiB per-object ceiling,
+ * so the encoder is given a bitrate budget instead of a fixed quality ceiling.
+ * The budget keeps 2 MiB of headroom for the container, audio and faststart
+ * relocation, and it only lowers the rate: short clips keep the full ceiling.
+ */
+export const RENDER_SIZE_CEILING_BYTES = 48 * 1024 * 1024;
+
+export function resolveRenderVideoBitrateCap(durationSeconds: number, vertical: boolean): number {
+  const qualityCeiling = vertical ? 8_000_000 : 10_000_000;
+  const safeDuration = Number.isFinite(durationSeconds) && durationSeconds > 0 ? durationSeconds : 1;
+  const sizeCeiling = Math.floor((RENDER_SIZE_CEILING_BYTES * 8) / safeDuration);
+  return Math.max(1_200_000, Math.min(qualityCeiling, sizeCeiling));
+}

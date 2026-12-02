@@ -6,7 +6,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { usePathname } from "next/navigation";
 import * as Icons from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { logoutAction } from "@/app/auth/actions";
+import { logoutAction } from "@/app/(ar)/auth/actions";
 import { createClient } from "@/lib/supabase/client";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
@@ -282,6 +282,15 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
                   ) : null}
                 </div>
               </div>
+              <Link
+                href="/sections"
+                onClick={() => setOpen(false)}
+                className="mb-4 flex min-h-12 items-center gap-3 rounded-2xl border border-brand-gold/30 bg-brand-gold/10 px-3 text-sm font-bold text-brand-gold hover:bg-brand-gold/15"
+              >
+                <Icons.Grid3X3 className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1">{isEnglish ? "All sections and tools" : "كل الأقسام والأدوات"}</span>
+                <Icons.ChevronLeft className={["h-4 w-4 shrink-0", dir === "rtl" ? "rotate-180" : ""].join(" ")} aria-hidden="true" />
+              </Link>
               <div className="mb-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-3">
                 {showAuthenticated ? (
                   <div className="flex items-center gap-2">

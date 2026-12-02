@@ -50,8 +50,11 @@ export async function waitForVercelDeploymentReady({
   }
   const expectedAliasHost = parsedExpectedAliasUrl.hostname.toLowerCase();
 
+  // Vercel addresses a deployment by its hostname; passing the whole URL as the id
+  // answers 404, which read as "never became ready" while production was already
+  // serving the release commit.
   const apiUrl = new URL(
-    `https://api.vercel.com/v13/deployments/${encodeURIComponent(deploymentUrl)}`,
+    `https://api.vercel.com/v13/deployments/${encodeURIComponent(parsedDeploymentUrl.hostname)}`,
   );
   apiUrl.searchParams.set("teamId", teamId);
 

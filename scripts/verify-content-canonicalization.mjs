@@ -46,18 +46,18 @@ for (const [path, token] of dbFirstServices) {
   }
 }
 
-const alias = read("src/app/duas/page.tsx");
+const alias = read("src/app/(ar)/duas/page.tsx");
 if (!alias.includes("permanentRedirect('/dua')") && !alias.includes('permanentRedirect("/dua")')) {
   failures.push("legacy /duas route must remain a redirect to canonical /dua");
 }
 
 const publicRoutes = [
-  "src/app/articles/page.tsx",
-  "src/app/stories/page.tsx",
-  "src/app/prophets/page.tsx",
-  "src/app/companions/page.tsx",
-  "src/app/scholars/page.tsx",
-  "src/app/dua/page.tsx",
+  "src/app/(ar)/articles/page.tsx",
+  "src/app/(ar)/stories/page.tsx",
+  "src/app/(ar)/prophets/page.tsx",
+  "src/app/(ar)/companions/page.tsx",
+  "src/app/(ar)/scholars/page.tsx",
+  "src/app/(ar)/dua/page.tsx",
 ];
 for (const path of publicRoutes) {
   const content = read(path);

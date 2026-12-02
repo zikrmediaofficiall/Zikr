@@ -3,7 +3,7 @@ import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
-import { reviewKidsStoryAgeSuitabilityAction, saveKidsContentAction } from "@/app/admin/kids/actions";
+import { reviewKidsStoryAgeSuitabilityAction, saveKidsContentAction } from "@/app/(ar)/admin/kids/actions";
 import { CloudinaryImageUploadField } from "@/features/admin/components/cloudinary-image-upload-field";
 import { GAME_REGISTRY } from "@/lib/games/registry";
 import { isKidsContentType, type KidsContentType } from "@/features/kids/services/kids-content-validation";

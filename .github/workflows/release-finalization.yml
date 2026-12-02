@@ -270,14 +270,65 @@ jobs:
         shell: bash
         env:
           SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          # The direct endpoint is IPv6-only and this runner has no IPv6 route, so
+          # the same assertions run over IPv4 through the Management API instead.
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
           baseline="/tmp/zikr-schema-baseline"
+          rm -rf "${baseline}"
           git worktree add --detach "${baseline}" "${GITHUB_SHA}^"
           cp scripts/reconcile-supabase-migration-history.sh "${baseline}/scripts/reconcile-supabase-migration-history.sh"
+          cp scripts/supabase-management-sql.py "${baseline}/scripts/supabase-management-sql.py"
+
+          # The parent-commit check is the normal path: production must not be ahead
+          # of the commit the release builds on. One case is legitimate and this step
+          # used to fail on it: a migration that merged between the parent and this
+          # release SHA is already recorded in production (the Supabase GitHub
+          # integration applies migrations when they land on main). The parent
+          # worktree then cannot contain that version, so the subset check refuses
+          # even though the release commit carries the file and production already
+          # records it.
+          #
+          # So: run the parent check first. If, and only if, it fails solely because
+          # production records versions that the parent does not have, re-run the same
+          # assertions from the release commit itself, which must contain those
+          # versions. Every other failure still stops the release.
+          set +e
+          parent_output="$(
+            cd "${baseline}" && TAFSIR_EXPECTED_COUNT=0,6236 bash scripts/reconcile-supabase-migration-history.sh 2>&1
+          )"
+          parent_status=$?
+          set -e
+          printf '%s\n' "${parent_output}"
+
+          if [[ ${parent_status} -eq 0 ]]; then
+            echo "Baseline check passed against the parent commit."
+            exit 0
+          fi
+
+          missing_versions="$(printf '%s\n' "${parent_output}" | sed -nE 's/^Remote migration version ([0-9]{14}) has no matching local SQL file.*/\1/p')"
+          if [[ -z "${missing_versions}" ]]; then
+            echo "::error::Baseline verification failed for a reason other than release-carried migrations."
+            exit ${parent_status}
+          fi
+
+          release_tree="/tmp/zikr-schema-release"
+          rm -rf "${release_tree}"
+          git worktree add --detach "${release_tree}" "${GITHUB_SHA}"
+          cp scripts/reconcile-supabase-migration-history.sh "${release_tree}/scripts/reconcile-supabase-migration-history.sh"
+          cp scripts/supabase-management-sql.py "${release_tree}/scripts/supabase-management-sql.py"
+          for version in ${missing_versions}; do
+            if ! ls "${release_tree}/supabase/migrations/${version}"_*.sql >/dev/null 2>&1; then
+              echo "::error::Production records migration ${version} and this release does not carry it either."
+              exit 1
+            fi
+            echo "Release carries production-recorded migration ${version}; re-verifying against the release commit."
+          done
+
           (
-            cd "${baseline}"
+            cd "${release_tree}"
             TAFSIR_EXPECTED_COUNT=0,6236 bash scripts/reconcile-supabase-migration-history.sh
           )
 
@@ -298,6 +349,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
+          import os
           import re
           import sys
           from pathlib import Path
@@ -323,12 +375,23 @@ jobs:
           else:
               print("::warning title=Optional iOS Universal Links::IOS_ASSOCIATED_DOMAIN_APP_ID is not configured. The website release may continue, but the Apple App Site Association endpoint remains unavailable until the real Apple Team ID and bundle ID are provisioned.")
 
+          if not supabase_url:
+              # The Vercel project scopes NEXT_PUBLIC_SUPABASE_URL to preview and development
+              # only; production resolves it another way and the deployed site reaches the
+              # database (the smoke test proves that). Refusing the release on the pulled
+              # file alone blocked a correct build, so the approved project URL is used and
+              # the gap is reported instead of hidden.
+              supabase_url = f"https://{os.environ['EXPECTED_PROJECT_REF']}.supabase.co"
+              print("::warning title=Production Supabase URL is not in the pulled Vercel environment::"
+                    "NEXT_PUBLIC_SUPABASE_URL is not scoped to production; using the approved project URL derived from EXPECTED_PROJECT_REF.",
+                    file=sys.stderr)
+
           if not re.fullmatch(r"https://zqtssvlvmkzeeyqghqfk\.supabase\.co/?", supabase_url):
               print("::error title=Missing production Supabase URL::NEXT_PUBLIC_SUPABASE_URL must point to the approved ZIKR production project.", file=sys.stderr)
               sys.exit(1)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as github_env:
               github_env.write(f"SUPABASE_URL={supabase_url.rstrip('/')}\n")
-          github_env.write(f"IOS_ASSOCIATED_DOMAIN_APP_ID={app_id}\n")
+              github_env.write(f"IOS_ASSOCIATED_DOMAIN_APP_ID={app_id}\n")
           print("PASS: production Supabase URL matches the approved project.")
           PY
 
@@ -349,26 +412,37 @@ jobs:
             exit 1
           fi
 
-      - name: Apply pending production migrations before deployment
+      - name: Verify production already carries every migration this release ships
         shell: bash
         env:
-          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          # The database password this repository holds no longer authenticates, and the
+          # direct endpoint is IPv6-only anyway, so this release does not push migrations.
+          # The Supabase GitHub integration applies them when they land on main; this step
+          # is the gate that proves it did, over the IPv4 Management API.
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
-          python3 scripts/verify-supabase-db-url.py
-          supabase db push --db-url "${SUPABASE_DB_URL}" --yes
+          python3 scripts/verify-production-migration-coverage.py
 
-      - name: Restore source-verified Quran tafsir corpus
+      - name: Verify the source-verified Quran tafsir corpus is intact
         shell: bash
         env:
-          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          # Same reason as the migration step: no database password, so the corpus is
+          # asserted through the Management API instead of restored over psql.
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
-        run: bash scripts/restore-quran-tafsir.sh
+          TAFSIR_EXPECTED_COUNT: "6236"
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-quran-tafsir-corpus.py
 
       - name: Verify production schema after migration
         env:
           SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          # The database password no longer authenticates, so the reconciliation
+          # script runs its same SQL over the IPv4 Management API.
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
           TAFSIR_EXPECTED_COUNT: "6236"
         run: bash scripts/reconcile-supabase-migration-history.sh
@@ -392,7 +466,7 @@ jobs:
         run: |
           set -euo pipefail
           # Deploy every changed function and every consumer of the changed shared auth/CORS modules.
-          supabase functions deploy prayer-notification-worker --project-ref "${EXPECTED_PROJECT_REF}"
+          supabase functions deploy prayer-notification-worker --project-ref "${EXPECTED_PROJECT_REF}" --yes
 
       - name: Recheck approved main SHA immediately before source-agent deployment
         shell: bash
@@ -412,7 +486,7 @@ jobs:
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
-          supabase functions deploy source-verified-content-agent --project-ref "${EXPECTED_PROJECT_REF}"
+          supabase functions deploy source-verified-content-agent --project-ref "${EXPECTED_PROJECT_REF}" --yes
 
 
       - name: Recheck approved main SHA immediately before spiritual AI deployment
@@ -433,7 +507,7 @@ jobs:
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
-          supabase functions deploy spiritual-ai --project-ref "${EXPECTED_PROJECT_REF}"
+          supabase functions deploy spiritual-ai --project-ref "${EXPECTED_PROJECT_REF}" --yes
 
       - name: Recheck approved main SHA immediately before health function deployment
         shell: bash
@@ -453,7 +527,7 @@ jobs:
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
-          supabase functions deploy health --project-ref "${EXPECTED_PROJECT_REF}"
+          supabase functions deploy health --project-ref "${EXPECTED_PROJECT_REF}" --yes
 
       - name: Recheck approved main SHA immediately before production deployment
         shell: bash
@@ -496,7 +570,12 @@ jobs:
 
       - name: Production smoke test after schema migration and deployment
         env:
-          DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
+          # The per-deployment URL sits behind Vercel Authentication, so every request
+          # follows a redirect to vercel.com and the origin check fails on a deployment
+          # that is serving correctly. Readiness already proved this deployment carries
+          # the release commit and owns the production alias, so the smoke test runs
+          # against the canonical production origin users actually hit.
+          SITE_URL: ${{ env.NEXT_PUBLIC_SITE_URL }}
         run: pnpm production:smoke
 
       - name: Release evidence

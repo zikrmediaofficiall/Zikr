@@ -120,10 +120,43 @@ async function requireCircleCiStatuses(
   }
 }
 
+/**
+ * Resolve the merged main pull request from the pull-request listing.
+ *
+ * GitHub's commit -> pull-request association index can lag for a long time
+ * after a merge (observed for over an hour during the December 2026 incident),
+ * while the pull-request objects themselves already carry the final
+ * merge_commit_sha. This reads recently updated closed pull requests into main
+ * and applies the same matcher as the association-index path, so the release
+ * rule is unchanged: the release commit must be the merge commit of a merged
+ * pull request targeting main, authored from this repository.
+ */
+async function findMergedMainPullRequestByMergeCommit(sha) {
+  for (let page = 1; page <= 3; page += 1) {
+    const pulls = await api(
+      "/repos/" + repository + "/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page=" + page,
+    );
+    if (!Array.isArray(pulls) || pulls.length === 0) return null;
+    const match = findMergedMainPullRequest(pulls, sha);
+    if (match) {
+      console.warn(
+        "Commit-to-PR association index returned no pull request for " + sha.slice(0, 12) +
+          "; resolved the merged pull request from the closed pull-request listing.",
+      );
+      return match;
+    }
+    if (pulls.length < 100) return null;
+  }
+  return null;
+}
+
 const sourceCommit = await api("/repos/" + repository + "/commits/" + commitSha);
 const pullRequestLookupSha = getPullRequestLookupCommitSha(commitSha, sourceCommit);
 const pullRequests = await allPages("/repos/" + repository + "/commits/" + pullRequestLookupSha + "/pulls");
-const pullRequest = findMergedMainPullRequest(pullRequests, pullRequestLookupSha);
+let pullRequest = findMergedMainPullRequest(pullRequests, pullRequestLookupSha);
+if (!pullRequest) {
+  pullRequest = await findMergedMainPullRequestByMergeCommit(pullRequestLookupSha);
+}
 if (!pullRequest) {
   if (pullRequestLookupSha !== commitSha) {
     throw new Error(
@@ -131,7 +164,10 @@ if (!pullRequest) {
         "no merged PR was found for parent " + pullRequestLookupSha.slice(0, 12) + ".",
     );
   }
-  throw new Error("The release commit must be the merge commit of a merged pull request targeting main; direct pushes are not accepted.");
+  throw new Error(
+      "The release commit must be the merge commit of a merged pull request targeting main; direct pushes are not accepted. " +
+        "Checked both the commit association index and the recent merged pull-request listing for " + commitSha.slice(0, 12) + ".",
+    );
 }
 
 const changedFiles = await allPages("/repos/" + repository + "/pulls/" + pullRequest.number + "/files");

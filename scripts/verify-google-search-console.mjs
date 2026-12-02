@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 
 const failures = [];
-const layout = readFileSync('src/app/layout.tsx', 'utf8');
+const layout = readFileSync('src/components/layout/root-document.tsx', 'utf8');
 const webAdvertisingRuntime = readFileSync('src/components/layout/web-advertising-runtime.tsx', 'utf8');
 const deferredAnalytics = readFileSync('src/components/layout/deferred-analytics.tsx', 'utf8');
 const nextConfig = readFileSync('next.config.ts', 'utf8') + readFileSync('src/lib/csp.ts', 'utf8');
@@ -28,7 +28,7 @@ const expectedTokens = [
   'Of0DQJPyryp-UqLB2Xdr5bDSkQbm_rU7bjbL6l8uGCs',
 ];
 for (const token of expectedTokens) {
-  if (!layout.includes(token)) failures.push(`رمز تحقق غير موجود في src/app/layout.tsx: ${token}`);
+  if (!layout.includes(token)) failures.push(`رمز تحقق غير موجود في src/components/layout/root-document.tsx: ${token}`);
 }
 
 if (

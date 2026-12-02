@@ -79,6 +79,18 @@ export const SITE_CATALOG: CatalogGroup[] = [
     ],
   },
   {
+    id: 'seasons',
+    ar: 'المواسم والمناسبات',
+    en: 'Seasons & Occasions',
+    descriptionAr: 'رمضان والعشر الأواخر وليلة القدر والأعياد والمناسبات الإسلامية بتواريخها وما أُعدّ لها.',
+    descriptionEn: 'Ramadan, the last ten nights, Laylat al-Qadr, Eids and Islamic occasions with their dates and material.',
+    icon: 'CalendarHeart',
+    items: [
+      { href: '/ramadan', ar: 'رمضان', en: 'Ramadan', descriptionAr: 'مواعيد رمضان والعشر الأواخر وليلة القدر وعيد الفطر وما أُعدّ لها.', descriptionEn: 'When Ramadan, the last ten nights, Laylat al-Qadr and Eid fall, with material for each.', icon: 'MoonStar', tone: 'worship' },
+      { href: '/occasions', ar: 'المناسبات والأعياد', en: 'Occasions & Eids', descriptionAr: 'المناسبات الإسلامية والأعياد المصرية القادمة مع موادها.', descriptionEn: 'Upcoming Islamic occasions and Egyptian holidays with their material.', icon: 'CalendarDays', tone: 'worship' },
+    ],
+  },
+  {
     id: 'knowledge',
     ar: 'المعرفة والمحتوى',
     en: 'Knowledge & Media',
@@ -90,6 +102,7 @@ export const SITE_CATALOG: CatalogGroup[] = [
       { href: '/videos', ar: 'الفيديوهات', en: 'Videos', descriptionAr: 'محتوى مرئي مرتب حسب الموضوع.', descriptionEn: 'Topic-organized video content.', icon: 'Video', tone: 'media' },
       { href: '/poetry', ar: 'الشعر', en: 'Poetry', descriptionAr: 'ديوان شعري مع سياق وملاحظات المصدر.', descriptionEn: 'Poetry with context and source notes.', icon: 'Feather', tone: 'learning' },
       { href: '/spiritual-ai', ar: 'الرفيق الروحاني', en: 'Spiritual AI', descriptionAr: 'مساعد معرفي مع تنبيه إلى حدود الاستفادة.', descriptionEn: 'A source-aware knowledge assistant.', icon: 'Bot', tone: 'tools' },
+      { href: '/knowledge', ar: 'مركز المعرفة والمنهجية', en: 'Knowledge & Method', descriptionAr: 'كيف نختار المحتوى ونتحقق من مصادره قبل نشره.', descriptionEn: 'How we choose content and verify its sources before publishing.', icon: 'FileSearch', tone: 'learning' },
     ],
   },
   {

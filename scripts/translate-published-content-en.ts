@@ -293,14 +293,39 @@ async function loadCandidates(dataset: Dataset): Promise<RawRow[]> {
 }
 
 async function translateDataset(dataset: Dataset): Promise<{ generated: number; failed: number; candidates: number }> {
-  const rows = await loadCandidates(dataset);
+  const candidates = await loadCandidates(dataset);
   let generated = 0;
   let failed = 0;
-  console.info("[translation] " + dataset.type + ": " + rows.length + " published rows need English fields.");
+  // A published row can have an empty target field and no source text to translate.
+  // Those are not translation backlog: reporting them as such made every run look
+  // like it had work and then silently generated nothing.
+  const rows = candidates.filter((row) => dataset.fields.some((field) => asText(row[field.source])));
+  const emptySource = candidates.length - rows.length;
+  console.info(
+    "[translation] " + dataset.type + ": " + rows.length + " published rows need English fields." +
+      (emptySource > 0
+        ? " " + emptySource + " published rows have empty Arabic source text and cannot be translated."
+        : ""),
+  );
   for (const row of rows) {
     const fields = missingFields(dataset, row);
     if (!row.id || !row.updated_at || !Number.isFinite(Date.parse(row.updated_at)) || !fields.length) {
-      console.warn("[translation] Skipped malformed or already complete row in " + dataset.type + ".");
+      // Log which guard fired and on which row: the old warning hid both, so a
+      // skipped row could not be diagnosed from the workflow log alone.
+      const skipReason = !row.id
+        ? "missing_id"
+        : !row.updated_at
+          ? "missing_updated_at"
+          : !Number.isFinite(Date.parse(row.updated_at))
+            ? "unparseable_updated_at"
+            : "no_source_backed_missing_field";
+      console.warn(
+        "[translation] Skipped malformed or already complete row in " + dataset.type +
+          ". reason=" + skipReason +
+          " id=" + String(row.id ?? "none") +
+          " updated_at=" + String(row.updated_at ?? "none") +
+          " source_fields=" + dataset.fields.map((field) => field.source).join("|"),
+      );
       continue;
     }
     const claim = await claimQueueRow(dataset, row, hashSource(dataset, row));

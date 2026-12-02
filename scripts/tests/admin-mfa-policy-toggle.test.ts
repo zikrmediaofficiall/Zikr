@@ -5,7 +5,7 @@ import { getEditableAdminSettingDefinition } from "../../src/features/admin/conf
 
 const read = (path: string) => readFileSync(path, "utf8");
 const security = read("src/features/admin/services/security.ts");
-const actions = read("src/app/admin/system-actions.ts");
+const actions = read("src/app/(ar)/admin/system-actions.ts");
 
 assert.equal(shouldRequireAdminStepUp(false), false, "ordinary destructive actions may follow an explicit disabled policy");
 assert.equal(shouldRequireAdminStepUp(true), true, "an enabled policy must require AAL2");

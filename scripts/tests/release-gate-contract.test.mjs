@@ -139,12 +139,12 @@ assert.ok(releaseWorkflow.includes("name: Verify canonical GitHub owner identity
 assert.ok(releaseWorkflow.includes("GITHUB_TOKEN: ${{ github.token }}"));
 assert.ok(releaseWorkflow.includes('REQUIRE_VERCEL_STATUS: "false"'));
 const releasePreflightIndex = releaseWorkflow.indexOf("node scripts/verify-release-gates.mjs");
-const releaseMigrationIndex = releaseWorkflow.indexOf("supabase db push");
+const releaseMigrationIndex = releaseWorkflow.indexOf("Verify production already carries every migration this release ships");
 const releaseFunctionDeployIndex = releaseWorkflow.indexOf("supabase functions deploy");
 const releaseVercelDeployIndex = releaseWorkflow.indexOf("vercel deploy --prebuilt");
-const releaseRestoreIndex = releaseWorkflow.indexOf("Restore source-verified Quran tafsir corpus");
+const releaseRestoreIndex = releaseWorkflow.indexOf("Verify the source-verified Quran tafsir corpus is intact");
 assert.ok(releasePreflightIndex >= 0, "production deployment must run the release identity preflight");
-assert.ok(releaseMigrationIndex > releasePreflightIndex, "release identity preflight must run before database migrations");
+assert.ok(releaseMigrationIndex > releasePreflightIndex, "release identity preflight must run before the production migration-coverage check");
 assert.ok(releaseFunctionDeployIndex > releasePreflightIndex, "release identity preflight must run before Edge Function deployment");
 for (const functionName of [
   "prayer-notification-worker",
@@ -159,7 +159,7 @@ for (const functionName of [
 }
 
 assert.ok(releaseVercelDeployIndex > releasePreflightIndex, "release identity preflight must run before Vercel deployment");
-assert.ok(releaseRestoreIndex > releasePreflightIndex, "release identity preflight must run before production corpus restoration");
+assert.ok(releaseRestoreIndex > releasePreflightIndex, "release identity preflight must run before the production corpus check");
 
 assert.ok(gate.includes("REQUIRE_VERCEL_STATUS"));
 assert.ok(gate.includes('const requireVercelStatus = requireVercelStatusSetting !== "false"'));
@@ -319,8 +319,35 @@ assert.equal(
 );
 assert.match(gate, /getPullRequestLookupCommitSha\(commitSha, sourceCommit\)/);
 assert.match(gate, /findMergedMainPullRequest\(pullRequests, pullRequestLookupSha\)/);
+assert.match(gate, /findMergedMainPullRequestByMergeCommit\(pullRequestLookupSha\)/, "the gate must fall back to the pull-request listing when the commit association index lags");
+assert.match(gate, /state=closed&base=main&sort=updated&direction=desc/, "the fallback must read closed pull requests based on main only");
+assert.match(gate, /findMergedMainPullRequest\(pulls, sha\)/, "the fallback must apply the same merged-main-PR matcher, not a weaker one");
+assert.doesNotMatch(gate, /SKIP_RELEASE_GATE|BYPASS_RELEASE_GATE/, "the fallback must not add a bypass switch");
 
 
 const androidPublisher = readFileSync(".github/workflows/publish-android-release-assets.yml", "utf8");
 assert.ok(androidPublisher.includes("GitHub cryptographic tag signature and exact commit target"), "Android asset publisher must verify the signed Git tag before asset upload");
 assert.ok(androidPublisher.includes("verification.verified // false") && androidPublisher.includes('\"$signature_reason\" == \"valid\"'), "Android asset publisher must require GitHub's valid GPG signature result");
+
+// A migration that merges between the parent commit and the release SHA is already
+// recorded in production (the Supabase GitHub integration applies migrations when
+// they land on main). The baseline worktree at the parent cannot contain that version,
+// so the parent-commit check must fall back to the release commit - and only for that
+// exact reason, and only when the release commit actually carries the version.
+const releaseWorkflowForCarriedMigrations = readFileSync(".github/workflows/release-finalization.yml", "utf8");
+assert.ok(
+  releaseWorkflowForCarriedMigrations.includes("has no matching local SQL file"),
+  "the baseline step must recognise the release-carried migration case explicitly",
+);
+assert.ok(
+  releaseWorkflowForCarriedMigrations.includes('git worktree add --detach "${release_tree}" "${GITHUB_SHA}"'),
+  "the fallback must verify against the release commit itself, not a loosened check",
+);
+assert.ok(
+  releaseWorkflowForCarriedMigrations.includes('ls "${release_tree}/supabase/migrations/${version}"_*.sql'),
+  "the fallback must prove the release commit carries each production-recorded version",
+);
+assert.ok(
+  releaseWorkflowForCarriedMigrations.includes("Baseline verification failed for a reason other than release-carried migrations."),
+  "every other baseline failure must still stop the release",
+);

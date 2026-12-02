@@ -113,7 +113,7 @@ assert.ok(cloudinaryUploadSource.includes("uploadGeneratedVideoToCloudinary") &&
   cloudinaryUploadSource.includes("refusing to use Supabase Storage as a fallback"),
   "the worker must continue to fail closed when Cloudinary is not configured");
 const videoCatalog = readFileSync("src/features/videos/services/videos.ts", "utf8");
-const videoDetailPage = readFileSync("src/app/videos/[slug]/page.tsx", "utf8");
+const videoDetailPage = readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8");
 assert.ok(videoCatalog.includes('metadata.generator === "zikr_internal_video_factory"'), "internal generated video catalog must use a distinct generator marker");
 const videoMediaContract = readFileSync("src/features/videos/services/video-media-contract.ts", "utf8");
 assert.ok(videoCatalog.includes("resolveVideoMediaUrl(row)"), "video catalog must delegate media URL validation to the shared media contract");

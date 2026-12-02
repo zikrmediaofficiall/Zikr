@@ -89,9 +89,11 @@ const CORE_CHECKS = [
   },
   {
     path: "/articles/how-to-read-hadith-carefully",
-    label: "English-locale article Arabic fallback",
+    label: "English-locale article renders a real translation or the Arabic fallback",
     minMainText: 35,
-    expectedContent: /English translation is not available yet/,
+    // This slug has a complete English translation, so the notice is not shown;
+    // a genuinely untranslated article shows the notice and the Arabic body.
+    expectedContent: /English translation is not available yet|When displaying a Hadith in a digital interface/,
     headers: { cookie: "zikr-locale=en" },
   },
 ];
@@ -250,7 +252,14 @@ async function checkEndpoint(check) {
           }
         }
 
-        if (check.expectedMain && !check.expectedMain.test(mainTextFrom(body))) {
+        // A route can stream a skeleton into <main> and render the real copy just outside
+        // it, so the pattern is checked against the visible document text as well. Scripts
+        // and styles are stripped, so JSON-LD metadata never satisfies a content check.
+        if (
+          check.expectedMain &&
+          !check.expectedMain.test(mainTextFrom(body)) &&
+          !check.expectedMain.test(extractText(body))
+        ) {
           last = "HTTP 200 but expected visible main-content pattern was missing";
         } else if (check.expectedContent && !check.expectedContent.test(extractText(body))) {
           last = "HTTP 200 but expected rendered content was missing (a loading shell alone does not pass)";

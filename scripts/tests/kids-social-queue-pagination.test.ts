@@ -263,7 +263,7 @@ assert.equal(
 );
 
 const detailPageSource = readFileSync(
-  new URL("../../src/app/kids/videos/[slug]/page.tsx", import.meta.url),
+  new URL("../../src/app/(ar)/kids/videos/[slug]/page.tsx", import.meta.url),
   "utf8",
 );
 assert.doesNotMatch(detailPageSource, /resolveKidsVideoSocialPublicationForDetail/);

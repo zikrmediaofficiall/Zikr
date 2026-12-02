@@ -1,9 +1,10 @@
 'use client';
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_STORAGE_KEY, isLocale, localeMeta, type Locale } from '@/lib/i18n';
 import { getOfflinePreference, saveOfflinePreference } from '@/lib/offline-settings';
+import { localizePath } from '@/lib/i18n/paths';
 
 type LanguageContextValue = {
   locale: Locale;
@@ -42,6 +43,7 @@ function persistLocale(locale: Locale) {
 
 export function LanguageProvider({ children, initialLocale = DEFAULT_LOCALE }: LanguageProviderProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const [isHydrated, setIsHydrated] = useState(false);
 
@@ -95,7 +97,11 @@ export function LanguageProvider({ children, initialLocale = DEFAULT_LOCALE }: L
       if (nextLocale === locale) return;
       setLocaleState(nextLocale);
       persistLocale(nextLocale);
-      router.refresh();
+      // Locale lives in the URL, so switching navigates to the same page in the
+      // other tree. The cookie stays as the remembered preference.
+      const search = typeof window === 'undefined' ? '' : window.location.search;
+      const hash = typeof window === 'undefined' ? '' : window.location.hash;
+      router.push(`${localizePath(pathname, nextLocale)}${search}${hash}`);
     };
 
     return {
@@ -105,7 +111,7 @@ export function LanguageProvider({ children, initialLocale = DEFAULT_LOCALE }: L
       setLocale,
       toggleLocale: () => setLocale(locale === 'ar' ? 'en' : 'ar'),
     };
-  }, [locale, router]);
+  }, [locale, pathname, router]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const home = readFileSync("src/app/page.tsx", "utf8");
+const home = readFileSync("src/app/(ar)/page.tsx", "utf8");
 const catalog = readFileSync("src/lib/navigation/catalog.ts", "utf8");
-const sections = readFileSync("src/app/sections/page.tsx", "utf8");
+const sections = readFileSync("src/app/(ar)/sections/page.tsx", "utf8");
 
 assert.match(home, /const visibleGroups = SITE_CATALOG/, "Home must render the canonical catalogue");
 assert.match(home, /getVideos\(undefined, 4\)/, "Home must surface recent published videos from the canonical video service");

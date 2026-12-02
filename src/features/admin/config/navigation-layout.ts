@@ -13,8 +13,8 @@ export type AdminSidebarSection = {
  * في قسم "أخرى" حتى لا تختفي صفحة من القائمة.
  */
 export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
-  { key: "overview", label: "نظرة عامة", icon: "activity", hrefs: ["/admin", "/admin/omnis", "/admin/queues", "/admin/notifications", "/admin/health"] },
-  { key: "content", label: "المحتوى", icon: "file-text", hrefs: ["/admin/content", "/admin/library", "/admin/editorial", "/admin/categories", "/admin/sections", "/admin/search"] },
+  { key: "overview", label: "نظرة عامة", icon: "activity", hrefs: ["/admin", "/admin/omnis", "/admin/queues", "/admin/notifications", "/admin/reminders", "/admin/health"] },
+  { key: "content", label: "المحتوى", icon: "file-text", hrefs: ["/admin/content", "/admin/library", "/admin/editorial", "/admin/categories", "/admin/occasions", "/admin/relations", "/admin/sections", "/admin/search"] },
   { key: "knowledge", label: "المعرفة والمصادر", icon: "book-open", hrefs: ["/admin/sources", "/admin/knowledge", "/admin/prophets", "/admin/battles"] },
   {
     key: "video",

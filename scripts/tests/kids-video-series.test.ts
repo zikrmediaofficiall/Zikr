@@ -332,9 +332,9 @@ assert.equal(
 );
 const kidsVideosRouteSource = readFileSync("src/app/api/kids/videos/route.ts", "utf8");
 assert.ok(kidsVideosRouteSource.includes("resolveKidsVideoPublicDisclosure") && kidsVideosRouteSource.includes("sourceLabel: disclosure.sourceLabel"), "the public Kids API must expose the authoritative source disclosure");
-const kidsHomeSource = readFileSync("src/app/kids/page.tsx", "utf8");
-const kidsVideoListSource = readFileSync("src/app/kids/videos/page.tsx", "utf8");
-const kidsVideoDetailSource = readFileSync("src/app/kids/videos/[slug]/page.tsx", "utf8");
+const kidsHomeSource = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
+const kidsVideoListSource = readFileSync("src/app/(ar)/kids/videos/page.tsx", "utf8");
+const kidsVideoDetailSource = readFileSync("src/app/(ar)/kids/videos/[slug]/page.tsx", "utf8");
 assert.ok(kidsHomeSource.includes("item.sourceLabel"), "the Kids home feed must display the source disclosure");
 assert.ok(kidsVideoListSource.includes("resolveKidsVideoPublicDisclosure"), "the Kids video list must suppress misleading legacy source descriptions");
 assert.ok(kidsVideoDetailSource.includes("resolveKidsVideoPublicDisclosure") && kidsVideoDetailSource.includes("disclosure.sourceLabel"), "the Kids video detail must show the source disclosure and suppress false attribution");

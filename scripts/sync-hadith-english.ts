@@ -75,7 +75,22 @@ function safeSuffix(value: string): string {
   return tail;
 }
 
-async function fetchEnglish(
+const HADITH_API_ATTEMPTS = 3;
+const HADITH_API_RETRY_DELAY_MS = 750;
+
+function isTransientError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const name = (error as { name?: string }).name ?? "";
+  if (name === "TimeoutError" || name === "AbortError") return true;
+  const code = (error as { code?: string }).code ?? "";
+  if (["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "ENOTFOUND", "UND_ERR_CONNECT_TIMEOUT"].includes(code)) return true;
+  const message = (error as { message?: string }).message ?? "";
+  return /Hadith API 5\d\d/.test(message) || /fetch failed/i.test(message);
+}
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function fetchEnglishOnce(
   bookSlug: string,
   number: string
 ): Promise<string | null> {
@@ -101,6 +116,26 @@ async function fetchEnglish(
   return text.trim() || null;
 }
 
+async function fetchEnglish(
+  bookSlug: string,
+  number: string
+): Promise<string | null> {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= HADITH_API_ATTEMPTS; attempt += 1) {
+    try {
+      return await fetchEnglishOnce(bookSlug, number);
+    } catch (error) {
+      lastError = error;
+      if (!isTransientError(error) || attempt === HADITH_API_ATTEMPTS) throw error;
+      console.warn(
+        `Transient Hadith API failure for ${bookSlug}/${number} (attempt ${attempt}/${HADITH_API_ATTEMPTS}); retrying.`,
+      );
+      await sleep(HADITH_API_RETRY_DELAY_MS * attempt);
+    }
+  }
+  throw lastError;
+}
+
 async function main() {
   const books = await supabase<BookRow[]>(
     "/rest/v1/hadith_books?select=id,slug,name_en&order=slug.asc"
@@ -115,6 +150,7 @@ async function main() {
   console.log(`Found ${rows.length} published Hadith records missing English.`);
   let synced = 0;
   let failed = 0;
+  let deferred = 0;
   for (const row of rows) {
     const book = bookById.get(row.book_id);
     if (!book?.slug || !row.text_ar?.trim()) continue;
@@ -154,6 +190,14 @@ async function main() {
       synced += 1;
       console.log(`Synced ${book.slug}/${row.hadith_number}`);
     } catch (error) {
+      if (isTransientError(error)) {
+        deferred += 1;
+        console.warn(
+          `Hadith sync deferred for ${book.slug}/${row.hadith_number} after ${HADITH_API_ATTEMPTS} attempts; it stays in the next batch:`,
+          error,
+        );
+        continue;
+      }
       failed += 1;
       console.error(
         `Hadith sync failed for ${book.slug}/${row.hadith_number}:`,
@@ -162,7 +206,9 @@ async function main() {
     }
   }
 
-  console.log(`Hadith English sync complete: ${synced}/${rows.length} synced.`);
+  console.log(
+    `Hadith English sync complete: ${synced}/${rows.length} synced, ${deferred} deferred after transient API failures.`,
+  );
   if (failed > 0) {
     throw new Error(
       `${failed} Hadith record(s) failed to sync; inspect the logged item errors before retrying.`

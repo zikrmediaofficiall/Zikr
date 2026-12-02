@@ -16,20 +16,20 @@ const read = (path) => {
 const navigationPath = "src/features/admin/config/navigation.ts";
 const navigation = read(navigationPath);
 const permissions = read("src/features/admin/services/permissions.ts");
-const layout = read("src/app/admin/layout.tsx");
+const layout = read("src/app/(ar)/admin/layout.tsx");
 const sidebar = read("src/features/admin/components/admin-sidebar.tsx");
 const adminService = read("src/features/admin/services/admin.ts");
 const dashboard = read("src/features/admin/components/admin-platform-command-center.tsx");
 const moduleDirectory = read("src/features/admin/components/admin-module-directory.tsx");
-const analytics = read("src/app/admin/analytics/page.tsx");
-const analyticsDashboard = read("src/app/admin/analytics/analytics-dashboard.tsx");
+const analytics = read("src/app/(ar)/admin/analytics/page.tsx");
+const analyticsDashboard = read("src/app/(ar)/admin/analytics/analytics-dashboard.tsx");
 const securityService = read("src/features/admin/services/security.ts");
 const auditService = read("src/features/admin/services/audit.ts");
 const auditMetadata = read("src/features/admin/services/audit-metadata.ts");
 const controlPlaneAudit = read("src/features/admin/services/control-plane.ts");
-const editorialActions = read("src/app/admin/editorial-actions.ts");
-const knowledgeActions = read("src/app/admin/knowledge/actions.ts");
-const androidActions = read("src/app/admin/android/actions.ts");
+const editorialActions = read("src/app/(ar)/admin/editorial-actions.ts");
+const knowledgeActions = read("src/app/(ar)/admin/knowledge/actions.ts");
+const androidActions = read("src/app/(ar)/admin/android/actions.ts");
 const docs = read("docs/admin/ADMIN_CONSOLE_GOVERNANCE.md");
 const packageJson = JSON.parse(read("package.json"));
 
@@ -158,7 +158,7 @@ for (const group of groups) {
 }
 
 function routeFile(href) {
-  return href === "/admin" ? "src/app/admin/page.tsx" : join("src/app", href.slice(1), "page.tsx");
+  return href === "/admin" ? "src/app/(ar)/admin/page.tsx" : join("src/app/(ar)", href.slice(1), "page.tsx");
 }
 for (const item of items) {
   if (!existsSync(join(root, routeFile(item.href)))) failures.push("missing page for navigation target: " + item.href);
@@ -170,7 +170,21 @@ for (const item of items) {
   }
 }
 
-const adminRoot = join(root, "src/app/admin");
+// The reverse direction. Every route the governance doc documents must still have
+// a page and a navigation entry. This is what catches a page and its navigation
+// entry being deleted together: the route table is the one inventory that a
+// removal does not touch by accident, so a stale row is the signal.
+const documentedAdminRoutes = [...new Set([...docs.matchAll(/^\|\s*`(\/admin[^`]*)`/gm)].map((match) => match[1]))];
+for (const href of documentedAdminRoutes) {
+  if (!existsSync(join(root, routeFile(href)))) {
+    failures.push("governance doc documents a route that has no page: " + href);
+  }
+  if (!items.some((item) => item.href === href)) {
+    failures.push("governance doc documents a route missing from ADMIN_NAVIGATION: " + href);
+  }
+}
+
+const adminRoot = join(root, "src/app/(ar)/admin");
 function walk(dir) {
   const out = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

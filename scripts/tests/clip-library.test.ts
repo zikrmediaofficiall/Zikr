@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { ClipLibraryVideoProvider } from "../../src/features/videos/providers/clip-library-provider";
-import { isClipLibraryRightsSnapshotValid, pickClip, validateClipRow, type ClipLibraryRow, type ClipLibraryStore } from "../../src/features/videos/providers/clip-library";
+import { CLIP_SEQUENCE_MAX_SHOTS, isClipLibraryRightsSnapshotValid, pickClip, pickClipSequence, validateClipRow, type ClipLibraryRow, type ClipLibraryStore } from "../../src/features/videos/providers/clip-library";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { getVideoEngineConfig, type VideoGenerationInput } from "../../src/features/videos/providers/types";
 
@@ -39,6 +39,37 @@ assert.equal(pickClip([{ ...base, id: "k", category: "kids", audience: "kids" }]
 assert.equal(pickClip([{ ...base, id: "p", times_used: 9 }, { ...base, id: "q", times_used: 0 }], { ...input, preferredClipId: "p" })?.id, "p", "chosen scene wins over balance");
 assert.equal(pickClip([{ ...base, id: "q" }], { ...input, preferredClipId: "missing" }), null, "chosen scene is never silently swapped");
 assert.equal(pickClip([{ ...base, id: "p", audience: "kids" }], { ...input, preferredClipId: "p" }), null, "chosen scene still obeys audience");
+// Shot variation: one eight-second clip looped for two minutes reads as a still image, so a
+// normal pick takes several distinct approved clips and the render cuts between them.
+const library: ClipLibraryRow[] = [
+  { ...base, id: "one", times_used: 0, created_at: "2026-11-28T00:00:00Z" },
+  { ...base, id: "two", times_used: 0, created_at: "2026-11-28T00:00:01Z" },
+  { ...base, id: "three", times_used: 0, created_at: "2026-11-28T00:00:02Z" },
+  { ...base, id: "general-one", category: "general", times_used: 0, created_at: "2026-11-28T00:00:03Z" },
+  { ...base, id: "wrong-orientation", width: 1280, height: 720 },
+  { ...base, id: "not-approved", status: "pending" },
+];
+const sequence = pickClipSequence(library, input);
+assert.ok(sequence.length > 1, "a normal pick returns several clips");
+assert.ok(sequence.length <= CLIP_SEQUENCE_MAX_SHOTS, "the sequence stays inside the shot budget");
+assert.equal(new Set(sequence.map((row) => row.id)).size, sequence.length, "no clip repeats inside one sequence");
+assert.equal(sequence[0].id, "one", "requested category and least used comes first");
+assert.ok(sequence.every((row) => row.id !== "wrong-orientation"), "orientation still gates the sequence");
+assert.ok(sequence.every((row) => row.id !== "not-approved"), "unapproved clips never enter a sequence");
+assert.deepEqual(
+  pickClipSequence(library, input).map((row) => row.id),
+  sequence.map((row) => row.id),
+  "sequence order is deterministic",
+);
+assert.equal(pickClipSequence(library, input, undefined, 2).length, 2, "the caller can ask for fewer shots");
+assert.equal(pickClip(library, input)?.id, sequence[0].id, "pickClip stays the first shot of the sequence");
+assert.deepEqual(
+  pickClipSequence(library, { ...input, preferredClipId: "two" }).map((row) => row.id),
+  ["two"],
+  "an explicitly chosen scene is never turned into a sequence",
+);
+assert.deepEqual(pickClipSequence(library, { ...input, preferredClipId: "missing" }), [], "a missing chosen scene returns nothing");
+
 assert.equal(getVideoEngineConfig({} as NodeJS.ProcessEnv).clipLibraryEnabled, false, "clip library is off by default");
 assert.equal(getVideoEngineConfig({ CLIP_LIBRARY_ENABLED: "true" } as unknown as NodeJS.ProcessEnv).clipLibraryEnabled, true);
 const rights = {
@@ -67,6 +98,7 @@ assert.equal(isClipLibraryRightsSnapshotValid({ ...kidsRights, audience: "genera
   assert.equal(await provider.isAvailable(), true);
   const ok = await provider.generate(input);
   assert.equal(ok.ok, true);
+  assert.deepEqual(ok.videoUrls, [ok.videoUrl], "a single approved clip yields a one-shot sequence");
   assert.equal(ok.audioPresent, false);
   assert.equal(ok.provider, "clip_library");
   assert.equal(ok.clipLibraryRights?.cloudinaryPublicId, "approved/moon");
@@ -83,5 +115,5 @@ assert.equal(isClipLibraryRightsSnapshotValid({ ...kidsRights, audience: "genera
   assert.equal(noMatch.provider, "template", "falls back to the template renderer when no clip matches");
   if (previousCloudName === undefined) delete process.env.CLOUDINARY_CLOUD_NAME;
   else process.env.CLOUDINARY_CLOUD_NAME = previousCloudName;
-  console.log("Clip library contract passed: Cloudinary tenant/public ID, rights, muted, 720p, balanced pick, AI-off routing, and fallback.");
+  console.log("Clip library contract passed: Cloudinary tenant/public ID, rights, muted, 720p, balanced multi-shot pick, AI-off routing, and fallback.");
 })();

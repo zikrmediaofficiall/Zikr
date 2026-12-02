@@ -100,8 +100,8 @@ if (groupLabels.join("|") !== expectedGroups.join("|")) {
 
 function routeExists(href) {
   const page = href === "/admin"
-    ? "src/app/admin/page.tsx"
-    : join("src/app", href.slice(1), "page.tsx");
+    ? "src/app/(ar)/admin/page.tsx"
+    : join("src/app/(ar)", href.slice(1), "page.tsx");
   return existsSync(join(ROOT, page));
 }
 
@@ -140,24 +140,24 @@ for (const label of visibleLabels) {
 }
 
 const retiredAdminRouteFiles = [
-  "src/app/admin/videos/page.tsx",
-  "src/app/admin/video-factory/page.tsx",
-  "src/app/admin/video-factory/sources/page.tsx",
-  "src/app/admin/video-factory/scripts/page.tsx",
-  "src/app/admin/video-factory/voices/page.tsx",
-  "src/app/admin/video-factory/visuals/page.tsx",
-  "src/app/admin/video-factory/templates/page.tsx",
-  "src/app/admin/video-factory/qa/page.tsx",
-  "src/app/admin/video-factory/queue/page.tsx",
-  "src/app/admin/video-factory/scheduler/page.tsx",
-  "src/app/admin/video-factory/publishing/page.tsx",
-  "src/app/admin/ai-video/page.tsx",
-  "src/app/admin/ai-video/curated/page.tsx",
-  "src/app/admin/social/youtube-import/page.tsx",
-  "src/app/admin/alerts/page.tsx",
-  "src/app/admin/control/page.tsx",
-  "src/app/admin/media/page.tsx",
-  "src/app/admin/audio/site-audio/page.tsx",
+  "src/app/(ar)/admin/videos/page.tsx",
+  "src/app/(ar)/admin/video-factory/page.tsx",
+  "src/app/(ar)/admin/video-factory/sources/page.tsx",
+  "src/app/(ar)/admin/video-factory/scripts/page.tsx",
+  "src/app/(ar)/admin/video-factory/voices/page.tsx",
+  "src/app/(ar)/admin/video-factory/visuals/page.tsx",
+  "src/app/(ar)/admin/video-factory/templates/page.tsx",
+  "src/app/(ar)/admin/video-factory/qa/page.tsx",
+  "src/app/(ar)/admin/video-factory/queue/page.tsx",
+  "src/app/(ar)/admin/video-factory/scheduler/page.tsx",
+  "src/app/(ar)/admin/video-factory/publishing/page.tsx",
+  "src/app/(ar)/admin/ai-video/page.tsx",
+  "src/app/(ar)/admin/ai-video/curated/page.tsx",
+  "src/app/(ar)/admin/social/youtube-import/page.tsx",
+  "src/app/(ar)/admin/alerts/page.tsx",
+  "src/app/(ar)/admin/control/page.tsx",
+  "src/app/(ar)/admin/media/page.tsx",
+  "src/app/(ar)/admin/audio/site-audio/page.tsx",
 ];
 for (const path of retiredAdminRouteFiles) {
   if (existsSync(join(ROOT, path))) {
@@ -165,9 +165,9 @@ for (const path of retiredAdminRouteFiles) {
   }
 }
 
-const socialPage = read("src/app/admin/social/page.tsx");
-const writtenSocialPage = read("src/app/admin/social/written-studio/page.tsx");
-const writtenSocialClient = read("src/app/admin/social/written-studio/written-studio-client.tsx");
+const socialPage = read("src/app/(ar)/admin/social/page.tsx");
+const writtenSocialPage = read("src/app/(ar)/admin/social/written-studio/page.tsx");
+const writtenSocialClient = read("src/app/(ar)/admin/social/written-studio/written-studio-client.tsx");
 const writtenSocialApi = read("src/app/api/admin/social/written/route.ts");
 if (!socialPage.includes('requireAdminPermission("social.manage")') || !socialPage.includes("AdminSocialClient")) {
   failures.push("social publishing center must remain protected by social.manage");
@@ -206,16 +206,16 @@ if (audioNavigationGroup?.[1].includes('href: "/admin/social/written-studio"')) 
   failures.push("written social publishing must not be nested under media/audio navigation");
 }
 for (const canonicalPath of [
-  "src/app/admin/video/page.tsx",
-  "src/app/admin/video/requests/page.tsx",
-  "src/app/admin/video/studio/page.tsx",
-  "src/app/admin/video/studio/curated/page.tsx",
-  "src/app/admin/video/sources/page.tsx",
-  "src/app/admin/video/scripts/page.tsx",
-  "src/app/admin/video/voices/page.tsx",
-  "src/app/admin/video/visuals/page.tsx",
-  "src/app/admin/video/templates/page.tsx",
-  "src/app/admin/video/qa/page.tsx",
+  "src/app/(ar)/admin/video/page.tsx",
+  "src/app/(ar)/admin/video/requests/page.tsx",
+  "src/app/(ar)/admin/video/studio/page.tsx",
+  "src/app/(ar)/admin/video/studio/curated/page.tsx",
+  "src/app/(ar)/admin/video/sources/page.tsx",
+  "src/app/(ar)/admin/video/scripts/page.tsx",
+  "src/app/(ar)/admin/video/voices/page.tsx",
+  "src/app/(ar)/admin/video/visuals/page.tsx",
+  "src/app/(ar)/admin/video/templates/page.tsx",
+  "src/app/(ar)/admin/video/qa/page.tsx",
 ]) {
   const page = read(canonicalPath);
   if (/\bredirect\(/.test(page)) failures.push("canonical video route must render directly: " + canonicalPath);

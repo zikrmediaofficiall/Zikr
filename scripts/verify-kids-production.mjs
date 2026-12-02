@@ -14,7 +14,7 @@ const read = (path) => {
 const registry = read("src/lib/games/registry.ts");
 const stage = read("src/features/kids/components/games/world-game-stage.tsx");
 const index = read("src/features/kids/components/games/games-index.tsx");
-const page = read("src/app/kids/games/page.tsx");
+const page = read("src/app/(ar)/kids/games/page.tsx");
 const shell = read("src/features/kids/components/games/game-shell.tsx");
 const letterLab = read("src/features/kids/components/games/kids-letter-lab.tsx");
 const packageJson = JSON.parse(read("package.json"));

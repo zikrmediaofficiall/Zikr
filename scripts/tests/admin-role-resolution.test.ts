@@ -26,8 +26,8 @@ assert.equal(hasAdminPermission("editor", "content.publish"), true);
 assert.equal(hasAdminPermission("editor", "content.delete"), false, "editors may publish but may not delete content");
 assert.equal(hasAdminPermission("content_manager", "content.delete"), true);
 
-const contentPage = readFileSync("src/app/admin/content/page.tsx", "utf8");
-const contentConsole = readFileSync("src/app/admin/content/content-console.tsx", "utf8");
+const contentPage = readFileSync("src/app/(ar)/admin/content/page.tsx", "utf8");
+const contentConsole = readFileSync("src/app/(ar)/admin/content/content-console.tsx", "utf8");
 assert.match(contentPage, /hasAdminPermission\(admin\.role, 'content\.publish'\)/);
 assert.match(contentPage, /hasAdminPermission\(admin\.role, 'content\.delete'\)/);
 assert.match(contentPage, /canPublish=\{canPublish\}/);
@@ -43,13 +43,13 @@ assert.equal(hasAdminPermission("editor", "kids.manage"), true);
 assert.equal(hasAdminPermission("editor", "media.manage"), true);
 assert.equal(hasAdminPermission("editor", "content.publish"), true);
 
-const kidsOverviewPage = readFileSync("src/app/admin/kids/page.tsx", "utf8");
+const kidsOverviewPage = readFileSync("src/app/(ar)/admin/kids/page.tsx", "utf8");
 assert.match(kidsOverviewPage, /hasAdminPermission\(admin\.role, "content\.publish"\)/);
 assert.match(kidsOverviewPage, /hasAdminPermission\(admin\.role, "media\.manage"\)/);
 assert.match(kidsOverviewPage, /canPublish=\{canPublish\} canManageMedia=\{canManageMedia\}/);
-const kidsContentPage = readFileSync("src/app/admin/kids/content/page.tsx", "utf8");
+const kidsContentPage = readFileSync("src/app/(ar)/admin/kids/content/page.tsx", "utf8");
 const kidsContentManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
-const kidsContentActions = readFileSync("src/app/admin/kids/actions.ts", "utf8");
+const kidsContentActions = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
 assert.match(kidsContentPage, /hasAdminPermission\(admin\.role, "content\.publish"\)/);
 assert.match(kidsContentPage, /hasAdminPermission\(admin\.role, "media\.manage"\)/);
 assert.match(kidsContentPage, /canPublish=\{canPublish\} canManageMedia=\{canManageMedia\}/);
@@ -66,7 +66,7 @@ assert.equal(resolveDestructiveMfaRequirement(null), true, "a null MFA setting m
 assert.equal(resolveDestructiveMfaRequirement("false"), true, "a malformed string must not disable destructive-action MFA");
 
 const securityService = readFileSync("src/features/admin/services/security.ts", "utf8");
-const adminSystemActions = readFileSync("src/app/admin/system-actions.ts", "utf8");
+const adminSystemActions = readFileSync("src/app/(ar)/admin/system-actions.ts", "utf8");
 assert.equal(
   getEditableAdminSettingDefinition("require_mfa_for_destructive")?.stepUpPolicy,
   "always",
@@ -78,13 +78,13 @@ assert.match(
   "the shared settings action must derive unconditional step-up from registry metadata",
 );
 
-const securityPage = readFileSync("src/app/admin/security/page.tsx", "utf8");
-const settingsPage = readFileSync("src/app/admin/settings/page.tsx", "utf8");
+const securityPage = readFileSync("src/app/(ar)/admin/security/page.tsx", "utf8");
+const settingsPage = readFileSync("src/app/(ar)/admin/settings/page.tsx", "utf8");
 assert.match(securityService, /resolveDestructiveMfaRequirement\(rows\[0\]\?\.value\)/, "runtime enforcement must fail closed when the setting row is absent");
 assert.match(securityPage, /resolveDestructiveMfaRequirement\(settings\.require_mfa_for_destructive\)/, "the security dashboard must display the same fail-closed effective policy");
 assert.match(settingsPage, /key === "require_mfa_for_destructive"[\s\S]*?resolveDestructiveMfaRequirement\(storedValue\)/, "the registry-driven settings form must show MFA enabled when the setting is missing or malformed");
 
-const usersPage = readFileSync("src/app/admin/users/page.tsx", "utf8");
+const usersPage = readFileSync("src/app/(ar)/admin/users/page.tsx", "utf8");
 const usersTable = readFileSync("src/features/admin/components/users-table.tsx", "utf8");
 const usersAction = readFileSync("src/features/admin/actions/users.ts", "utf8");
 assert.match(usersPage, /hasAdminPermission\(currentAdmin\.role, "audit\.read"\)/);
@@ -148,7 +148,7 @@ assert.match(
 console.log("Admin role resolution fail-closed tests passed.");
 
 
-const knowledgeActions = readFileSync("src/app/admin/knowledge/actions.ts", "utf8");
+const knowledgeActions = readFileSync("src/app/(ar)/admin/knowledge/actions.ts", "utf8");
 for (const name of ["saveCompanionAction", "saveScholarAction", "saveHadithAction"]) {
   const start = knowledgeActions.indexOf(`export async function ${name}`);
   const next = knowledgeActions.indexOf("export async function ", start + 1);
