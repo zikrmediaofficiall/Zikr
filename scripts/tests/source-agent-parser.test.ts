@@ -142,6 +142,14 @@ assert.match(agentSource, /redirect:\s*"error"/, "provider fetches must not foll
 assert.match(agentSource, /signal:\s*AbortSignal\.timeout\(10_000\)/, "provider fetches must have a bounded timeout");
 assert.match(agentSource, /getSourceAgentRunStatus\(summary\)/, "skipped sources must affect the persisted run status");
 assert.match(agentSource, /ok:\s*summary\.failed === 0 && summary\.skipped === 0/, "skipped sources must not produce a successful top-level response");
+
+const preflightHandlerIndex = agentSource.indexOf("async function handleQuranFoundationPreflight");
+const preflightCallIndex = agentSource.indexOf("await handleQuranFoundationPreflight(request)");
+const runLedgerInsertIndex = agentSource.indexOf('.insert({ started_at: startedAt, status: "running" })');
+assert.ok(preflightHandlerIndex >= 0 && preflightHandlerIndex < preflightCallIndex && preflightCallIndex < runLedgerInsertIndex,
+  "the Prelive preflight must run before creating a run ledger row");
+assert.match(agentSource, /environment !== "prelive"/, "the preflight endpoint must refuse Production credentials");
+assert.match(agentSource, /databaseWrites: 0/, "the preflight endpoint must not write to the review queue");
 assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
 assert.match(agentSource, /QF_CLIENT_ID/);
 assert.match(agentSource, /QF_CLIENT_SECRET/);
