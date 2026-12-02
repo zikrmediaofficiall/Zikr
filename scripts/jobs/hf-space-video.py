@@ -19,6 +19,7 @@ BUILTIN_SPACE_IDS = {
 
 NEGATIVE_PROMPT = ("worst quality, inconsistent motion, blurry, jittery, distorted, text, letters, words, Arabic script, "
                    "calligraphy, writing, typography, subtitles, captions, watermark, logo, people, human figure, face, hands")
+WAN_EXTENDED_DEFAULT_UPSCALER = "2xNomosUni_compact_otf_medium"
 
 
 def parse_args():
@@ -50,12 +51,27 @@ def build_wan_predict_arguments(handle_file, image_path, prompt, duration, seed)
 
 
 def build_wan_extended_predict_arguments(handle_file, image_path, prompt, duration, seed):
-    """Build positional arguments for the 15-input r3gm Wan 2.2 Gradio API."""
+    """Build the 19-input r3gm Wan 2.2 Gradio API contract in UI input order."""
     return (
-        handle_file(image_path), None, prompt, 4, NEGATIVE_PROMPT,
-        max(2.0, min(8.0, float(duration))), 1.0, 1.0,
-        min(2_147_483_647, max(0, int(seed))), False,
-        6, "UniPCMultistep", 3.0, 16, True,
+        handle_file(image_path),                  # 1 input_image
+        None,                                     # 2 last_image
+        prompt,                                   # 3 prompt
+        4,                                        # 4 steps
+        NEGATIVE_PROMPT,                          # 5 negative_prompt
+        max(2.0, min(8.0, float(duration))),      # 6 duration_seconds
+        1.0,                                      # 7 guidance_scale
+        1.0,                                      # 8 guidance_scale_2
+        min(2_147_483_647, max(0, int(seed))),    # 9 seed
+        False,                                    # 10 randomize_seed
+        6,                                        # 11 quality
+        "UniPCMultistep",                         # 12 scheduler
+        3.0,                                      # 13 flow_shift
+        16,                                       # 14 frame_multi (default FPS)
+        WAN_EXTENDED_DEFAULT_UPSCALER,            # 15 upscaler_model
+        1.0,                                      # 16 upscale_factor (1.0 disables upscaling)
+        True,                                     # 17 play_result_video
+        True,                                     # 18 safe_mode
+        True,                                     # 19 enable_safety_checker
     )
 
 

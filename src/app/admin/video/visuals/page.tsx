@@ -165,7 +165,7 @@ export default async function VideoFactoryVisualsPage({ searchParams }: { search
                       className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 text-sm text-brand-cream"
                     >
                       <option value="wan2_2_fast">Wan 2.2 Fast (9 inputs)</option>
-                      <option value="wan2_2_fast_extended">Wan 2.2 Fast · Extended (15 inputs)</option>
+                      <option value="wan2_2_fast_extended">Wan 2.2 Fast · Extended (19 inputs)</option>
                       <option value="ltx_fast">LTX Fast</option>
                     </select>
                   </label>
