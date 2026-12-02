@@ -31,6 +31,7 @@ import { buildVideoSocialQueueUpdateFilter } from "../../src/features/social/ser
 import { resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
+import { quranAyahAudioUrl, quranReciterAttribution, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -2270,8 +2271,14 @@ export async function validateSourceContent(request: GeneratedRequest) {
   }
 }
 
-async function getVerifiedQuranAyahAudioUrl(surahId: number, ayahNumber: number, signal?: AbortSignal) {
-  const url = QURAN_AYAH_AUDIO_BASE_URL.replace(/\/$/, "") + "/" + String(surahId).padStart(3, "0") + String(ayahNumber).padStart(3, "0") + ".mp3";
+async function getVerifiedQuranAyahAudioUrl(
+  surahId: number,
+  ayahNumber: number,
+  reciterCode: unknown,
+  signal?: AbortSignal,
+) {
+  // The reciter is explicit: a Quran video never falls back to synthetic speech.
+  const url = quranAyahAudioUrl(resolveQuranVideoReciter(reciterCode), surahId, ayahNumber);
   try {
     const response = await fetch(url, {
       method: "GET",
@@ -2526,15 +2533,28 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
 
     let audioUrl = await contentAudioUrl(request);
     if (request.category === "quran" && !audioUrl) {
+      const reciter = resolveQuranVideoReciter(request.content?.reciterCode);
       const verifiedAyahAudio = await getVerifiedQuranAyahAudioUrl(
         Number(request.content?.surahId),
         Number(request.content?.ayahNumber),
+        reciter.code,
         signal,
       );
       throwIfVideoLeaseAborted(signal);
       if (verifiedAyahAudio) {
         audioUrl = verifiedAyahAudio;
-        request.content = { ...request.content, audioUrl: verifiedAyahAudio, audioSource: "quran-ayah-cdn" };
+        const attribution = quranReciterAttribution(reciter);
+        const existingLabel = typeof request.content?.sourceLabel === "string" ? request.content.sourceLabel : "";
+        request.content = {
+          ...request.content,
+          audioUrl: verifiedAyahAudio,
+          audioSource: "quran-ayah-cdn",
+          reciterCode: reciter.code,
+          reciterNameAr: reciter.nameAr,
+          sourceLabel: existingLabel.includes(attribution) || !existingLabel
+            ? existingLabel || attribution
+            : existingLabel + " — " + attribution,
+        };
       }
     }
     if (request.category === "quran" && !audioUrl) {
