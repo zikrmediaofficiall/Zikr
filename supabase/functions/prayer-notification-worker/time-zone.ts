@@ -27,7 +27,7 @@ export function nextLocalDate(date: Date, timeZone: string): string {
   ].join("-");
 }
 
-export type NotificationKind = "prayer" | "dhikr" | "salawat";
+export type NotificationKind = "prayer" | "dhikr" | "salawat" | "occasion";
 
 /** Match server push notification tags to the browser's local reminder tags. */
 export function buildNotificationTag(input: {
@@ -37,6 +37,12 @@ export function buildNotificationTag(input: {
   if (input.notificationKind === "prayer") {
     if (!input.prayerName.trim()) throw new Error("A prayer name is required for prayer notification tags.");
     return `prayer-${input.prayerName}`;
+  }
+  if (input.notificationKind === "occasion") {
+    // One tag per occasion, so a later reminder for the same occasion replaces the
+    // earlier one on the device instead of stacking.
+    const slug = input.prayerName.replace(/^occasion:/, "").split(":")[0].replace(/[^a-z0-9-]/g, "").slice(0, 24);
+    return slug ? `occasion-${slug}` : "occasion-reminder";
   }
   return input.notificationKind === "dhikr" ? "dhikr-reminder" : "salawat-reminder";
 }
