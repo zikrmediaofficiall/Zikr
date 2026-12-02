@@ -6,7 +6,11 @@ export type SourceItem = {
   metadata: Record<string, unknown>;
 };
 
-export type SourceParseSkipReason = "catalog_only_source" | "parser_not_implemented";
+export type SourceParseSkipReason =
+  | "catalog_only_source"
+  | "parser_not_implemented"
+  | "invalid_provider_payload"
+  | "no_arabic_hadiths";
 
 export type SourceParseOutcome =
   | { kind: "items"; items: SourceItem[] }
