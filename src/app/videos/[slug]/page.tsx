@@ -7,6 +7,7 @@ import { getVideoBySlug } from '@/features/videos/services/videos';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
 import { pageMetadata } from '@/lib/site';
 import { RelatedContent } from "@/components/content/related-content";
+import { VideoRightsDisclosure } from "@/components/video/video-rights-disclosure";
 
 export const dynamic = 'force-dynamic';
 
@@ -148,6 +149,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
           </div>
         ) : null}
       </Card>
+      <VideoRightsDisclosure />
       <RelatedContent type="video" slug={video.slug} isEnglish={false} />
 
     </Container>
