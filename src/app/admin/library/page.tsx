@@ -188,7 +188,7 @@ async function mutate(formData: FormData) {
 export default async function AdminLibraryPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ error?: string; success?: string }>;
+  searchParams?: Promise<{ error?: string; success?: string; q?: string; page?: string }>;
 }) {
   const adminProfile = await requireAdminPermission('library.manage');
   // Review finding P2: this page is readable with library.manage, but its buttons run
@@ -198,9 +198,23 @@ export default async function AdminLibraryPage({
   const canPublish = hasAdminPermission(adminProfile.role, 'content.publish');
   const canDelete = hasAdminPermission(adminProfile.role, 'content.delete');
   const params = searchParams ? await searchParams : {};
+  // Review finding P2: server-side search + pagination so older records stay reachable.
+  const searchQuery = (params.q ?? '').trim().slice(0, 120);
+  const requestedPage = Number.parseInt(params.page ?? '1', 10);
+  const currentPage = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10000) : 1;
+  const pageSize = 50;
+  const rangeFrom = (currentPage - 1) * pageSize;
+  const rangeTo = rangeFrom + pageSize - 1;
   const db = createAdminClient();
-  const [itemsResult, sourcesResult, mediaResult, gamesResult, libraryTotalResult, libraryPublishedResult, libraryReviewResult] = await Promise.all([
-    db.from('content_library').select('id,title_ar,title_en,content_type,category,review_status,published,source_id,updated_at').order('updated_at', { ascending: false }).limit(100),
+  let itemsQuery = db.from('content_library').select('id,title_ar,title_en,content_type,category,review_status,published,source_id,updated_at').order('updated_at', { ascending: false });
+  let filteredCountQuery = db.from('content_library').select('id', { count: 'exact', head: true });
+  if (searchQuery) {
+    const pattern = `%${searchQuery.replace(/[%_,()\\.]/g, ' ')}%`;
+    itemsQuery = itemsQuery.or(`title_ar.ilike.${pattern},title_en.ilike.${pattern},category.ilike.${pattern}`);
+    filteredCountQuery = filteredCountQuery.or(`title_ar.ilike.${pattern},title_en.ilike.${pattern},category.ilike.${pattern}`);
+  }
+  const [itemsResult, sourcesResult, mediaResult, gamesResult, libraryTotalResult, libraryPublishedResult, libraryReviewResult, filteredCountResult] = await Promise.all([
+    itemsQuery.range(rangeFrom, rangeTo),
     db.from('content_sources').select('id,name_ar,name_en,verified,authority_level').order('name_ar'),
     db.from('media_assets').select('id', { count: 'exact', head: true }),
     db.from('kids_games').select('id', { count: 'exact', head: true }),
@@ -208,6 +222,7 @@ export default async function AdminLibraryPage({
     db.from('content_library').select('id', { count: 'exact', head: true }),
     db.from('content_library').select('id', { count: 'exact', head: true }).eq('published', true),
     db.from('content_library').select('id', { count: 'exact', head: true }).in('review_status', ['editorial_review', 'scholarly_review']),
+    filteredCountQuery,
   ]);
   const itemsAvailable = !itemsResult.error;
   const sourcesAvailable = !sourcesResult.error;
@@ -218,6 +233,15 @@ export default async function AdminLibraryPage({
   const mediaCount = mediaResult.count;
   const gamesCount = gamesResult.count;
   const libraryCountsAvailable = !libraryTotalResult.error && !libraryPublishedResult.error && !libraryReviewResult.error;
+  const filteredCount = filteredCountResult.error ? null : filteredCountResult.count ?? 0;
+  const totalPages = filteredCount === null ? null : Math.max(1, Math.ceil(filteredCount / pageSize));
+  const buildPageHref = (page: number) => {
+    const query = new URLSearchParams();
+    if (searchQuery) query.set('q', searchQuery);
+    if (page > 1) query.set('page', String(page));
+    const suffix = query.toString();
+    return suffix ? `?${suffix}` : '?';
+  };
   const published = libraryCountsAvailable ? libraryPublishedResult.count ?? 0 : 0;
   const review = libraryCountsAvailable ? libraryReviewResult.count ?? 0 : 0;
   const unavailableReads = [
@@ -284,6 +308,17 @@ export default async function AdminLibraryPage({
       <section className="rounded-2xl border border-brand-gold/15 overflow-x-auto">
         <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا ({itemsAvailable ? rows.length : 'غير متاح'} صفًا معروضًا)؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
         <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
+        <div className="flex flex-wrap items-center gap-3 border-b border-brand-gold/10 px-4 py-3">
+          <form method="get" className="flex flex-wrap items-center gap-2">
+            <input type="search" name="q" defaultValue={searchQuery} placeholder="بحث في العنوان أو التصنيف" className="rounded-lg border border-brand-gold/15 bg-black/30 p-2 text-sm text-brand-cream" />
+            <button className="rounded-lg border border-brand-gold/20 px-3 py-2 text-sm">بحث</button>
+          </form>
+          <p className="text-xs text-brand-cream/40">{filteredCount === null ? 'عدد النتائج غير متاح' : `${filteredCount} نتيجة${searchQuery ? ' لهذا البحث' : ''} · صفحة ${currentPage}${totalPages ? ` من ${totalPages}` : ''}`} · العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
+          <div className="mr-auto flex items-center gap-2 text-sm">
+            {currentPage > 1 && <a className="rounded-lg border border-brand-gold/20 px-3 py-1" href={buildPageHref(currentPage - 1)}>السابق</a>}
+            {totalPages === null || currentPage < totalPages ? <a className="rounded-lg border border-brand-gold/20 px-3 py-1" href={buildPageHref(currentPage + 1)}>التالي</a> : null}
+          </div>
+        </div>
         <table className="w-full min-w-[1050px] text-sm">
           <thead className="bg-black/30 text-brand-gold"><tr><th className="p-3 text-right">المادة</th><th className="p-3">النوع</th><th className="p-3">التصنيف</th><th className="p-3">المراجعة</th><th className="p-3">المصدر</th><th className="p-3">النشر</th><th className="p-3">إجراء</th></tr></thead>
           <tbody>{rows.map((item) => <tr key={item.id} className="border-t border-brand-gold/10"><td className="p-3 text-brand-cream">{item.title_ar}</td><td className="p-3 text-brand-cream/60">{item.content_type}</td><td className="p-3 text-brand-cream/60">{item.category}</td><td className="p-3 text-brand-cream/60">{item.review_status}</td><td className="p-3 text-xs">{item.source_id ? <span className="text-emerald-300">مرتبط</span> : <span className="text-amber-300">غير مرتبط</span>}</td><td className="p-3">{item.published ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مسودة</span>}</td><td className="p-3"><div className="flex flex-wrap gap-2 justify-center">
