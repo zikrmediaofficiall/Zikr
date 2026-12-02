@@ -1,6 +1,6 @@
 {
- "migrationCount": 486,
- "latestMigration": "20261202070000_sunnah_api_collection_paging",
+ "migrationCount": 487,
+ "latestMigration": "20261202080000_content_auto_publish",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -173,6 +173,13 @@
   {
    "table": "content_agent_sources",
    "createdIn": "20260821175629",
+   "rls": true,
+   "policies": 1,
+   "dropped": false
+  },
+  {
+   "table": "content_auto_publish_audit",
+   "createdIn": "20261202080000",
    "rls": true,
    "policies": 1,
    "dropped": false

@@ -13,6 +13,12 @@ import {
   sunnahHadithsUrl,
   type SunnahTarget,
 } from "./sunnah-cursor.ts";
+import {
+  decideAutoPublish,
+  parseTafsirKey,
+  parseVerseKey,
+  type AutoPublishCandidate,
+} from "./auto-publish.ts";
 
 const PROJECT_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -645,6 +651,218 @@ async function sha256(value: string): Promise<string> {
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+type AutoPublishRow = AutoPublishCandidate & { id: string; source_id: string };
+
+async function autoPublishEnabled(): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("admin_settings")
+    .select("value")
+    .eq("key", "content_auto_publish_enabled")
+    .maybeSingle();
+  if (error) return false;
+  return data?.value === true || data?.value === "true";
+}
+
+async function recordAutoPublish(
+  row: AutoPublishRow,
+  action: "inserted" | "attested",
+  targetTable: string,
+  targetId: string | null,
+  checks: unknown,
+  now: string,
+): Promise<void> {
+  const { error: auditError } = await supabase.from("content_auto_publish_audit").insert({
+    queue_id: row.id,
+    source_id: row.source_id,
+    content_type: row.content_type,
+    external_id: row.external_id,
+    action,
+    target_table: targetTable,
+    target_id: targetId,
+    checks,
+  });
+  if (auditError) throw auditError;
+  const { error: queueError } = await supabase
+    .from("content_agent_queue")
+    .update({ status: "published", updated_at: now, error_message: null })
+    .eq("id", row.id);
+  if (queueError) throw queueError;
+}
+
+async function failAutoPublish(row: AutoPublishRow, reason: string, checks: unknown, now: string): Promise<void> {
+  await supabase.from("content_agent_queue").update({
+    status: "failed",
+    error_message: reason.slice(0, 300),
+    updated_at: now,
+  }).eq("id", row.id);
+  await supabase.from("content_auto_publish_audit").insert({
+    queue_id: row.id,
+    source_id: row.source_id,
+    content_type: row.content_type,
+    external_id: row.external_id,
+    action: "attested",
+    target_table: "none",
+    target_id: null,
+    checks: { reason, checks },
+  }).then(() => undefined, () => undefined);
+}
+
+/**
+ * Publishes vetted-source content without a human step. Every row is validated
+ * per type first; a failed check leaves the row unpublished with its reason.
+ */
+async function runAutoPublishPass(now: string) {
+  const summary = {
+    enabled: false,
+    considered: 0,
+    published: 0,
+    failed: 0,
+    results: [] as Array<Record<string, unknown>>,
+  };
+  if (!(await autoPublishEnabled())) return summary;
+  summary.enabled = true;
+  const { data: rows, error } = await supabase
+    .from("content_agent_queue")
+    .select("id,source_id,content_type,external_id,body,source_url,metadata")
+    .eq("status", "pending")
+    .in("content_type", ["quran", "tafsir", "hadith"])
+    .order("created_at", { ascending: true })
+    .limit(50);
+  if (error) throw error;
+
+  for (const raw of (rows ?? []) as AutoPublishRow[]) {
+    summary.considered += 1;
+    try {
+      if (raw.content_type === "quran") {
+        const key = parseVerseKey(raw.external_id);
+        let canonical: { textUthmani: string | null; textAr: string | null } | null = null;
+        if (key) {
+          const { data: ayah } = await supabase
+            .from("quran_ayahs")
+            .select("text_uthmani,text_ar")
+            .eq("surah_id", key.surah)
+            .eq("ayah_number", key.ayah)
+            .maybeSingle();
+          canonical = ayah ? { textUthmani: ayah.text_uthmani, textAr: ayah.text_ar } : null;
+        }
+        const decision = decideAutoPublish(raw, canonical);
+        if (!decision.publish || !key) {
+          await failAutoPublish(raw, decision.reason ?? "validation_failed", decision.checks, now);
+          summary.failed += 1;
+          summary.results.push({ external_id: raw.external_id, published: false, reason: decision.reason });
+          continue;
+        }
+        // The canonical text is never rewritten by an agent: the queue row attests it.
+        await recordAutoPublish(raw, "attested", "quran_ayahs", null, decision.checks, now);
+        summary.published += 1;
+        summary.results.push({ external_id: raw.external_id, published: true, action: "attested" });
+        continue;
+      }
+
+      if (raw.content_type === "tafsir") {
+        const decision = decideAutoPublish(raw);
+        const key = parseTafsirKey(raw.external_id);
+        if (!decision.publish || !key) {
+          await failAutoPublish(raw, decision.reason ?? "validation_failed", decision.checks, now);
+          summary.failed += 1;
+          summary.results.push({ external_id: raw.external_id, published: false, reason: decision.reason });
+          continue;
+        }
+        const { data: existing } = await supabase
+          .from("quran_tafsir")
+          .select("id")
+          .eq("surah_id", key.surah)
+          .eq("ayah_number", key.ayah)
+          .eq("source_url", raw.source_url)
+          .maybeSingle();
+        let targetId = existing?.id ?? null;
+        if (!targetId) {
+          const { data: inserted, error: insertError } = await supabase
+            .from("quran_tafsir")
+            .insert({
+              surah_id: key.surah,
+              ayah_number: key.ayah,
+              tafsir_ar: raw.body,
+              author: decision.author,
+              source_url: raw.source_url,
+              retrieved_at: now,
+            })
+            .select("id")
+            .single();
+          if (insertError) throw insertError;
+          targetId = inserted?.id ?? null;
+        }
+        await recordAutoPublish(raw, "inserted", "quran_tafsir", targetId, decision.checks, now);
+        summary.published += 1;
+        summary.results.push({ external_id: raw.external_id, published: true, action: "inserted" });
+        continue;
+      }
+
+      const decision = decideAutoPublish(raw);
+      if (!decision.publish || !decision.bookSlug || !decision.hadithNumber) {
+        await failAutoPublish(raw, decision.reason ?? "validation_failed", decision.checks, now);
+        summary.failed += 1;
+        summary.results.push({ external_id: raw.external_id, published: false, reason: decision.reason });
+        continue;
+      }
+      const { data: book } = await supabase
+        .from("hadith_books")
+        .select("id")
+        .eq("slug", decision.bookSlug)
+        .maybeSingle();
+      if (!book?.id) {
+        await failAutoPublish(raw, "unknown_hadith_book", decision.checks, now);
+        summary.failed += 1;
+        summary.results.push({ external_id: raw.external_id, published: false, reason: "unknown_hadith_book" });
+        continue;
+      }
+      const { data: existingHadith } = await supabase
+        .from("hadiths")
+        .select("id")
+        .eq("book_id", book.id)
+        .eq("hadith_number", decision.hadithNumber)
+        .maybeSingle();
+      if (existingHadith?.id) {
+        await recordAutoPublish(raw, "attested", "hadiths", existingHadith.id, decision.checks, now);
+        summary.published += 1;
+        summary.results.push({ external_id: raw.external_id, published: true, action: "attested" });
+        continue;
+      }
+      const grades = Array.isArray(raw.metadata?.grades) ? raw.metadata?.grades as Array<Record<string, unknown>> : [];
+      const grade = grades.map(entry => (typeof entry.grade === "string" ? entry.grade.trim() : "")).find(value => value.length > 0) ?? null;
+      const { data: insertedHadith, error: hadithError } = await supabase
+        .from("hadiths")
+        .insert({
+          book_id: book.id,
+          hadith_number: decision.hadithNumber,
+          text_ar: raw.body,
+          grade_ar: grade,
+          ref: raw.source_url,
+          published: true,
+        })
+        .select("id")
+        .single();
+      if (hadithError) throw hadithError;
+      await recordAutoPublish(raw, "inserted", "hadiths", insertedHadith?.id ?? null, decision.checks, now);
+      summary.published += 1;
+      summary.results.push({ external_id: raw.external_id, published: true, action: "inserted" });
+    } catch (error) {
+      summary.failed += 1;
+      summary.results.push({
+        external_id: raw.external_id,
+        published: false,
+        reason: error instanceof Error ? error.message : "auto_publish_error",
+      });
+      await supabase.from("content_agent_queue").update({
+        status: "failed",
+        error_message: (error instanceof Error ? error.message : "auto_publish_error").slice(0, 300),
+        updated_at: now,
+      }).eq("id", raw.id);
+    }
+  }
+  return summary;
+}
+
 Deno.serve(async request => {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!(await isAuthorized(request))) return json({ error: "Unauthorized" }, 401);
@@ -656,6 +874,11 @@ Deno.serve(async request => {
   if (body.mode === "qf_content_preflight") {
     const response = await handleQuranFoundationReadiness(request);
     if (response) return response;
+  }
+  if (body.mode === "auto_publish_pass") {
+    const startedAt = new Date().toISOString();
+    const result = await runAutoPublishPass(startedAt);
+    return json({ ok: result.failed === 0, mode: "auto_publish_pass", ...result });
   }
   if (body.mode === "qf_ingest_fatiha_pilot") {
     const response = await handleQuranFoundationPilotIngest(request);
@@ -721,6 +944,19 @@ Deno.serve(async request => {
     }
   }
 
+  let autoPublish: Awaited<ReturnType<typeof runAutoPublishPass>> | null = null;
+  try {
+    autoPublish = await runAutoPublishPass(startedAt);
+  } catch (error) {
+    autoPublish = {
+      enabled: true,
+      considered: 0,
+      published: 0,
+      failed: 1,
+      results: [{ reason: error instanceof Error ? error.message : "auto_publish_error" }],
+    };
+  }
+
   const finalStatus = getSourceAgentRunStatus(summary);
   await supabase.from("content_agent_runs").update({
     finished_at: new Date().toISOString(),
@@ -732,5 +968,5 @@ Deno.serve(async request => {
     details: summary,
   }).eq("id", run.id);
 
-  return json({ ok: summary.failed === 0 && summary.skipped === 0, runId: run.id, ...summary });
+  return json({ ok: summary.failed === 0 && summary.skipped === 0, runId: run.id, ...summary, autoPublish });
 });
