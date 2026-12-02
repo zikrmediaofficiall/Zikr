@@ -141,7 +141,17 @@ function orderedAssets(input: BuildVideoStoryboardInput): VideoTemplateAsset[] {
       inspectVideoAssetUse({ assetKey: asset, audience: input.audience, destination, topic: assetTopic }).allowed,
     ),
   );
-  const audienceAssets = topicApproved.length >= 4 ? topicApproved : audienceCatalogue;
+  // Rights-sensitive religious topics never fall back to the wider catalogue: an
+  // asset whose registered topics do not cover the topic renders a video the
+  // publication gate can never approve. Kids episodes resolve to their own topic
+  // family, so the rule applies to the general audience only.
+  const rightsSensitiveTopic = input.audience !== "kids" && ["quran", "hadith", "dua", "adhkar", "story"].includes(assetTopic);
+  if (rightsSensitiveTopic && topicApproved.length === 0) {
+    throw new Error("No rights-cleared visual assets are registered for the " + assetTopic + " topic.");
+  }
+  const audienceAssets = rightsSensitiveTopic
+    ? topicApproved
+    : (topicApproved.length >= 4 ? topicApproved : audienceCatalogue);
   // Near-black backgrounds render under the P08 near-black frame threshold, so
   // automated storyboards fill their scenes with brighter backgrounds. A pin
   // chosen by an operator is still honoured for the opening scene.

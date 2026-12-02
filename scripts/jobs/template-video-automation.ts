@@ -2359,6 +2359,15 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
   const isLaylProgram = request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl";
   const isHadyProgram = request.content?.workflow === "hady-program" && request.content?.hadyShowId === HADY_SHOW.id;
   const isProphetStoryRequest = request.content?.workflow === "prophet-story" && request.content?.audience === "kids";
+  // The owner wants provider visuals for exactly four show types: Layl, Hadi, the
+  // clay prophet stories and the project promo videos (user 47225231). Those keep
+  // the garbled-text and near-black frame checks, but the source-locked ban does
+  // not apply to them.
+  const generativeVisualProgram =
+    isLaylProgram ||
+    isHadyProgram ||
+    isProphetStoryRequest ||
+    request.content?.workflow === "promo-campaign";
   const maxDurationSeconds = isHadyProgram ? 135 : isLaylProgram ? 120 : MAX_AUTO_VIDEO_SECONDS;
   await validateSourceContent(request);
   throwIfVideoLeaseAborted(signal);
@@ -2522,7 +2531,9 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     // provider can invent imagery, and on 2026-12-02 a Quran render came back with
     // giant garbled Latin letters behind the verse. Approved clip-library footage is
     // still allowed; generative providers are not.
-    const sourceLockedVisualCategory = ["quran", "hadith", "dua", "adhkar", "story"].includes(String(request.category));
+    const sourceLockedVisualCategory =
+      ["quran", "hadith", "dua", "adhkar", "story"].includes(String(request.category)) &&
+      !generativeVisualProgram;
     const canUseAiProvider =
       engineConfig().aiEnabled &&
       !["quran", "hadith", "dua", "adhkar"].includes(String(request.category)) &&
@@ -2531,10 +2542,9 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
 
     if (
       !isTemplatePreview &&
-      !isLaylProgram &&
-      !isHadyProgram &&
-      !isProphetStoryRequest &&
-      (!boundTemplate || (Boolean(preferredClipId) && clipLibraryEnabled)) &&
+      (generativeVisualProgram
+        ? canUseAiProvider || (clipLibraryEnabled && Boolean(preferredClipId))
+        : (!boundTemplate || (Boolean(preferredClipId) && clipLibraryEnabled))) &&
       (clipLibraryEnabled || canUseAiProvider)
     ) {
       // Manual reviewed clips do not consume the AI attempt budget and remain available
@@ -2858,6 +2868,11 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         publicId: uploadedMedia.publicId,
         bytes: uploadedMedia.bytes,
       },
+      // The publication gate reads the pin and the visual asset list at the top
+      // level of content, so the binding has to land there, not only under render.
+      ...(renderAssetBinding.templateAssetKey ? { templateAssetKey: renderAssetBinding.templateAssetKey } : {}),
+      ...(renderAssetBinding.dropStalePin ? { templateConfigSnapshot: null, templateBindingMode: null } : {}),
+      ...(storyboard ? { visualAssetKeys: [...new Set(storyboard.scenes.map((scene) => scene.assetKey))] } : {}),
       render: {
         templateVersion,
         resolution: width + "x" + height,
