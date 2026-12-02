@@ -139,12 +139,12 @@ assert.ok(releaseWorkflow.includes("name: Verify canonical GitHub owner identity
 assert.ok(releaseWorkflow.includes("GITHUB_TOKEN: ${{ github.token }}"));
 assert.ok(releaseWorkflow.includes('REQUIRE_VERCEL_STATUS: "false"'));
 const releasePreflightIndex = releaseWorkflow.indexOf("node scripts/verify-release-gates.mjs");
-const releaseMigrationIndex = releaseWorkflow.indexOf("supabase db push");
+const releaseMigrationIndex = releaseWorkflow.indexOf("Verify production already carries every migration this release ships");
 const releaseFunctionDeployIndex = releaseWorkflow.indexOf("supabase functions deploy");
 const releaseVercelDeployIndex = releaseWorkflow.indexOf("vercel deploy --prebuilt");
-const releaseRestoreIndex = releaseWorkflow.indexOf("Restore source-verified Quran tafsir corpus");
+const releaseRestoreIndex = releaseWorkflow.indexOf("Verify the source-verified Quran tafsir corpus is intact");
 assert.ok(releasePreflightIndex >= 0, "production deployment must run the release identity preflight");
-assert.ok(releaseMigrationIndex > releasePreflightIndex, "release identity preflight must run before database migrations");
+assert.ok(releaseMigrationIndex > releasePreflightIndex, "release identity preflight must run before the production migration-coverage check");
 assert.ok(releaseFunctionDeployIndex > releasePreflightIndex, "release identity preflight must run before Edge Function deployment");
 for (const functionName of [
   "prayer-notification-worker",
@@ -159,7 +159,7 @@ for (const functionName of [
 }
 
 assert.ok(releaseVercelDeployIndex > releasePreflightIndex, "release identity preflight must run before Vercel deployment");
-assert.ok(releaseRestoreIndex > releasePreflightIndex, "release identity preflight must run before production corpus restoration");
+assert.ok(releaseRestoreIndex > releasePreflightIndex, "release identity preflight must run before the production corpus check");
 
 assert.ok(gate.includes("REQUIRE_VERCEL_STATUS"));
 assert.ok(gate.includes('const requireVercelStatus = requireVercelStatusSetting !== "false"'));
