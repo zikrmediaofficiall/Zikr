@@ -62,6 +62,55 @@ function getQuranFoundationClient() {
   return quranFoundationClient;
 }
 
+async function handleQuranFoundationPreflight(request: Request): Promise<Response | null> {
+  const body: unknown = await request.clone().json().catch(() => null);
+  const mode =
+    typeof body === "object" && body !== null && "mode" in body
+      ? body.mode
+      : null;
+  if (mode !== "qf_preflight") return null;
+
+  // This smoke route is restricted to Prelive and never writes to the queue
+  // or run ledger.
+  const environment = Deno.env.get("QF_ENV") ?? "prelive";
+  if (environment !== "prelive") {
+    return json({ ok: false, error: "prelive_only_smoke" }, 409);
+  }
+
+  const client = getQuranFoundationClient();
+  if (!client) {
+    return json({ ok: false, error: "missing_quran_foundation_credentials" }, 503);
+  }
+
+  try {
+    const payload = await client.fetchChapters();
+    const parsed = parseSourceItems(
+      { parser_key: "quran_foundation_v4" },
+      payload,
+      new Date().toISOString(),
+    );
+    if (parsed.kind !== "items" || parsed.items.length === 0) {
+      return json({ ok: false, error: "quran_foundation_parser_returned_no_chapters" }, 502);
+    }
+
+    return json({
+      ok: true,
+      environment: "prelive",
+      chapterCount: parsed.items.length,
+      sampleChapters: parsed.items.slice(0, 3).map(({ externalId, title }) => ({
+        externalId,
+        title,
+      })),
+      databaseWrites: 0,
+    });
+  } catch (error) {
+    return json({
+      ok: false,
+      error: error instanceof Error ? error.message : "quran_foundation_preflight_failed",
+    }, 502);
+  }
+}
+
 async function processSource(source: Source, now: string) {
   const parserSkipReason = getSourceParserSkipReason(source);
   if (parserSkipReason) {
@@ -190,6 +239,9 @@ Deno.serve(async request => {
     return json({ error: "Method not allowed" }, 405);
   if (!(await isAuthorized(request)))
     return json({ error: "Unauthorized" }, 401);
+
+  const preflightResponse = await handleQuranFoundationPreflight(request);
+  if (preflightResponse) return preflightResponse;
 
   const startedAt = new Date().toISOString();
   const { data: run, error: runError } = await supabase
