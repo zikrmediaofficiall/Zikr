@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-// OMNIS P14-01: every exported server action under src/app/admin must authenticate
+// OMNIS P14-01: every exported server action under src/app/(ar)/admin must authenticate
 // the admin near the top of the function. Static check, no database needed.
 const ROOT = process.env.ADMIN_ACTIONS_ROOT ?? "src/app/(ar)/admin";
 const GUARD = /requireAdmin|requireOmnis|requireAnyAdmin|assertAdmin|enforceAdmin/;

@@ -62,7 +62,7 @@ test("build-time import graph resolves aliases, relative imports, transitive par
       "src/features/admin/omnis/contracts.ts": [],
       "src/features/admin/omnis/commands.ts": ["./contracts"],
       "src/app/(ar)/admin/omnis/page.tsx": ["@/features/admin/omnis/commands"],
-      "scripts/tests/omnis-admin.test.ts": ["../../src/app/admin/omnis/page"],
+      "scripts/tests/omnis-admin.test.ts": ["../../src/app/(ar)/admin/omnis/page"],
       "src/features/admin/omnis/external.ts": ["react"],
     },
     commitSha: "cccccccccccccccccccccccccccccccccccccccc",
