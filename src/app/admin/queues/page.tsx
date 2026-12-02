@@ -1,11 +1,29 @@
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { readAdminRows } from "@/features/admin/services/safe-read";
+import { supabaseServerAdminCount } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 type QueueRow = { id?: string; status?: string; created_at?: string; updated_at?: string; error_message?: string | null };
-type QueueCard = { key: string; title: string; href: string; rows: QueueRow[]; ok: boolean; statuses: string[] };
+type QueueCard = { key: string; title: string; href: string; rows: QueueRow[]; ok: boolean; statuses: string[]; table: string; exactCounts: Record<string, number | null> | null };
+
+async function exactStatusCounts(table: string, statuses: string[]): Promise<Record<string, number | null> | null> {
+  try {
+    const entries = await Promise.all(
+      statuses.map(async (status) => {
+        try {
+          return [status, await supabaseServerAdminCount(table, { column: "status", value: status })] as const;
+        } catch {
+          return [status, null] as const;
+        }
+      }),
+    );
+    return Object.fromEntries(entries);
+  } catch {
+    return null;
+  }
+}
 
 async function loadQueue(path: string) {
   return readAdminRows<QueueRow>(path);
@@ -16,14 +34,20 @@ function statusLabel(status: string) {
 }
 
 function QueueCard({ queue }: { queue: QueueCard }) {
-  const counts = queue.statuses.map((status) => [status, queue.rows.filter((row) => row.status === status).length] as const);
-  const failed = queue.rows.filter((row) => row.status === "failed").length;
+  // Review finding P2: counters come from exact per-status counts when available;
+  // the 200-row sample is only a fallback and is labeled as such.
+  const counts = queue.statuses.map((status) => {
+    const exact = queue.exactCounts?.[status];
+    return [status, exact ?? queue.rows.filter((row) => row.status === status).length, exact === null || exact === undefined] as const;
+  });
+  const failed = counts.find(([status]) => status === "failed")?.[1] ?? 0;
+  const anySampled = counts.some(([, , sampled]) => sampled);
   return (
     <section className="rounded-3xl border border-brand-gold/10 bg-black/15 p-5" aria-labelledby={`${queue.key}-heading`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id={`${queue.key}-heading`} className="text-lg font-bold text-brand-gold">{queue.title}</h2>
-          <p className="mt-1 text-xs text-brand-cream/40">{queue.ok ? `${queue.rows.length} عنصر في آخر قراءة` : "تعذر قراءة الطابور"}</p>
+          <p className="mt-1 text-xs text-brand-cream/40">{queue.ok ? (anySampled ? `العدادات من عينة آخر ${queue.rows.length} عنصر` : `عدادات دقيقة · آخر قراءة ${queue.rows.length} عنصر`) : "تعذر قراءة الطابور"}</p>
         </div>
         <a href={queue.href} className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold hover:bg-brand-gold/10">فتح المركز</a>
       </div>
@@ -57,12 +81,14 @@ export default async function AdminQueuesPage() {
     canViewTranslation ? loadQueue("/rest/v1/content_translation_queue?select=id,status,created_at,updated_at,error_message&order=created_at.desc&limit=200") : null,
   ]);
 
-  const queues: QueueCard[] = [
-    ...(video ? [{ key: "video", title: "طابور الفيديو", href: "/admin/video/requests", rows: video.rows, ok: video.ok, statuses: ["pending", "processing", "completed", "retry_wait", "failed"] }] : []),
-    ...(social ? [{ key: "social", title: "طابور النشر الاجتماعي", href: "/admin/social", rows: social.rows, ok: social.ok, statuses: ["queued", "processing", "published", "partial", "failed"] }] : []),
-    ...(content ? [{ key: "content", title: "طابور نشر المحتوى", href: "/admin/editorial", rows: content.rows, ok: content.ok, statuses: ["queued", "processing", "published", "cancelled", "failed"] }] : []),
-    ...(translation ? [{ key: "translation", title: "طابور الترجمة", href: "/admin/content", rows: translation.rows, ok: translation.ok, statuses: ["queued", "processing", "generated", "approved", "published", "completed", "failed"] }] : []),
-  ];
+  const queueSpecs = [
+    video ? { key: "video", table: "video_generation_requests", title: "طابور الفيديو", href: "/admin/video/requests", rows: video.rows, ok: video.ok, statuses: ["pending", "processing", "completed", "retry_wait", "failed"] } : null,
+    social ? { key: "social", table: "social_publish_queue", title: "طابور النشر الاجتماعي", href: "/admin/social", rows: social.rows, ok: social.ok, statuses: ["queued", "processing", "published", "partial", "failed"] } : null,
+    content ? { key: "content", table: "content_publish_queue", title: "طابور نشر المحتوى", href: "/admin/editorial", rows: content.rows, ok: content.ok, statuses: ["queued", "processing", "published", "cancelled", "failed"] } : null,
+    translation ? { key: "translation", table: "content_translation_queue", title: "طابور الترجمة", href: "/admin/content", rows: translation.rows, ok: translation.ok, statuses: ["queued", "processing", "generated", "approved", "published", "completed", "failed"] } : null,
+  ].filter((spec) => spec !== null);
+  const exactCountsList = await Promise.all(queueSpecs.map((spec) => exactStatusCounts(spec.table, spec.statuses)));
+  const queues: QueueCard[] = queueSpecs.map((spec, index) => ({ ...spec, exactCounts: exactCountsList[index] }));
   return <div className="mx-auto max-w-[1800px] space-y-6 p-4 md:p-8" dir="rtl">
     <header><p className="text-xs tracking-[0.18em] text-brand-cream/30">OPERATIONS QUEUE CENTER</p><h1 className="mt-2 text-3xl font-bold text-brand-gold">مركز الطوابير</h1><p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/50">قراءة موحدة للطوابير التشغيلية مع إبقاء حالة البيانات غير المتاحة واضحة.</p></header>
     <div className="grid gap-4 xl:grid-cols-2">{queues.length ? queues.map((queue) => <QueueCard key={queue.key} queue={queue} />) : <p className="rounded-xl border border-brand-gold/10 p-4 text-sm text-brand-cream/55">لا توجد طوابير متاحة حسب صلاحيات هذا الحساب.</p>}</div>

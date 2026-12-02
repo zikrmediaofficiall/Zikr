@@ -92,5 +92,8 @@ assert.ok(stepUpRunbook.includes("requireAdminStepUpApi"), "Step-up runbook must
 assert.ok(stepUpRunbook.includes("require_mfa_for_destructive"), "Step-up runbook must document the policy switch");
 assert.ok(stepUpRunbook.includes("fail closed") || stepUpRunbook.includes("fails closed"), "Step-up runbook must document fail-closed behavior");
 assert.ok(stepUpRunbook.includes("step_up_required"), "Step-up runbook must document the client signal");
+assert.ok(queues.includes("exactStatusCounts"), "Queue counters must use exact per-status counts");
+assert.ok(queues.includes("supabaseServerAdminCount"), "Queue page must read exact counts from the admin count helper");
+assert.ok(queues.includes("العدادات من عينة آخر"), "Queue page must label counters that fall back to the sample");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
