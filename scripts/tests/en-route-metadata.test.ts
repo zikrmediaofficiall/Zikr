@@ -43,7 +43,7 @@ assert.equal(withEnglishCanonical({}, "/faq").alternates?.canonical, "/en/faq");
 const fromGenerator = await englishRouteMetadata(
   {
     generateMetadata: async (props) => ({
-      title: String((props.params as Promise<{ slug: string }>) ? "dynamic" : "static"),
+      title: (await props.params)?.slug ? "dynamic" : "static",
       alternates: { canonical: "/articles/hello" },
     }),
   },
