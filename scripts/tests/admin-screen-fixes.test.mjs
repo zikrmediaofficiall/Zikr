@@ -102,5 +102,8 @@ assert.ok(videoRequestsClient.includes("offset=${safePage * PAGE_SIZE}"), "Video
 assert.ok(videoRequestsClient.includes("من أصل"), "Video requests client must show the exact total");
 const videoAutomation = read("src/features/videos/services/video-automation.ts");
 assert.ok(videoAutomation.includes("getAllVideoRequests(limit = 200, offset = 0)"), "Video request inventory must accept pagination params");
+const omnisPipeline = read("src/app/admin/omnis/video-pipeline/page.tsx");
+assert.ok(omnisPipeline.includes('supabaseServerAdminCount("video_generation_requests")'), "OMNIS pipeline must read the exact request total");
+assert.ok(omnisPipeline.includes("من أصل"), "OMNIS pipeline must show the exact total next to the sample summary");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");

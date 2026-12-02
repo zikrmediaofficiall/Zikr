@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
-import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { pipelineFor, pipelineSummary, type StageKey, type VideoRow } from "@/features/admin/omnis/video-pipeline";
 
 export const metadata: Metadata = { title: "خط إنتاج الفيديو | ZIKR OMNIS" };
@@ -17,8 +17,12 @@ export default async function VideoPipelinePage() {
   await requireAdminPermission("system.manage");
   let rows: VideoRow[] = [];
   let error: string | null = null;
+  let exactTotal: number | null = null;
   try {
-    rows = await supabaseServerAdminRequest<VideoRow[]>("/rest/v1/video_generation_requests?select=id,title,status,content,video_url,thumbnail_url,youtube_id,facebook_id,published_at,error_message,generation_attempts,next_retry_at,created_at&order=created_at.desc&limit=200", { method: "GET" });
+    [rows, exactTotal] = await Promise.all([
+      supabaseServerAdminRequest<VideoRow[]>("/rest/v1/video_generation_requests?select=id,title,status,content,video_url,thumbnail_url,youtube_id,facebook_id,published_at,error_message,generation_attempts,next_retry_at,created_at&order=created_at.desc&limit=200", { method: "GET" }),
+      supabaseServerAdminCount("video_generation_requests").catch(() => null),
+    ]);
   } catch {
     error = "تعذرت قراءة طلبات الفيديو.";
   }
@@ -29,10 +33,10 @@ export default async function VideoPipelinePage() {
       <header className="space-y-3">
         <Link href="/admin/omnis" className="text-xs text-brand-gold/70 hover:text-brand-gold">← OMNIS</Link>
         <h1 className="text-3xl font-bold text-brand-gold">خط إنتاج الفيديو</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">رؤية واحدة لآخر 200 طلب عبر مراحل النص والتصيير والصورة المصغرة والنشر، مع المتعثر منها. للقراءة فقط. المشاهد والصوت ليست أعمدة مستقلة في الجدول فلا تُعرض كمراحل منفصلة. التفاصيل والإجراءات في <Link href="/admin/video" className="underline">لوحة الفيديو</Link>.</p>
+        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">TOTAL_MARKER النص والتصيير والصورة المصغرة والنشر، مع المتعثر منها. للقراءة فقط. المشاهد والصوت ليست أعمدة مستقلة في الجدول فلا تُعرض كمراحل منفصلة. التفاصيل والإجراءات في <Link href="/admin/video" className="underline">لوحة الفيديو</Link>.</p>
       </header>
       {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">{error}</p> : null}
-      <p className="text-sm text-brand-cream/70">المجموع {summary.total} · مكتمل {summary.complete} · متعثر بخطأ {summary.blocked} · عالق عند: {(Object.keys(LABEL) as StageKey[]).map((k) => `${LABEL[k]} ${summary.stuckBy[k]}`).join("، ")}</p>
+      <p className="text-sm text-brand-cream/70">المجموع في العينة {summary.total}{exactTotal !== null ? ` من أصل ${exactTotal} (عدد دقيق)` : ""} · مكتمل {summary.complete} · متعثر بخطأ {summary.blocked} · عالق عند: {(Object.keys(LABEL) as StageKey[]).map((k) => `${LABEL[k]} ${summary.stuckBy[k]}`).join("، ")}</p>
       <ul className="space-y-2 text-sm">
         {open.map((v) => (
           <li key={v.id} className="rounded-xl border border-brand-gold/10 bg-black/15 p-3">
