@@ -319,6 +319,10 @@ assert.equal(
 );
 assert.match(gate, /getPullRequestLookupCommitSha\(commitSha, sourceCommit\)/);
 assert.match(gate, /findMergedMainPullRequest\(pullRequests, pullRequestLookupSha\)/);
+assert.match(gate, /findMergedMainPullRequestByMergeCommit\(pullRequestLookupSha\)/, "the gate must fall back to the pull-request listing when the commit association index lags");
+assert.match(gate, /state=closed&base=main&sort=updated&direction=desc/, "the fallback must read closed pull requests based on main only");
+assert.match(gate, /findMergedMainPullRequest\(pulls, sha\)/, "the fallback must apply the same merged-main-PR matcher, not a weaker one");
+assert.doesNotMatch(gate, /SKIP_RELEASE_GATE|BYPASS_RELEASE_GATE/, "the fallback must not add a bypass switch");
 
 
 const androidPublisher = readFileSync(".github/workflows/publish-android-release-assets.yml", "utf8");
