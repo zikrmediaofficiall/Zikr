@@ -6,7 +6,12 @@ on:
   schedule:
     - cron: "7,22,37,52 * * * *"
   workflow_run:
-    workflows: ["ZIKR Autonomous AI Video Worker", "ZIKR Internal Site Content Generator"]
+    # The Quality Gate is the fallback trigger: GitHub drops scheduled events
+    # while a burst of CI runs is in flight (2026-12-02: the 02:52 and 03:07
+    # ticks never fired during the merge train, and two due queue rows sat
+    # untouched). CI finishing is exactly when the scheduler goes quiet, so the
+    # publisher drains one bounded item per completed gate run instead.
+    workflows: ["ZIKR Autonomous AI Video Worker", "ZIKR Internal Site Content Generator", "ZIKR Quality Gate"]
     types: [completed]
     branches: [main]
   workflow_dispatch:

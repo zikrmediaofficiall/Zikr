@@ -365,6 +365,7 @@ if (!socialPublishingService.includes("shouldRetryPublishedVideoCleanup(item.met
 if (!socialWorkflow.includes("workflow_run:") ||
     !socialWorkflow.includes('"ZIKR Autonomous AI Video Worker"') ||
     !socialWorkflow.includes('"ZIKR Internal Site Content Generator"') ||
+    !socialWorkflow.includes('"ZIKR Quality Gate"') ||
     !socialWorkflow.includes("github.event.workflow_run.conclusion == 'success'") ||
     !socialWorkflow.includes("workflow_dispatch:")) {
   failures.push("social publisher must run after successful video or written-content generation and support explicit manual dispatch");
