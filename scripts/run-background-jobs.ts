@@ -264,7 +264,7 @@ async function processVideos(settings: VideoAutomationSettings) {
 
   // Seed first so an old backlog cannot indefinitely starve today's scheduled requests.
   // Queue claiming remains atomic inside processTemplateVideoQueue().
-  const seeded = await isVideoGenerationPaused() ? 0 : await seedAutomatedVideoRequests(settings.batchSize);
+  const seeded = await isVideoGenerationPaused() ? 0 : await seedAutomatedVideoRequests(settings.batchSize, { allTypes: true });
   console.log(`[background-jobs] Seeded ${seeded} new video request(s) before queue processing.`);
 
   const result = await drainQueue(settings.batchSize);

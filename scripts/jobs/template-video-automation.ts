@@ -1462,7 +1462,18 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
   return created;
 }
 
-export async function seedAutomatedVideoRequests(batchSize = BATCH_SIZE) {
+/**
+ * A batch run must cover every video type we ship, not one rotating category
+ * (2026-12-02 owner instruction). The order is fixed so a batch always produces
+ * Quran, Hadith, Dua, Adhkar, a verified story and a kids episode.
+ */
+export const ALL_TYPE_VIDEO_MODES = [0, 1, 2, 3, 4, 5] as const;
+
+export async function seedAutomatedVideoRequests(
+  batchSize = BATCH_SIZE,
+  options: { allTypes?: boolean } = {},
+) {
+  const allTypes = options.allTypes === true;
   if (process.env.AUTO_VIDEO_ENABLED?.toLowerCase() === "false") return 0;
   if (await isVideoGenerationPaused()) return 0;
   const now = new Date();
@@ -1520,13 +1531,18 @@ export async function seedAutomatedVideoRequests(batchSize = BATCH_SIZE) {
   const pacedAllowance = Math.max(0, dueByNow - alreadySeededToday);
   // Run Now bypasses time-of-day pacing only. It never bypasses the daily quota.
   const remainingRunBatch = Math.max(0, batchSize - promoCreated);
-  const allowed = Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance);
+  // An all-types batch is defined by type coverage, so it seeds one request per
+  // type and is not paced down to the rotating short-form ceiling. Dedupe keys
+  // still prevent a second request for the same type on the same day.
+  const allowed = allTypes
+    ? ALL_TYPE_VIDEO_MODES.length
+    : Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance);
 
   for (let i = 0; i < allowed; i += 1) {
     if (await isVideoGenerationPaused()) break;
     const slot = dailyQuota.nextSlot + i;
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
-    const mode = resolveAutomatedVideoMode(day * 3 + slot);
+    const mode = allTypes ? ALL_TYPE_VIDEO_MODES[i] : resolveAutomatedVideoMode(day * 3 + slot);
 
     let payload: Record<string, unknown>;
     let key = "";
