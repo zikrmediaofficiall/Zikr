@@ -301,7 +301,14 @@ assert.ok(finalization.includes("pnpm production:smoke"), "web production releas
 assert.ok(finalization.includes("fetch-depth: 0"), "schema-baseline verification must have the parent commit available");
 assert.ok(finalization.includes('git worktree add --detach "${baseline}" "${GITHUB_SHA}^"'), "schema baseline must be checked against the commit before this release");
 assert.ok(finalization.includes('supabase db push --db-url "${SUPABASE_DB_URL}" --yes'), "pending SQL migrations must be applied through the controlled production release");
-assert.equal(finalization.split("secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING").length - 1, 5, "the explicitly configured Supabase release URL must take precedence over a stale generic Postgres secret in every release phase");
+// The secret is read exactly once, where TLS is enforced, and every release phase
+// reads that normalized value. Precedence still belongs to the explicit Supabase URL.
+assert.equal(finalization.split("secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING").length - 1, 1, "the explicitly configured Supabase release URL must take precedence over a stale generic Postgres secret in the one place the secret is read");
+assert.equal(finalization.split("SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}").length - 1, 5, "every release phase must consume the TLS-normalized Supabase URL");
+assert.ok(finalization.includes("sslmode") && finalization.includes('query.append(("sslmode", "require"))'), "the release must enforce TLS on the admin connection before any phase uses it");
+assert.ok(finalization.includes('with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:'), "the normalized URL must be published through GITHUB_ENV");
+assert.ok(!/print\(\s*normalized\s*\)/.test(finalization) && !finalization.includes('echo "$SUPABASE_DB_URL"') && !finalization.includes('echo "${SUPABASE_DB_URL}"'), "the release must never print the connection URL");
+assert.ok(finalization.includes('RAW_SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}'), "the raw secret must only be exposed to the TLS normalizer step");
 assert.ok(!finalization.includes("secrets.POSTGRES_URL_NON_POOLING || secrets.SUPABASE_DB_URL"), "a generic Postgres secret must not silently override the dedicated Supabase release URL");
 const baselineStep = finalization.indexOf("Verify production data and baseline schema against parent commit");
 const vercelPullStep = finalization.indexOf("Pull production Vercel configuration");
