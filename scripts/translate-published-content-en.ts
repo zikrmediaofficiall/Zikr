@@ -300,7 +300,22 @@ async function translateDataset(dataset: Dataset): Promise<{ generated: number; 
   for (const row of rows) {
     const fields = missingFields(dataset, row);
     if (!row.id || !row.updated_at || !Number.isFinite(Date.parse(row.updated_at)) || !fields.length) {
-      console.warn("[translation] Skipped malformed or already complete row in " + dataset.type + ".");
+      // Log which guard fired and on which row: the old warning hid both, so a
+      // skipped row could not be diagnosed from the workflow log alone.
+      const skipReason = !row.id
+        ? "missing_id"
+        : !row.updated_at
+          ? "missing_updated_at"
+          : !Number.isFinite(Date.parse(row.updated_at))
+            ? "unparseable_updated_at"
+            : "no_source_backed_missing_field";
+      console.warn(
+        "[translation] Skipped malformed or already complete row in " + dataset.type +
+          ". reason=" + skipReason +
+          " id=" + String(row.id ?? "none") +
+          " updated_at=" + String(row.updated_at ?? "none") +
+          " source_fields=" + dataset.fields.map((field) => field.source).join("|"),
+      );
       continue;
     }
     const claim = await claimQueueRow(dataset, row, hashSource(dataset, row));
