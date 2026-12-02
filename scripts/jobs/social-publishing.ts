@@ -3,6 +3,12 @@ import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { syncFacebookReelsInsights } from "../../src/features/social/services/facebook-reels-insights";
 import { getFacebookPageProfile } from "../../src/features/social/integrations/facebook";
 import { getEnabledSocialPlatforms } from "../../src/features/social/services/platform-availability";
+import {
+  AUTO_DELETE_SAFE_FAILED_AFTER_HOURS,
+  AUTO_DELETE_SAFE_FAILED_BATCH_LIMIT,
+  AUTO_DELETE_SAFE_FAILED_SCAN_LIMIT,
+  selectAutoDeletableSafeFailedRows,
+} from "../../src/features/social/services/social-queue-auto-deletion";
 import { isKidsCatalogReconciliationEnabled } from "../../src/features/social/services/kids-social-catalog-reconciliation";
 import { getFacebookProfileSyncFailureCount } from "../../src/features/social/services/social-insights-sync-status";
 import { isVideoPurgeLockResponseActive } from "../../src/features/videos/services/background-job-settings";
@@ -186,10 +192,95 @@ async function rebalanceDueVideoPublishBacklog(): Promise<{ rescheduled: number;
   return { rescheduled, failed };
 }
 
+
+/**
+ * Removes failed queue rows that are provably safe to delete once they have been
+ * stuck for a day, so nothing sits in the queue forever (owner 47278369, 47290609).
+ * The policy is the same one the owner's button uses; anything partial, successful,
+ * ambiguous or missing platform data stays. A run that deletes records an audit event.
+ */
+export async function autoDeleteSafeFailedQueueRows(now = new Date()) {
+  const cutoffIso = new Date(now.getTime() - AUTO_DELETE_SAFE_FAILED_AFTER_HOURS * 60 * 60 * 1000).toISOString();
+  let rows: Array<{
+    id: string;
+    title: string | null;
+    status: string;
+    target_platforms: string[] | null;
+    metadata: Record<string, unknown> | null;
+    updated_at: string | null;
+  }> = [];
+  try {
+    rows = (await supabaseServerAdminRequest(
+      "/rest/v1/social_publish_queue?status=eq.failed&updated_at=lt." + encodeURIComponent(cutoffIso) +
+        "&select=id,title,status,target_platforms,metadata,updated_at&order=updated_at.asc&limit=" + AUTO_DELETE_SAFE_FAILED_SCAN_LIMIT,
+    )) ?? [];
+  } catch (error) {
+    console.error("[social-worker] Could not read failed queue rows for automatic deletion:", error);
+    return { scanned: 0, selected: 0, deleted: 0, stale: 0, uncertain: 0, failed: true };
+  }
+
+  const selected = selectAutoDeletableSafeFailedRows(rows, { now, limit: AUTO_DELETE_SAFE_FAILED_BATCH_LIMIT });
+  let deleted = 0;
+  let stale = 0;
+  let uncertain = 0;
+  for (const row of selected) {
+    const expectedUpdatedAt = row.updated_at?.trim();
+    if (!expectedUpdatedAt) {
+      stale += 1;
+      continue;
+    }
+    try {
+      const removed = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id) +
+          "&status=eq.failed&updated_at=eq." + encodeURIComponent(expectedUpdatedAt) + "&select=id",
+        { method: "DELETE", headers: { Prefer: "return=representation" } },
+      );
+      if (Array.isArray(removed) && removed.some((entry) => entry.id === row.id)) deleted += 1;
+      else stale += 1;
+    } catch (error) {
+      uncertain += 1;
+      console.error("[social-worker] Automatic deletion of a safe failed row is uncertain:", row.id, error);
+    }
+  }
+
+  if (deleted > 0) {
+    try {
+      await supabaseServerAdminRequest("/rest/v1/admin_audit_events", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          action: "social.queue.auto_delete_failed",
+          resource_type: "social_publish_queue",
+          outcome: "success",
+          request_id: crypto.randomUUID(),
+          metadata: {
+            scanned: rows.length,
+            selected: selected.length,
+            deleted,
+            stale,
+            uncertain,
+            olderThanHours: AUTO_DELETE_SAFE_FAILED_AFTER_HOURS,
+            source: "social-worker",
+          },
+        }),
+      });
+    } catch (error) {
+      console.error("[social-worker] Automatic deletion audit event failed:", error);
+    }
+  }
+
+  return { scanned: rows.length, selected: selected.length, deleted, stale, uncertain, failed: false };
+}
+
 export async function processSocialPublishQueue(limit = 10) {
   if (await isVideoPurgeInProgress()) {
     console.log("[social-worker] Video purge lock is active; no social queue item will be claimed.");
     return { processed: 0, succeeded: 0, deferred: 0, authBlocked: 0, approvalBlocked: 0, failed: 0, purgeLocked: true };
+  }
+  // Stuck failed rows that are provably safe to delete are cleared automatically.
+  const autoDeletion = await autoDeleteSafeFailedQueueRows();
+  if (autoDeletion.deleted > 0 || autoDeletion.uncertain > 0 || autoDeletion.failed) {
+    console.log("[social-worker] Automatic safe failed-row deletion:", JSON.stringify(autoDeletion));
   }
   // A completed render can outlive the generation toggle. Recover its durable
   // social handoff here as well as in the video worker so the separate social
