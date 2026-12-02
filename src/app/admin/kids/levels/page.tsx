@@ -26,7 +26,7 @@ const displayNumber = (value: number | null) =>
 export default async function KidsLevelsPage() {
   await requireAdminPermission("kids.manage");
 
-  const [levelsCountResult, questionsCountResult, levelsResult, gamesResult] = await Promise.allSettled([
+  const [levelsCountResult, questionsCountResult, levelsResult, gamesResult, publishedLevelsResult, quizLevelsResult] = await Promise.allSettled([
     supabaseServerAdminCount("kids_game_levels"),
     supabaseServerAdminCount("kids_game_questions"),
     supabaseServerAdminRequest<LevelRow[]>(
@@ -37,6 +37,9 @@ export default async function KidsLevelsPage() {
       "/rest/v1/kids_games?select=id,slug,title_ar&limit=100",
       { method: "GET" },
     ),
+    // Review finding P2: exact counters instead of sample tallies.
+    supabaseServerAdminCount("kids_game_levels", { column: "published", value: "true" }),
+    supabaseServerAdminCount("kids_game_levels", { column: "mechanic", value: "quiz" }),
   ]);
 
   const levelsCount = levelsCountResult.status === "fulfilled" ? levelsCountResult.value : null;
@@ -44,8 +47,8 @@ export default async function KidsLevelsPage() {
   const levels = levelsResult.status === "fulfilled" ? levelsResult.value : [];
   const games = gamesResult.status === "fulfilled" ? gamesResult.value : [];
   const gameNames = new Map(games.map((game) => [game.id, game.title_ar]));
-  const publishedSample = levels.filter((level) => level.published).length;
-  const quizSample = levels.filter((level) => level.mechanic === "quiz").length;
+  const publishedTotal = publishedLevelsResult.status === "fulfilled" ? publishedLevelsResult.value : null;
+  const quizTotal = quizLevelsResult.status === "fulfilled" ? quizLevelsResult.value : null;
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
@@ -63,8 +66,8 @@ export default async function KidsLevelsPage() {
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card><p className="text-xs text-brand-cream/40">إجمالي المستويات</p><p className="mt-2 text-3xl font-bold text-brand-gold">{displayNumber(levelsCount)}</p></Card>
         <Card><p className="text-xs text-brand-cream/40">أسئلة مرتبطة بالمستويات</p><p className="mt-2 text-3xl font-bold text-sky-200">{displayNumber(questionsCount)}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">منشور في آخر 100 مستوى</p><p className="mt-2 text-3xl font-bold text-emerald-300">{levelsResult.status === "fulfilled" ? displayNumber(publishedSample) : "غير متاح"}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">مستويات Mechanic=Quiz في العينة</p><p className="mt-2 text-3xl font-bold text-amber-200">{levelsResult.status === "fulfilled" ? displayNumber(quizSample) : "غير متاح"}</p></Card>
+        <Card><p className="text-xs text-brand-cream/40">مستويات منشورة (عدد دقيق)</p><p className="mt-2 text-3xl font-bold text-emerald-300">{publishedTotal !== null ? displayNumber(publishedTotal) : "غير متاح"}</p></Card>
+        <Card><p className="text-xs text-brand-cream/40">مستويات Mechanic=Quiz (عدد دقيق)</p><p className="mt-2 text-3xl font-bold text-amber-200">{quizTotal !== null ? displayNumber(quizTotal) : "غير متاح"}</p></Card>
       </section>
 
       {questionsCount === 0 && (

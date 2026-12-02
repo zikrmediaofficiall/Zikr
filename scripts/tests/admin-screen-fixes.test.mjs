@@ -68,5 +68,12 @@ assert.ok(!contentPage.includes("content.length : \"غير متاح\"") && !cont
 assert.ok(library.includes(".in('review_status', ['editorial_review', 'scholarly_review'])"), "Library review counter must be an exact count, not a sample tally");
 assert.ok(library.includes("أحدث 100 مادة تحديثًا"), "Library table must disclose the 100-row sample");
 assert.ok(library.includes("libraryTotalResult.count ?? 0 : 'غير متاح'"), "Library total card must read the exact inventory count, not the sample size");
+const kidsGamesPage = read("src/app/admin/kids/games/page.tsx");
+const kidsLevelsPage = read("src/app/admin/kids/levels/page.tsx");
+assert.ok(kidsGamesPage.includes('supabaseServerAdminCount("kids_games", { column: "published"'), "Kids games published counter must be exact");
+assert.ok(kidsGamesPage.includes('{ column: "featured", value: "true" }'), "Kids games featured counter must be exact");
+assert.ok(!kidsGamesPage.includes("games.filter((game) => game.published).length"), "Kids games must not tally the sample for published");
+assert.ok(kidsLevelsPage.includes('{ column: "mechanic", value: "quiz" }'), "Kids levels quiz counter must be exact");
+assert.ok(!kidsLevelsPage.includes("levels.filter((level) => level.published).length"), "Kids levels must not tally the sample for published");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
