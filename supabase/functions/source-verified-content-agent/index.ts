@@ -104,6 +104,46 @@ function findMuyassarResource(resources: Record<string, unknown>[]): Record<stri
   }) ?? null;
 }
 
+async function handleQuranFoundationPreflight(request: Request): Promise<Response | null> {
+  const body = await requestBody(request);
+  if (body.mode !== "qf_preflight" && body.mode !== "qf_production_preflight") return null;
+
+  const environment = Deno.env.get("QF_ENV") ?? "prelive";
+  const mode = body.mode;
+  const expectedEnvironment = mode === "qf_preflight" ? "prelive" : "production";
+  if (environment !== expectedEnvironment) {
+    return json({ ok: false, error: "environment_mode_mismatch", expectedEnvironment }, 409);
+  }
+
+  const client = getQuranFoundationClient();
+  if (!client) return json({ ok: false, error: "missing_quran_foundation_credentials" }, 503);
+
+  try {
+    const payload = await client.fetchChapters();
+    const parsed = parseSourceItems(
+      { parser_key: "quran_foundation_v4" },
+      payload,
+      new Date().toISOString(),
+    );
+    if (parsed.kind !== "items" || parsed.items.length === 0) {
+      return json({ ok: false, error: "quran_foundation_parser_returned_no_chapters" }, 502);
+    }
+    return json({
+      ok: true,
+      environment: expectedEnvironment,
+      chapterCount: parsed.items.length,
+      sampleChapters: parsed.items.slice(0, 3).map(({ externalId, title }) => ({ externalId, title })),
+      databaseWrites: 0,
+    });
+  } catch (error) {
+    return json({
+      ok: false,
+      error: error instanceof Error ? error.message : "quran_foundation_preflight_failed",
+      databaseWrites: 0,
+    }, 502);
+  }
+}
+
 async function handleQuranFoundationReadiness(request: Request): Promise<Response | null> {
   const body = await requestBody(request);
   if (body.mode !== "qf_content_preflight") return null;
@@ -201,29 +241,26 @@ async function handleQuranFoundationReadiness(request: Request): Promise<Respons
 }
 
 async function insertPendingQueueRows(sourceId: string, rows: QueueInsert[], retrievedAt: string) {
-  let inserted = 0;
-  for (const row of rows) {
-    const { data, error } = await supabase
-      .from("content_agent_queue")
-      .upsert({
-        source_id: sourceId,
-        external_id: row.external_id,
-        content_type: row.content_type,
-        title: row.title,
-        body: row.body,
-        source_url: row.source_url,
-        source_retrieved_at: retrievedAt,
-        content_hash: row.content_hash,
-        status: "pending",
-        is_machine_generated: false,
-        metadata: row.metadata,
-        updated_at: retrievedAt,
-      }, { onConflict: "source_id,external_id", ignoreDuplicates: true })
-      .select("id");
-    if (error) throw error;
-    inserted += data?.length ?? 0;
-  }
-  return inserted;
+  const payload = rows.map(row => ({
+    source_id: sourceId,
+    external_id: row.external_id,
+    content_type: row.content_type,
+    title: row.title,
+    body: row.body,
+    source_url: row.source_url,
+    source_retrieved_at: retrievedAt,
+    content_hash: row.content_hash,
+    status: "pending",
+    is_machine_generated: false,
+    metadata: row.metadata,
+    updated_at: retrievedAt,
+  }));
+  const { data, error } = await supabase
+    .from("content_agent_queue")
+    .upsert(payload, { onConflict: "source_id,external_id", ignoreDuplicates: true })
+    .select("id");
+  if (error) throw error;
+  return data?.length ?? 0;
 }
 
 async function handleQuranFoundationPilotIngest(request: Request): Promise<Response | null> {
@@ -520,6 +557,9 @@ async function sha256(value: string): Promise<string> {
 Deno.serve(async request => {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!(await isAuthorized(request))) return json({ error: "Unauthorized" }, 401);
+
+  const legacyPreflight = await handleQuranFoundationPreflight(request);
+  if (legacyPreflight) return legacyPreflight;
 
   const body = await requestBody(request);
   if (body.mode === "qf_content_preflight") {
