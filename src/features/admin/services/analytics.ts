@@ -25,6 +25,12 @@ export type AdminAnalytics = {
   unavailable: string[];
   /** Sources whose query hit its row limit, so their numbers are lower bounds. */
   partial: string[];
+  /** Exact totals for the sampled sources, when the count query succeeds. */
+  sampleTotals: {
+    pageViews: number | null;
+    auditEvents: number | null;
+    videoRequests: number | null;
+  };
   generatedAt: string;
   periodStart: string;
 };
@@ -68,6 +74,17 @@ const DAY_MS = 86_400_000;
 async function safeCount(table: string): Promise<number | null> {
   try {
     return await supabaseServerAdminCount(table);
+  } catch {
+    return null;
+  }
+}
+
+async function safeFilteredCount(
+  table: string,
+  filter: { column: string; value?: string; op?: "eq" | "gte" | "notNull" },
+): Promise<number | null> {
+  try {
+    return await supabaseServerAdminCount(table, filter);
   } catch {
     return null;
   }
@@ -120,6 +137,14 @@ async function loadAdminAnalytics(): Promise<AdminAnalytics> {
         ok: false,
         rows: [] as Array<{ scene: string; status: string; render_duration_ms: number | null }>,
       })),
+  ]);
+
+  // Review finding P3: exact totals alongside the sampled indicator reads, so a
+  // partial source can be read as "latest N of M" instead of only a lower bound.
+  const [pageViewsTotal, auditEventsTotal, videoRequestsTotal] = await Promise.all([
+    viewsRes.ok ? safeFilteredCount("admin_page_views", { column: "viewed_at", value: periodStart, op: "gte" }) : null,
+    auditRes.ok ? safeFilteredCount("admin_audit_events", { column: "created_at", value: periodStart, op: "gte" }) : null,
+    templateRes.ok ? safeFilteredCount("video_generation_requests", { column: "scene", op: "notNull" }) : null,
   ]);
 
   const unavailable: string[] = [];
@@ -223,6 +248,11 @@ async function loadAdminAnalytics(): Promise<AdminAnalytics> {
       auditEvents: { ok: auditRes.ok, count: auditRes.rows.length },
       videoRequests: { ok: templateRes.ok, count: templateRes.rows.length },
     }),
+    sampleTotals: {
+      pageViews: pageViewsTotal,
+      auditEvents: auditEventsTotal,
+      videoRequests: videoRequestsTotal,
+    },
     generatedAt: now.toISOString(),
     periodStart,
   };

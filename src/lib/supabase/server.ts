@@ -252,7 +252,7 @@ export const supabaseServerAdminRequest = <T>(
 
 export async function supabaseServerAdminCount(
   table: string,
-  filter?: { column: string; value: string },
+  filter?: { column: string; value?: string; op?: "eq" | "gte" | "notNull" },
 ): Promise<number> {
   const { url, serviceKey } = getSupabaseConfig();
   if (!serviceKey) {
@@ -268,7 +268,14 @@ export async function supabaseServerAdminCount(
     if (!/^[a-z_][a-z0-9_]*$/i.test(filter.column)) {
       throw new Error("Invalid filter column for server-admin Supabase count.");
     }
-    query.set(filter.column, `eq.${filter.value}`);
+    const op = filter.op ?? "eq";
+    if (op === "notNull") {
+      query.set(filter.column, "not.is.null");
+    } else if (op === "gte") {
+      query.set(filter.column, `gte.${filter.value ?? ""}`);
+    } else {
+      query.set(filter.column, `eq.${filter.value ?? ""}`);
+    }
   }
   const key = serviceKey;
 
