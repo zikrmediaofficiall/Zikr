@@ -57,9 +57,9 @@ for (const [name, operation] of operationChecks) {
 }
 
 const postCommitRoutes = [
-  ["src/app/api/admin/video-generation/route.ts", 1],
+  ["src/app/api/admin/video-generation/route.ts", 2],
   ["src/app/api/admin/video-purge/route.ts", 1],
-  ["src/app/api/admin/videos/[id]/route.ts", 2],
+  ["src/app/api/admin/videos/[id]/route.ts", 4],
   ["src/app/api/admin/videos/[id]/retry/route.ts", 1],
   ["src/app/api/admin/videos/create/route.ts", 1],
   ["src/app/api/admin/videos/upload/route.ts", 1],

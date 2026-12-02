@@ -330,23 +330,23 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
       const catalogRows = await supabaseServerAdminRequest<Array<Record<string, unknown>>>(
         '/rest/v1/videos?metadata->>videoGenerationRequestId=eq.' + encodeURIComponent(id) + '&select=*',
       ).catch(() => []);
-      const snapshotRecorded = await recordAdminAuditEvent({
-        action: 'video_generation.force_delete_snapshot',
-        permission: 'security.manage',
-        resourceType: 'video_generation_requests',
-        resourceId: id,
-        metadata: {
-          reason: forceReason,
-          adminId: ownerAuth.profile.id,
-          adminRole: ownerAuth.profile.role,
-          request: current as unknown as Record<string, unknown>,
-          queueRows: queueRows ?? [],
-          catalogRows: catalogRows ?? [],
-        },
-      }).then(() => true).catch((error) => {
-        console.error('[api/admin/videos/[id]] force delete snapshot failed; nothing was deleted:', error);
-        return false;
-      });
+      const snapshotRecorded = await runPostCommitAudit(
+        () => recordAdminAuditEvent({
+          action: 'video_generation.force_delete_snapshot',
+          permission: 'security.manage',
+          resourceType: 'video_generation_requests',
+          resourceId: id,
+          metadata: {
+            reason: forceReason,
+            adminId: ownerAuth.profile.id,
+            adminRole: ownerAuth.profile.role,
+            request: current as unknown as Record<string, unknown>,
+            queueRows: queueRows ?? [],
+            catalogRows: catalogRows ?? [],
+          },
+        }),
+        error => console.error('[api/admin/videos/[id]] force delete snapshot failed; nothing was deleted:', error),
+      );
       if (!snapshotRecorded) {
         return NextResponse.json({ error: 'تعذر حفظ نسخة احتياطية من الصفوف؛ لم يُحذف أي شيء.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
       }
