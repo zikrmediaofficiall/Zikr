@@ -55,8 +55,8 @@ export function SurahSearch({ initialSurahs }: { initialSurahs: Surah[] }) {
       {/* Search Input */}
       <div className="relative max-w-2xl mx-auto">
         <input
-          className="w-full rounded-2xl border border-brand-gold/20 bg-black/40 p-5 pr-14 text-xl text-brand-cream placeholder:text-brand-cream/30 focus:border-brand-gold/50 focus:outline-none focus:ring-1 focus:ring-brand-gold/50 transition-all shadow-xl"
-          placeholder={isEnglish ? "Search by surah name or number..." : "ابحث عن سورة باسمها أو رقمها..."}
+          className="w-full rounded-2xl border border-brand-gold/20 bg-black/40 p-4 pr-12 text-base text-brand-cream placeholder:text-brand-cream/30 focus:border-brand-gold/50 focus:outline-none focus:ring-1 focus:ring-brand-gold/50 transition-all shadow-xl sm:p-5 sm:pr-14 sm:text-xl"
+          placeholder={isEnglish ? "Search surah name or number" : "ابحث باسم السورة أو رقمها"}
           value={query}
           onChange={e => setQuery(e.target.value)}
           dir={dir}

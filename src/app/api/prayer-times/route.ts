@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { consumePrayerTimesRateLimit } from '@/features/prayer/services/rate-limit';
 import { getTrustedClientAddress } from '@/lib/request/client-address';
+import { normalizeIanaTimeZone } from '@/lib/timezone';
 
 const ALADHAN_API_BASE = 'https://api.aladhan.com/v1';
 const UPSTREAM_TIMEOUT_MS = 8_000;
@@ -44,6 +45,10 @@ export async function GET(request: NextRequest) {
   const address = searchParams.get('address')?.trim() ?? '';
   const date = searchParams.get('date')?.trim() ?? '';
   const method = searchParams.get('method')?.trim() || '4';
+  const requestedTimeZone = searchParams.get('timezone')?.trim() ?? '';
+  // The provider resolves times in the location's own zone by default. A caller that asks for
+  // a specific zone gets it, so a traveller's countdown is not silently on Cairo time.
+  const timeZone = requestedTimeZone ? normalizeIanaTimeZone(requestedTimeZone) : null;
 
   const modes = [
     Boolean(city),
@@ -74,6 +79,9 @@ export async function GET(request: NextRequest) {
   }
   if (!/^\d{1,2}$/.test(method) || Number(method) < 0 || Number(method) > 99) {
     return NextResponse.json({ error: 'Invalid calculation method.' }, { status: 400 });
+  }
+  if (requestedTimeZone && !timeZone) {
+    return NextResponse.json({ error: 'Invalid timezone.' }, { status: 400 });
   }
 
   try {
@@ -106,6 +114,7 @@ export async function GET(request: NextRequest) {
     : null;
   const endpointPath = upstreamDate ? `${endpoint}/${upstreamDate}` : endpoint;
   const params = new URLSearchParams({ method });
+  if (timeZone) params.set('timezonestring', timeZone);
   if (city) {
     params.set('city', city);
     params.set('country', country || 'Egypt');
@@ -154,6 +163,13 @@ export async function GET(request: NextRequest) {
           'Cache-Control': 'no-store',
           'CDN-Cache-Control': 'no-store',
         };
+    // Echo the zone the caller asked for, so clients validate and schedule against it rather
+    // than against whatever the provider happened to return.
+    if (timeZone) {
+      const payload = data as { data?: { meta?: Record<string, unknown> } };
+      const meta = payload?.data?.meta;
+      if (meta && typeof meta === 'object') meta.timezone = timeZone;
+    }
     return NextResponse.json(data, { headers: responseCacheHeaders });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
