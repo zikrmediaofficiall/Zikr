@@ -28,7 +28,19 @@ assert.ok(script.includes('form.set("overwrite", "false")'), "Cloudinary uploads
 assert.ok(script.includes("assertCloudinaryUrl(secureUrl, cloudName, returnedPublicId)"), "Cloudinary URL, tenant and public ID must match");
 assert.ok(script.includes("isClipRegistered(supabaseUrl, serviceKey, returnedPublicId)"), "ambiguous Supabase responses must be reconciled before compensation");
 assert.ok(script.includes("cloudinaryDestroy({ cloudName, apiKey, apiSecret, publicId: returnedPublicId })"), "failed registrations must compensate the Cloudinary asset only after confirming no DB row exists");
-assert.ok(script.includes('status: "pending"'), "upload must never auto-approve");
+assert.ok(script.includes('const OWN_PROVENANCE_SOURCES = new Set(["flow_manual", "owned_original"])'),
+  "only footage the project produces or owns may skip human review");
+assert.ok(script.includes('status: ownProvenance ? "approved" : "pending"'),
+  "own-provenance assets register approved; externally sourced footage stays pending");
+const ownProvenanceLine = script.split("\n").find((line) => line.includes("const OWN_PROVENANCE_SOURCES")) || "";
+assert.ok(ownProvenanceLine && !ownProvenanceLine.includes("stock_licensed") && !ownProvenanceLine.includes("other_documented"),
+  "externally sourced footage must never be auto-approved");
+assert.ok(script.includes("recordAutoApprovalAudit"),
+  "every automatic approval must write an audit row naming the rule and the asset");
+assert.ok(script.includes('action: "video.clip.auto_approve"'),
+  "the automatic approval audit action must be explicit");
+assert.ok(script.includes("actor_user_id: null"),
+  "an automatic approval must not be attributed to a human actor");
 assert.ok(!script.includes("CLIP_LIBRARY_ENABLED"), "manual ingestion must not turn on the production provider");
 assert.ok(!script.includes("publishToYoutube") && !script.includes("publishToFacebook"), "upload must never publish externally");
 

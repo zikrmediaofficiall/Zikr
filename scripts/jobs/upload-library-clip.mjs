@@ -1,5 +1,9 @@
 // Manual clip library intake. Runs only from the upload-library-clip workflow.
-// Validates, normalizes, mutes and uploads one MP4 asset, then inserts a PENDING row.
+// Validates, normalizes, mutes and uploads one MP4 asset, then registers it.
+// Assets the project itself produces or owns are approved at registration under
+// the owner rule of 2026-12-02 ("instant approval for any new visual asset we add,
+// publish it automatically"); externally sourced footage stays pending for review.
+// Every auto-approval writes an audit row naming what was approved, when and why.
 // If registration fails, it verifies PostgREST state before compensating the Cloudinary upload.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -15,6 +19,11 @@ const need = (key) => {
 const fail = (message) => { throw new Error("Rejected: " + message); };
 const CATEGORIES = new Set(["quran", "hadith", "dua", "adhkar", "story", "kids", "general"]);
 const SOURCES = new Set(["flow_manual", "owned_original", "stock_licensed", "other_documented"]);
+// Own provenance: footage this project produced or owns outright. Everything else
+// (stock, third-party with documentation) is someone else's material and must be
+// reviewed by a human before it can ever reach a channel.
+const OWN_PROVENANCE_SOURCES = new Set(["flow_manual", "owned_original"]);
+const AUTO_APPROVAL_RULE = "owner-rule-2026-12-02: instant approval for visual assets the project produces or owns";
 const RELEASE_ASSET_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.mp4$/;
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{2,60}$/;
 
@@ -207,13 +216,20 @@ async function main() {
   }
   assertCloudinaryUrl(secureUrl, cloudName, returnedPublicId);
 
+  const ownProvenance = OWN_PROVENANCE_SOURCES.has(sourceKind);
+  const reviewedAt = new Date().toISOString();
   const row = {
     title, category, audience, video_url: secureUrl, cloudinary_public_id: returnedPublicId,
     width: finalFacts.width, height: finalFacts.height, duration_seconds: Number(finalFacts.duration.toFixed(2)), audio_muted: true,
     source_kind: sourceKind, rights_license: license, rights_evidence: evidence,
-    rights_reviewer: "Uploader attestation; owner approval is pending",
-    rights_reviewed_at: new Date().toISOString(),
-    status: "pending",
+    // The media and rights checks above still run for every asset. Own-provenance
+    // assets are signed off by the standing owner rule instead of waiting on a
+    // human; externally sourced assets keep the human review step.
+    rights_reviewer: ownProvenance
+      ? "System auto-approval (own provenance) - " + AUTO_APPROVAL_RULE
+      : "Uploader attestation; owner approval is pending",
+    rights_reviewed_at: reviewedAt,
+    status: ownProvenance ? "approved" : "pending",
   };
   const endpoint = supabaseUrl + "/rest/v1/video_clip_library";
   let insertError = null;
@@ -231,8 +247,20 @@ async function main() {
     if (!insertResponse.ok) {
       insertError = new Error("Registration failed: " + insertResponse.status + " " + JSON.stringify(body).slice(0, 180));
     } else if (Array.isArray(body) && typeof body[0]?.id === "string") {
+      const clipId = body[0].id;
+      const auditRecorded = ownProvenance
+        ? await recordAutoApprovalAudit(supabaseUrl, serviceKey, {
+            clipId, title, category, audience, sourceKind, license, evidence,
+            publicId: returnedPublicId, videoUrl: secureUrl, reviewedAt,
+            width: finalFacts.width, height: finalFacts.height, durationSeconds: Number(finalFacts.duration.toFixed(2)),
+          })
+        : null;
+      if (ownProvenance && auditRecorded !== true) {
+        console.warn("Clip was approved but its auto-approval audit entry was not recorded; reconcile admin_audit_events for", clipId);
+      }
       console.log(JSON.stringify({
-        registered: true, id: body[0].id, status: "pending",
+        registered: true, id: clipId, status: row.status,
+        autoApproved: ownProvenance, auditRecorded,
         width: finalFacts.width, height: finalFacts.height, duration: finalFacts.duration,
         hadAudio: initialFacts.hasAudio, publicId: returnedPublicId,
       }));
@@ -260,6 +288,58 @@ async function main() {
     console.error("Registration failed and Cloudinary compensation did not confirm deletion. Manual recovery ID:", returnedPublicId);
   }
   throw insertError;
+}
+
+// One audit row per automatic approval: what was approved, when, and which rule
+// signed it. The audit actor stays null because no human approved this asset.
+async function recordAutoApprovalAudit(supabaseUrl, serviceKey, facts) {
+  try {
+    const response = await fetch(supabaseUrl + "/rest/v1/admin_audit_events", {
+      method: "POST",
+      headers: {
+        apikey: serviceKey, Authorization: "Bearer " + serviceKey,
+        "Content-Type": "application/json", Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        actor_user_id: null,
+        action: "video.clip.auto_approve",
+        permission: "video.manage",
+        resource_type: "video_clip_library",
+        resource_id: facts.clipId,
+        outcome: "success",
+        request_id: createHash("sha256").update("clip-auto-approve:" + facts.clipId).digest("hex").slice(0, 32),
+        metadata: {
+          rule: AUTO_APPROVAL_RULE,
+          previousStatus: "pending",
+          status: "approved",
+          sourceKind: facts.sourceKind,
+          ownProvenance: true,
+          title: facts.title,
+          category: facts.category,
+          audience: facts.audience,
+          rightsLicense: facts.license,
+          rightsEvidence: facts.evidence,
+          cloudinaryPublicId: facts.publicId,
+          videoUrl: facts.videoUrl,
+          width: facts.width,
+          height: facts.height,
+          durationSeconds: facts.durationSeconds,
+          reviewedAt: facts.reviewedAt,
+          registeredBy: "upload-library-clip",
+        },
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.warn("Auto-approval audit write failed:", response.status, detail.slice(0, 180));
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.warn("Auto-approval audit write failed:", error instanceof Error ? error.message : String(error));
+    return false;
+  }
 }
 
 main().catch((error) => {
