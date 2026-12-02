@@ -25,7 +25,7 @@ assert.deepEqual(
 
 assert.equal(getSourceParserSkipReason({ parser_key: "alquran_cloud" }), "catalog_only_source");
 assert.equal(getSourceParserSkipReason({ parser_key: "quran_foundation_v4" }), null);
-assert.equal(getSourceParserSkipReason({ parser_key: "sunnah_api" }), "parser_not_implemented");
+assert.equal(getSourceParserSkipReason({ parser_key: "sunnah_api" }), null, "the reviewed Sunnah.com parser is implemented");
 
 const chaptersPayload = {
   chapters: [
