@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { buildKidsSeriesEpisode } from "@/features/videos/data/kids-story-factory";
 import { DEFAULT_PROMO_VIDEO_TIME_ZONE, ZIKR_PROMOTIONAL_VIDEO_CONCEPTS, selectUpcomingWeeklyPromoSlots } from "@/features/videos/data/promotional-video-campaign";
 import { HADY_SHOW, SEASON_ONE } from "@/features/videos/shows/hady-show";
+import { buildStoryEpisodeDraft } from "@/features/videos/shows/story-to-episode";
 
 type Candidate = {
   id: string; prophetId: string; prophetAr: string; beatSequence: number; title: string; summary: string;
@@ -241,6 +242,14 @@ function HadyGenerator() {
     return () => controller.abort();
   }, [sourceCategory]);
   const selectedSource = sources.find((entry) => entry.id === sourceId);
+  const storyDraft = selectedSource && sourceCategory === "story"
+    ? buildStoryEpisodeDraft({
+        title: selectedSource.title,
+        text: selectedSource.text,
+        sourceLabel: selectedSource.sourceLabel,
+        sourceUrl: selectedSource.sourceUrl,
+      })
+    : null;
   const ready = reviewed && Boolean(selectedSource) && title.trim().length >= 3 && HADY_PARTS.every((part) => parts[part.id]?.trim());
 
   async function loadQuranSource() {
@@ -318,6 +327,16 @@ function HadyGenerator() {
       <p className="font-semibold text-brand-gold">{selectedSource.title}</p>
       <p className="mt-2 leading-7">{selectedSource.text}</p>
       <a href={selectedSource.sourceUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-brand-gold underline">فتح المصدر الأصلي</a>
+      {storyDraft && <div className="mt-3 space-y-2 border-t border-brand-gold/15 pt-3">
+        <Button type="button" variant="outline" onClick={() => {
+          setParts((current) => ({ ...current, story: storyDraft.parts.story }));
+          setTitle((current) => current.trim() ? current : storyDraft.title);
+        }}>انقل القصة إلى جزء القصة</Button>
+        <p className="text-xs leading-6 text-brand-cream/55">تُنقل القصة المنشورة حرفيًا داخل جزء القصة. الأجزاء الأخرى يكتبها كاتب البرنامج، والمراجعة البشرية شرط قبل الرندر.</p>
+        {storyDraft.warnings.length > 0 && <ul className="list-disc space-y-1 ps-5 text-xs leading-6 text-amber-300/80">
+          {storyDraft.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+        </ul>}
+      </div>}
     </div>}
     {HADY_PARTS.map((part) => <label key={part.id} className="block text-sm text-brand-cream/70">{part.title}
       <textarea rows={3} maxLength={2500} value={parts[part.id] ?? ""} onChange={(event) => setParts((current) => ({ ...current, [part.id]: event.target.value }))} className={inputClass + " leading-7"} placeholder="اكتب الجزء باللهجة المصرية. النصوص الدينية تُنقل حرفيًا من المصدر ولا يعاد تأليفها."/>
