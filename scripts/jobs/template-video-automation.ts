@@ -66,7 +66,7 @@ import { bindRenderAssetsToContent, renderAssetKeyFromTemplatePath, resolveRende
 import { generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
 import { AI_VISUAL_POLICY_VERSION, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
-import { detectBurnedInText, type TextArtifactFrame } from "../../src/features/videos/services/video-text-artifact-detection";
+import { detectBurnedInText, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { SupabaseClipLibraryStore } from "../../src/features/videos/providers/clip-library-supabase-store";
@@ -746,6 +746,7 @@ async function createVideoTechnicalQaSnapshot(
   canaryId: string,
   tempDirectory: string,
   signal?: AbortSignal,
+  visualMode: TextArtifactMode = "provider",
 ): Promise<QaSnapshot> {
   throwIfVideoLeaseAborted(signal);
   const [probe, fileStats] = await Promise.all([probeMedia(videoPath, signal), stat(videoPath)]);
@@ -841,9 +842,12 @@ async function createVideoTechnicalQaSnapshot(
     if (rawText.byteLength !== 96 * 54) continue;
     textFrames.push({ timeSeconds: timestamp, width: 96, height: 54, pixels: Array.from(rawText) });
   }
-  const textReport = detectBurnedInText(textFrames);
+  const textReport = detectBurnedInText(textFrames, { mode: visualMode });
   if (!textReport.passed) {
     throw new Error("P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "));
+  }
+  if (textReport.warnings.length > 0) {
+    console.warn("[template-video] P08 text warnings for " + canaryId + ": " + textReport.warnings.join("; "));
   }
   const report = measureFrameDiversity(frames, { mode: "template" });
   if (report.warnings?.length) {
@@ -2864,7 +2868,15 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     if (!outputStats.isFile() || outputStats.size < 1024 || outputStats.size > MAX_PROVIDER_VIDEO_BYTES) {
       throw new Error("Rendered MP4 must be between 1 KiB and 50 MiB before it is read into memory.");
     }
-    const videoTechnicalQa = await createVideoTechnicalQaSnapshot(outputPath, request.id, temp, signal);
+    // Generated provider or clip-library footage can genuinely carry burned-in
+    // captions; a project template background cannot, so its findings are warnings.
+    const videoTechnicalQa = await createVideoTechnicalQaSnapshot(
+      outputPath,
+      request.id,
+      temp,
+      signal,
+      aiVideoPath ? "provider" : "template",
+    );
     request.content = {
       ...request.content,
       videoTechnicalQa,
