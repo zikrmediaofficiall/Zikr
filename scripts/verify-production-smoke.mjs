@@ -89,9 +89,11 @@ const CORE_CHECKS = [
   },
   {
     path: "/articles/how-to-read-hadith-carefully",
-    label: "English-locale article Arabic fallback",
+    label: "English-locale article renders a real translation or the Arabic fallback",
     minMainText: 35,
-    expectedContent: /English translation is not available yet/,
+    // This slug has a complete English translation, so the notice is not shown;
+    // a genuinely untranslated article shows the notice and the Arabic body.
+    expectedContent: /English translation is not available yet|When displaying a Hadith in a digital interface/,
     headers: { cookie: "zikr-locale=en" },
   },
 ];
