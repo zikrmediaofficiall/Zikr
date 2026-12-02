@@ -7,9 +7,10 @@ export const WORKER_VIDEO_FLAGS = {
   aiEnabled: true,
   hfLtxFastEnabled: true,
   hfWanEnabled: true,
+  clipLibraryEnabled: true,
   freeVideoProviderEnabled: false,
   comfyUiEnabled: false,
   dryRun: false,
   dailyLimit: 24,
-  order: ["hf_ltx_fast", "hf_wan", "template"],
+  order: ["hf_ltx_fast", "hf_wan", "clip_library", "template"],
 } as const;
