@@ -42,8 +42,8 @@ assert.equal(resolveWeeklyPromoVideoTarget(undefined), 2);
 assert.equal(resolveWeeklyPromoVideoTarget("99"), MAX_WEEKLY_PROMO_VIDEO_TARGET, "operator configuration must respect the campaign safety cap");
 assert.equal(resolveWeeklyPromoVideoTarget("-2"), 0);
 assert.equal(resolveWeeklyPromoVideoTarget("garbage"), 2, "invalid optional configuration falls back to the safe default");
-assert.equal(ZIKR_PROMOTIONAL_VIDEO_CONCEPTS.length, 8);
-assert.equal(new Set(ZIKR_PROMOTIONAL_VIDEO_CONCEPTS.map((concept) => concept.key)).size, 8);
+assert.equal(ZIKR_PROMOTIONAL_VIDEO_CONCEPTS.length, 14, "the promotional catalog must cover every main section of the site");
+assert.equal(new Set(ZIKR_PROMOTIONAL_VIDEO_CONCEPTS.map((concept) => concept.key)).size, 14, "every promotional concept key must be unique");
 const twoWeeklyPromoPosts = Array.from({ length: 32 }, (_, week) => [0, 1].map((slot) => selectPromotionalVideoConcept(week, slot))).flat();
 assert.equal(new Set(twoWeeklyPromoPosts.map((concept) => concept.narration)).size, 64, "weekly copy should vary deterministically across 32 weeks");
 for (const concept of twoWeeklyPromoPosts) {

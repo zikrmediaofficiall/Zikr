@@ -4,7 +4,9 @@ export const DEFAULT_PROMO_VIDEO_TIME_ZONE = "Africa/Cairo";
 
 export type PromotionalVideoConcept = {
   key: string;
-  featureKey: "quran" | "adhkar" | "duas" | "hadith" | "prayer-times" | "kids" | "app-download" | "all-in-one";
+  featureKey:
+    | "quran" | "adhkar" | "duas" | "hadith" | "prayer-times" | "kids" | "app-download" | "all-in-one"
+    | "videos" | "library" | "radio" | "tasbeeh" | "stories" | "qibla";
   featurePath: string;
   ctaPath: string;
   title: string;
@@ -77,6 +79,48 @@ export const ZIKR_PROMOTIONAL_VIDEO_CONCEPTS: readonly PromotionalVideoConcept[]
     hook: "تحب تفتح ذِكر من موبايلك؟",
     narration: "تقدر تتصفح منصة ذِكر من الموقع، ولو بتستخدم أندرويد افتح رابط التنزيل الرسمي الموجود في وصف الفيديو. نزّل التطبيق من المصدر الرسمي، وتعرّف على القرآن والأذكار والأدعية الموجودة في ذِكر.",
     visualTheme: "calm",
+  },
+  {
+    key: "watch-and-reflect", featureKey: "videos", featurePath: "/videos", ctaPath: "/api/download/android",
+    title: "فيديوهات قصيرة في ذِكر", description: "اكتشف قسم الفيديوهات في منصة ذِكر.",
+    hook: "تحب تشوف محتوى قصير ومرتّب؟",
+    narration: "في منصة ذِكر قسم للفيديوهات القصيرة. افتح الصفحة وشوف المتاح، واختار اللي يناسب وقتك. تقدر ترجع للقسم في أي وقت من الموقع. حمّل تطبيق ذِكر لأندرويد من الرابط الموجود في الوصف.",
+    visualTheme: "night",
+  },
+  {
+    key: "your-quiet-shelf", featureKey: "library", featurePath: "/library", ctaPath: "/api/download/android",
+    title: "مكتبة تجمع لك المحتوى", description: "تعرّف على مكتبة منصة ذِكر.",
+    hook: "عندك محتوى بتحب ترجع له؟",
+    narration: "منصة ذِكر فيها مكتبة تجمع المحتوى في مكان واحد. افتح الصفحة وتصفح الأقسام المتاحة، واختار ما تحب قراءته أو حفظه للرجوع له لاحقًا. حمّل تطبيق ذِكر لأندرويد من الرابط الموجود في الوصف.",
+    visualTheme: "paper",
+  },
+  {
+    key: "listen-in-the-background", featureKey: "radio", featurePath: "/radio", ctaPath: "/api/download/android",
+    title: "استمع في أي وقت", description: "اكتشف قسم الاستماع في منصة ذِكر.",
+    hook: "تحب تسمع بدل ما تقرأ؟",
+    narration: "في منصة ذِكر قسم للاستماع. افتح الصفحة وشوف المحتوى الصوتي المتاح، واختار ما يناسب وقتك. تقدر ترجع للقسم وقت ما تحب من الموقع. حمّل تطبيق ذِكر لأندرويد من الرابط الموجود في الوصف.",
+    visualTheme: "calm",
+  },
+  {
+    key: "count-at-your-pace", featureKey: "tasbeeh", featurePath: "/tasbeeh", ctaPath: "/api/download/android",
+    title: "عدّ بهدوء وعلى مهل", description: "تعرّف على أداة التسبيح في ذِكر.",
+    hook: "بتفضل تعد على مهلك؟",
+    narration: "في منصة ذِكر أداة للتسبيح تقدر تستخدمها على مهلك. افتح الصفحة وشوف طريقة الاستخدام، وارجع لها وقت ما تحب. حمّل تطبيق ذِكر لأندرويد من الرابط الموجود في الوصف لو تحب تكون أقرب لك.",
+    visualTheme: "emerald",
+  },
+  {
+    key: "stories-worth-reading", featureKey: "stories", featurePath: "/stories", ctaPath: "/api/download/android",
+    title: "قصص في منصة ذِكر", description: "اكتشف قسم القصص في منصة ذِكر.",
+    hook: "تحب تقرأ قصة قصيرة؟",
+    narration: "منصة ذِكر فيها قسم للقصص. افتح الصفحة وتصفح المتاح، واختار القصة اللي تحب قراءتها على مهل. تقدر ترجع للقسم في أي وقت من الموقع. حمّل تطبيق ذِكر لأندرويد من الرابط الموجود في الوصف.",
+    visualTheme: "rose",
+  },
+  {
+    key: "find-your-direction", featureKey: "qibla", featurePath: "/qibla", ctaPath: "/api/download/android",
+    title: "اتجاه القبلة على الخريطة", description: "تعرّف على صفحة القبلة في منصة ذِكر.",
+    hook: "محتاج تعرف اتجاه القبلة؟",
+    narration: "في منصة ذِكر صفحة للقبلة. افتح الصفحة وشوف الإعدادات المتاحة، واستخدمها بالطريقة اللي تناسبك. تقدر ترجع للصفحة وقت ما تحب من الموقع. حمّل تطبيق ذِكر لأندرويد من الرابط الموجود في الوصف.",
+    visualTheme: "gold",
   },
   {
     key: "a-gentle-start", featureKey: "all-in-one", featurePath: "/", ctaPath: "/api/download/android",
