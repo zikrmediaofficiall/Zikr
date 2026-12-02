@@ -334,7 +334,7 @@ for (const token of [
 }
 if (!googleButton.includes("skipBrowserRedirect: true")) failures.push("Google OAuth button must keep browser redirect disabled so the native callback remains app-owned.");
 
-const callbackRoute = read("src/app/auth/callback/route.ts");
+const callbackRoute = read("src/app/(ar)/auth/callback/route.ts");
 for (const pattern of [
   /searchParams\.get\(['"]native['"]\)\s*===\s*['"]1['"]/, 
   /new URL\(\s*['"]com\.zikr\.app:\/\/auth\/callback['"]\s*\)/,

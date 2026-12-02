@@ -31,7 +31,7 @@ const serviceContracts = [
 const articleService = readFileSync("src/features/articles/services/articles.ts", "utf8");
 assert.match(articleService, /revalidate: 60, tags: \["public-articles"\]/, "article list and detail caches must have a short, invalidatable publication tag");
 assert.match(articleService, /if \(rows\.length === 0\)/, "a successful empty published query must not reuse a stale database snapshot");
-const contentActions = readFileSync("src/app/admin/content-actions.ts", "utf8");
+const contentActions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
 assert.match(contentActions, /updateTag\("public-articles"\)/, "admin publish and delete server actions must immediately invalidate public article caches");
 assert.match(articleService, /if \(hasOfflineFallback\)/, "article visibility checks must run only when an offline fallback would otherwise render");
 
@@ -52,10 +52,10 @@ const prophetService = readFileSync("src/features/prophets/services/prophets.ts"
 const companionService = readFileSync("src/features/companions/services/companions.ts", "utf8");
 const companionDetail = companionService.slice(companionService.indexOf("export async function getCompanionBySlug"));
 
-const companionDetailPage = readFileSync("src/app/companions/[slug]/page.tsx", "utf8");
+const companionDetailPage = readFileSync("src/app/(ar)/companions/[slug]/page.tsx", "utf8");
 assert.match(companionDetailPage, /export const dynamic = ["']force-dynamic["']/, "companion detail must render dynamically because publication and story reads use no-store");
 assert.doesNotMatch(companionDetailPage, /export const revalidate = 3600/, "companion detail must not declare ISR caching while its database reads are no-store");
-const companionListPage = readFileSync("src/app/companions/page.tsx", "utf8");
+const companionListPage = readFileSync("src/app/(ar)/companions/page.tsx", "utf8");
 assert.match(companionListPage, /export const dynamic = ["']force-dynamic["']/, "companion list must render dynamically because publication verification uses no-store reads");
 assert.doesNotMatch(companionListPage, /export const revalidate = 3600/, "companion list must not declare ISR caching while its database read is no-store");
 

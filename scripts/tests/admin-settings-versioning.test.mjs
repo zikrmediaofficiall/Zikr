@@ -6,9 +6,9 @@ const registry = read("src/features/admin/config/settings-registry.ts");
 const migration = read("supabase/migrations/20261125064252_zikr_admin_setting_versions.sql");
 const versionService = read("src/features/admin/services/setting-versions.ts");
 const versionPanel = read("src/features/admin/components/admin-setting-version-history.tsx");
-const actions = read("src/app/admin/system-actions.ts");
-const settingsPage = read("src/app/admin/settings/page.tsx");
-const automationPage = read("src/app/admin/automation/page.tsx");
+const actions = read("src/app/(ar)/admin/system-actions.ts");
+const settingsPage = read("src/app/(ar)/admin/settings/page.tsx");
+const automationPage = read("src/app/(ar)/admin/automation/page.tsx");
 const supabaseTypes = read("src/lib/types/supabase.ts");
 
 const editableKeys = [...registry.matchAll(/\{\n    editable: true,\n    key: "([^"]+)",/g)].map((match) => match[1]);

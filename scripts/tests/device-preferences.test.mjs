@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const radio = readFileSync("src/app/radio/page.tsx", "utf8");
+const radio = readFileSync("src/app/(ar)/radio/page.tsx", "utf8");
 const prayerLocation = readFileSync("src/features/prayer/services/saved-prayer-location.ts", "utf8");
 const prayerAlerts = readFileSync("src/features/prayer/hooks/use-prayer-alert.ts", "utf8");
 const adhkar = readFileSync("src/features/adhkar/components/adhkar-page.tsx", "utf8");
 const profile = readFileSync("src/features/profile/components/profile-local-settings.tsx", "utf8");
-const offline = readFileSync("src/app/offline-library/offline-library-client.tsx", "utf8");
+const offline = readFileSync("src/app/(ar)/offline-library/offline-library-client.tsx", "utf8");
 
 for (const key of [
   "zikr_radio_current_station_v1",

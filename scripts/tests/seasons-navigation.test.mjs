@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const catalog = read("src/lib/navigation/catalog.ts");
 const mobileNav = read("src/components/layout/mobile-nav.tsx");
-const homePage = read("src/app/page.tsx");
+const homePage = read("src/app/(ar)/page.tsx");
 const footer = read("src/components/layout/footer.tsx");
 const site = read("src/lib/site.ts");
 

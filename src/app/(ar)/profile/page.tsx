@@ -11,7 +11,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
-import { logoutAction, updateProfileAction } from "@/app/auth/actions";
+import { logoutAction, updateProfileAction } from "@/app/(ar)/auth/actions";
 import { AvatarUpload } from "@/features/profile/components/avatar-upload";
 import { ProfileLocalSettings } from "@/features/profile/components/profile-local-settings";
 import { getRecitersFromDb } from "@/features/quran/services/quran-server";

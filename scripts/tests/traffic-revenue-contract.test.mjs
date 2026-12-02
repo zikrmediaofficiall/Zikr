@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const service = readFileSync("src/features/admin/services/traffic-revenue.ts", "utf8");
 const panel = readFileSync("src/features/admin/components/traffic-revenue-panel.tsx", "utf8");
 const youtubeConnect = readFileSync("src/app/api/admin/social/youtube/connect/route.ts", "utf8");
-const page = readFileSync("src/app/admin/analytics/page.tsx", "utf8");
+const page = readFileSync("src/app/(ar)/admin/analytics/page.tsx", "utf8");
 const metricsHelper = readFileSync("src/features/admin/services/traffic-revenue-metrics.ts", "utf8");
 const permissions = readFileSync("src/features/admin/services/permissions.ts", "utf8");
 

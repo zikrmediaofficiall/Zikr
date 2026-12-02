@@ -51,7 +51,7 @@ const goodDeedsRuntime =
     ?.split("export function MosqueCleanupGame")[0] ?? "";
 const mosqueRuntime =
   adventureSource.split("export function MosqueAdventureGame")[1] ?? "";
-const homeSource = readFileSync("src/app/kids/page.tsx", "utf8");
+const homeSource = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
 const gameIndexSource = readFileSync(
   "src/features/kids/components/games/games-index.tsx",
   "utf8"

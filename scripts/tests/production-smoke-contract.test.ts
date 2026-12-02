@@ -6,10 +6,10 @@ const supabaseProductionGate = readFileSync("scripts/verify-supabase-production.
 const deploymentReady = readFileSync("scripts/verify-vercel-deployment-ready.mjs", "utf8");
 const releaseWorkflow = readFileSync(".github/workflows/release-finalization.yml", "utf8");
 const articleService = readFileSync("src/features/articles/services/articles.ts", "utf8");
-const articlePage = readFileSync("src/app/articles/[slug]/page.tsx", "utf8");
+const articlePage = readFileSync("src/app/(ar)/articles/[slug]/page.tsx", "utf8");
 const duaService = readFileSync("src/features/dua/services/dua.ts", "utf8");
-const duaPage = readFileSync("src/app/dua/[slug]/page.tsx", "utf8");
-const duaLayout = readFileSync("src/app/dua/[slug]/layout.tsx", "utf8");
+const duaPage = readFileSync("src/app/(ar)/dua/[slug]/page.tsx", "utf8");
+const duaLayout = readFileSync("src/app/(ar)/dua/[slug]/layout.tsx", "utf8");
 
 const requiredContracts = [
   ["Quran main route must validate the surah catalog", 'expectedContent: /الفاتحة.*الناس/'],

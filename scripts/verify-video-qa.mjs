@@ -58,7 +58,7 @@ for (const token of ["const generalDistribution =", "content.publicDistributionA
   if (!youtubeDisclosure.includes(token)) failures.push("YouTube audience disclosure must separate general distribution from Kids-suitability: " + token);
 }
 
-const detail = read("src/app/videos/[slug]/page.tsx");
+const detail = read("src/app/(ar)/videos/[slug]/page.tsx");
 if (!detail.includes("images: video.thumbnailUrl")) failures.push("video detail metadata must expose the resolved thumbnail");
 if (!detail.includes("poster={video.thumbnailUrl || undefined}")) failures.push("direct video player must consume the resolved poster");
 if (!detail.includes("video.youtubeId")) failures.push("video detail must retain YouTube playback path");

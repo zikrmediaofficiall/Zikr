@@ -22,7 +22,7 @@ for (const link of KIDS_SECTION_LINKS) {
   if (existsSync(directPagePath)) continue;
 
   const slug = link.href.slice("/kids/".length);
-  const dynamicPageExists = existsSync("src/app/kids/[slug]/page.tsx");
+  const dynamicPageExists = existsSync("src/app/(ar)/kids/[slug]/page.tsx");
   assert.ok(dynamicPageExists, "missing direct page and Kids dynamic route for " + link.href);
   assert.ok(
     isRegisteredGameId(slug) || kidsContent.some(item => item.slug === slug),
@@ -34,15 +34,15 @@ const sectionNavigation = readFileSync("src/features/kids/components/kids-sectio
 assert.ok(sectionNavigation.includes("isRegisteredGameId(routeSlug)"), "Kids route highlighting must use the canonical own-property game ID validator");
 assert.ok(!sectionNavigation.includes("routeSlug in GAME_REGISTRY"), "Kids route highlighting must not accept inherited registry properties");
 
-const detail = readFileSync("src/app/kids/[slug]/page.tsx", "utf8");
+const detail = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
 assert.ok(detail.includes("Object.keys(GAME_REGISTRY).length"), "Kids detail recommendations must derive the game count from the canonical registry");
 assert.ok(detail.includes("registeredGameCount"), "Kids detail recommendations must display the live registry count");
 assert.ok(!detail.includes("Browse all 12 games") && !detail.includes("الألعاب الـ12"), "Kids detail recommendations must not contain a stale 12-game count");
 
-const layout = readFileSync("src/app/kids/layout.tsx", "utf8");
+const layout = readFileSync("src/app/(ar)/kids/layout.tsx", "utf8");
 assert.ok(layout.includes("KidsSectionNavigation"), "the shared navigation must be rendered across Kids routes");
 
-const landing = readFileSync("src/app/kids/page.tsx", "utf8");
+const landing = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
 assert.ok(
   landing.includes("Object.keys(GAME_REGISTRY).length"),
   "the landing page game count must come from the canonical registry, not a stale hard-coded number",

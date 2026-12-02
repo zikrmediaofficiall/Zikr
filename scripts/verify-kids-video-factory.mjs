@@ -72,7 +72,7 @@ const route = read("src/app/api/admin/videos/create/route.ts");
 if (!route.includes('source.audience === "kids" ? { voiceProfile: "kids_friendly", contentFormat: "series_episode" }')) failures.push("manual series requests must inherit kids voice and episode format");
 if (!route.includes("source.factorySequence")) failures.push("manual series requests must retain the canonical factory sequence");
 
-const page = read("src/app/admin/video/studio/curated/page.tsx");
+const page = read("src/app/(ar)/admin/video/studio/curated/page.tsx");
 if (!page.includes("سلاسل قصص الأطفال") || !page.includes("CURATED_KIDS_STORY_SOURCES")) {
   failures.push("canonical curated video studio page must expose serial children's stories");
 }
@@ -95,7 +95,7 @@ if (!pkg.scripts.test?.includes("kids-video-series.test.ts")) failures.push("sta
 if (!pkg.scripts["verify:pr"]?.includes("pnpm kids:video:check")) failures.push("PR verification must include Kids Video Factory");
 if (!pkg.scripts.verify?.includes("pnpm kids:video:check")) failures.push("full verification must include Kids Video Factory");
 
-const kidsHome = read("src/app/kids/page.tsx");
+const kidsHome = read("src/app/(ar)/kids/page.tsx");
 for (const token of [
   'fetch("/api/kids/videos"',
   "generatedKidsItems.map",
@@ -189,7 +189,7 @@ if (!socialWorker.includes("syncKidsSocialPublicationToCatalog") ||
     !socialWorker.includes("published_at: publishedAt")) {
   failures.push("confirmed social-platform deliveries must sync back to the Kids catalog");
 }
-const kidsVideoDetail = read("src/app/kids/videos/[slug]/page.tsx");
+const kidsVideoDetail = read("src/app/(ar)/kids/videos/[slug]/page.tsx");
 if (!kidsVideoDetail.includes("الحكاية كاملة") || !kidsVideoDetail.includes("منشور السوشيال ميديا") || !kidsVideoDetail.includes("socialPublication") || !kidsVideoDetail.includes("تعذر التحقق من حالة النشر")) {
   failures.push("Kids video detail must display the full story and its generated social post");
 }

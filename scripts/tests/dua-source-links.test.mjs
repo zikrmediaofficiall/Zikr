@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 const fallback = readFileSync("src/features/dua/data/fallback.ts", "utf8");
 const service = readFileSync("src/features/dua/services/dua.ts", "utf8");
 const type = readFileSync("src/features/dua/types/dua.ts", "utf8");
-const index = readFileSync("src/app/dua/page.tsx", "utf8");
-const detail = readFileSync("src/app/dua/[slug]/page.tsx", "utf8");
+const index = readFileSync("src/app/(ar)/dua/page.tsx", "utf8");
+const detail = readFileSync("src/app/(ar)/dua/[slug]/page.tsx", "utf8");
 
 const expected = [
   ["rabbana-atina", "https://quran.com/2/201"],

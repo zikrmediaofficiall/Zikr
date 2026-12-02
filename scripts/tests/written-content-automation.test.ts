@@ -587,7 +587,7 @@ const worker = readFileSync("scripts/jobs/written-content-automation.ts", "utf8"
 const socialPublishing = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
 const writtenFactory = readFileSync("src/features/social/services/written-content.ts", "utf8");
 const kidsApi = readFileSync("src/app/api/kids/social-posts/route.ts", "utf8");
-const kidsPage = readFileSync("src/app/kids/page.tsx", "utf8");
+const kidsPage = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
 const writtenApi = readFileSync("src/app/api/admin/social/written/route.ts", "utf8");
 const writtenPost = writtenApi.slice(writtenApi.indexOf("export async function POST"));
 assert.match(writtenPost, /readBoundedJsonBody\(request\)/, "admin generation requests must enforce the bounded JSON body contract");
@@ -595,7 +595,7 @@ assert.doesNotMatch(writtenPost, /request\.json\(\)/, "the route must not bypass
 assert.match(writtenPost, /parseWrittenGenerationRequest\(bodyResult\.value\)/, "admin generation inputs must pass strict validation before workflow dispatch");
 
 const writtenWorkflow = readFileSync(".github/workflows/generate-written-content.yml", "utf8");
-const writtenStudio = readFileSync("src/app/admin/social/written-studio/written-studio-client.tsx", "utf8");
+const writtenStudio = readFileSync("src/app/(ar)/admin/social/written-studio/written-studio-client.tsx", "utf8");
 assert.match(worker, /const existingMetadata\s*=\s*asWrittenRecord\(existing\[0\]\?\.metadata\)/, "publication holds must read metadata through the safe record normalizer");
 assert.match(worker, /\/rest\/v1\/articles/);
 assert.match(worker, /\/rest\/v1\/content_publish_queue/);

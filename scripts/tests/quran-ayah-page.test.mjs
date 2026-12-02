@@ -6,14 +6,14 @@ const root = process.cwd();
 const read = (relativePath) => readFileSync(path.join(root, relativePath), "utf8");
 
 const shareButton = read("src/components/ui/share-button.tsx");
-const quranPage = read("src/app/quran/[surah]/[ayah]/page.tsx");
-const hadithPage = read("src/app/hadith/[book]/[id]/page.tsx");
+const quranPage = read("src/app/(ar)/quran/[surah]/[ayah]/page.tsx");
+const hadithPage = read("src/app/(ar)/hadith/[book]/[id]/page.tsx");
 const routeParams = read("src/lib/route-params.ts");
 const searchService = read("src/features/search/services/search.ts");
 const quranTypes = read("src/features/quran/types/quran.ts");
 const quranService = read("src/features/quran/services/quran.ts");
 const quranServer = read("src/features/quran/services/quran-server.ts");
-const surahPage = read("src/app/quran/[surah]/page.tsx");
+const surahPage = read("src/app/(ar)/quran/[surah]/page.tsx");
 const siteShell = read("src/components/layout/site-shell.tsx");
 const hadithFallback = read("src/features/hadith/data/fallback.ts");
 

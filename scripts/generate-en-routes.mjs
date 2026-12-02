@@ -16,6 +16,8 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const appDir = join(root, "src", "app");
+// Arabic-tree pages live in the (ar) route group so each locale can own a root layout.
+const arDir = join(appDir, "(ar)");
 const enDir = join(appDir, "en");
 const EXCLUDED_TOP_LEVEL = new Set(["admin", "api", "auth", "en"]);
 
@@ -31,8 +33,8 @@ function walk(dir, out = []) {
   return out;
 }
 
-const pages = walk(appDir)
-  .map((file) => relative(appDir, file).split(sep).join("/"))
+const pages = walk(arDir)
+  .map((file) => relative(arDir, file).split(sep).join("/"))
   .filter((rel) => !EXCLUDED_TOP_LEVEL.has(rel.split("/")[0]))
   .sort();
 
@@ -45,9 +47,9 @@ function routePath(rel) {
 }
 
 function buildMirror(rel) {
-  const source = readFileSync(join(appDir, rel), "utf8");
+  const source = readFileSync(join(arDir, rel), "utf8");
   const withoutFile = rel.replace(/\/?page\.tsx$/, "");
-  const modulePath = withoutFile ? `@/app/${withoutFile}/page` : "@/app/page";
+  const modulePath = withoutFile ? `@/app/(ar)/${withoutFile}/page` : "@/app/(ar)/page";
   const path = routePath(rel);
   const hasStaticParams = /export\s+(const|async function)\s+generateStaticParams/.test(source);
   const lines = [

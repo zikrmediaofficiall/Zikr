@@ -293,7 +293,7 @@ if (!gameplayMigration.includes("gameplayVersion", 0) || !gameplayMigration.incl
 
 const registry = readFileSync(join(root, "src/lib/games/registry.ts"), "utf8");
 if (!registry.includes('difficulties: ["easy", "normal", "hard"] as const')) throw new Error("Registry does not expose all 3 difficulties.");
-const kidsDetailPage = readFileSync(join(root, "src/app/kids/[slug]/page.tsx"), "utf8");
+const kidsDetailPage = readFileSync(join(root, "src/app/(ar)/kids/[slug]/page.tsx"), "utf8");
 if (!kidsDetailPage.includes("const isLegacyGameActivity = content?.type === \"game\" && !gameConfig;")) {
   throw new Error("Legacy kids activities must be distinguished from registry-configured games.");
 }

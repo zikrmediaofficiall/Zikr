@@ -4,7 +4,7 @@ import { join } from "node:path";
 // OMNIS P11-02: static inventory of tables (with RLS and policy counts), migrations and API routes.
 const name = String.raw`(?:public\.)?"?([a-z0-9_]+)"?`;
 
-export function buildInventory({ migrationsDir = "supabase/migrations", apiDir = "src/app/api" } = {}) {
+export function buildInventory({ migrationsDir = "supabase/migrations", apiDir = "src/app/(ar)/api" } = {}) {
   const tables = new Map();
   const migrations = [];
   for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
