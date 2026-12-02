@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  bindRenderAssetsToContent,
   renderAssetKeyFromTemplatePath,
   resolveRenderAssetBinding,
 } from "../../src/features/videos/services/video-render-asset-binding";
@@ -50,3 +51,30 @@ assert.match(job, /storyboard\.scenes\[0\]\?\.assetKey \?\? null/);
 assert.match(job, /renderAssetBinding\.dropStalePin \? \{ templateConfigSnapshot: null, templateBindingMode: null \}/);
 
 console.log("video-render-asset-binding: ok");
+
+// The finished request is persisted with the assets the video actually shipped,
+// not the pin bindTemplateVersion wrote before the render (quran 99fce204).
+const staleContent = bindRenderAssetsToContent({
+  templateAssetKey: "midnight-skyline",
+  templateConfigSnapshot: { assetKey: "midnight-skyline" },
+  templateBindingMode: "studio",
+  render: {
+    templateAssetKey: "manuscript-library",
+    storyboard: { scenes: [{ assetKey: "manuscript-library" }, { assetKey: "geometric" }, { assetKey: "marble" }] },
+  },
+});
+assert.equal(staleContent.templateAssetKey, "manuscript-library");
+assert.deepEqual(staleContent.visualAssetKeys, ["manuscript-library", "geometric", "marble"]);
+assert.equal(staleContent.templateConfigSnapshot, null, "a stale studio pin must be cleared so the gate does not review it");
+assert.equal(staleContent.templateBindingMode, null);
+assert.equal(staleContent.render && (staleContent.render as Record<string, unknown>).templateAssetKey, "manuscript-library");
+
+const matchedContent = bindRenderAssetsToContent({
+  templateAssetKey: "manuscript-library",
+  render: { storyboard: { scenes: [{ assetKey: "manuscript-library" }] } },
+});
+assert.equal(matchedContent.templateAssetKey, "manuscript-library");
+assert.ok(!("templateConfigSnapshot" in matchedContent), "a matching pin must not clear unrelated fields");
+
+assert.deepEqual(bindRenderAssetsToContent({ audio: { kind: "tts" } }), { audio: { kind: "tts" } }, "content without a render record must be left alone");
+console.log("video-render-asset-binding: shipped-asset binding ok");
