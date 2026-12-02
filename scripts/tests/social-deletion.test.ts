@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { deleteSocialPlatformPost } from "../../src/features/social/services/social-deletion";
 import { claimSocialQueuePlatformDeletion, mergeSocialQueueMetadata, patchSocialQueueMetadataWithCas } from "../../src/features/social/services/social-queue-metadata";
 import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, canDeleteLocalSocialQueueItem } from "../../src/features/social/services/platform-availability";
-import { readFileSync } from "node:fs";
 import { readBoundedJsonBody } from "../../src/lib/request/bounded-json-body";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import { hasSocialPlatformResultLedger, isSocialPlatformDeliveryActive, isSocialPlatformDeletionCurrent } from "../../src/features/social/services/social-deletion-visibility";
