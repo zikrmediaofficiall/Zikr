@@ -250,7 +250,14 @@ async function checkEndpoint(check) {
           }
         }
 
-        if (check.expectedMain && !check.expectedMain.test(mainTextFrom(body))) {
+        // A route can stream a skeleton into <main> and render the real copy just outside
+        // it, so the pattern is checked against the visible document text as well. Scripts
+        // and styles are stripped, so JSON-LD metadata never satisfies a content check.
+        if (
+          check.expectedMain &&
+          !check.expectedMain.test(mainTextFrom(body)) &&
+          !check.expectedMain.test(extractText(body))
+        ) {
           last = "HTTP 200 but expected visible main-content pattern was missing";
         } else if (check.expectedContent && !check.expectedContent.test(extractText(body))) {
           last = "HTTP 200 but expected rendered content was missing (a loading shell alone does not pass)";

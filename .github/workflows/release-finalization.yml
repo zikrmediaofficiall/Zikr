@@ -559,7 +559,12 @@ jobs:
 
       - name: Production smoke test after schema migration and deployment
         env:
-          DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
+          # The per-deployment URL sits behind Vercel Authentication, so every request
+          # follows a redirect to vercel.com and the origin check fails on a deployment
+          # that is serving correctly. Readiness already proved this deployment carries
+          # the release commit and owns the production alias, so the smoke test runs
+          # against the canonical production origin users actually hit.
+          SITE_URL: ${{ env.NEXT_PUBLIC_SITE_URL }}
         run: pnpm production:smoke
 
       - name: Release evidence
