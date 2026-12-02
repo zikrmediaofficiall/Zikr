@@ -145,7 +145,11 @@ assert.match(agentSource, /ok:\s*summary\.failed === 0 && summary\.skipped === 0
 assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
 assert.match(agentSource, /QF_CLIENT_ID/);
 assert.match(agentSource, /QF_CLIENT_SECRET/);
-assert.doesNotMatch(agentSource, /Authorization", `Bearer ${key}`/, "Quran Foundation must not use the legacy Bearer API-key scheme");
+const quranFoundationBranch = agentSource.indexOf('if (source.parser_key === "quran_foundation_v4")');
+const genericProviderBranch = agentSource.indexOf("} else {", quranFoundationBranch);
+const legacyBearerHeader = agentSource.indexOf('headers.set("Authorization", `Bearer ${key}`)');
+assert.ok(quranFoundationBranch >= 0 && genericProviderBranch > quranFoundationBranch && legacyBearerHeader > genericProviderBranch,
+  "the legacy Bearer API-key scheme must remain outside the Quran Foundation OAuth branch");
 
 const qfRequests: Array<{ url: string; init?: RequestInit }> = [];
 let tokenIssueCount = 0;
