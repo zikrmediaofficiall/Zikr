@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import type { VideoGenerationInput, VideoGenerationResult, VideoProvider, VideoProviderName } from "./types";
+import type { VideoGenerationInput, VideoGenerationResult, VideoProvider, VideoProviderName, HuggingFaceVideoVariant } from "./types";
 import { aiVisualPolicyPromptLine } from "./ai-visual-policy";
 
 const execFileAsync = promisify(execFile);
 
-type HuggingFaceVariant = "wan2_2_fast" | "ltx_fast";
+type HuggingFaceVariant = HuggingFaceVideoVariant;
 
 const DEFAULT_SPACES: Record<HuggingFaceVariant, string> = {
   wan2_2_fast: "zerogpu-aoti/wan2-2-fp8da-aoti-faster",
@@ -25,9 +25,9 @@ const PYTHON_TIMEOUT_MS =
 let freeZeroGpuQuotaExhausted = false;
 
 function configuredSpace(variant: HuggingFaceVariant) {
-  const value =
-    variant === "wan2_2_fast" ? process.env.HF_WAN_SPACE : process.env.HF_LTX_FAST_SPACE;
-  return value?.trim() || DEFAULT_SPACES[variant];
+  const value = variant === "ltx_fast" ? process.env.HF_LTX_FAST_SPACE : process.env.HF_WAN_SPACE;
+  const defaultVariant = variant === "ltx_fast" ? "ltx_fast" : "wan2_2_fast";
+  return value?.trim() || DEFAULT_SPACES[defaultVariant];
 }
 
 function configuredEnabled(variant: HuggingFaceVariant) {
@@ -135,12 +135,13 @@ export class HuggingFaceSpaceVideoProvider implements VideoProvider {
     let conditioningImage: string | null = null;
 
     try {
-      if (this.variant === "wan2_2_fast") {
+      if (this.variant !== "ltx_fast") {
         conditioningImage = await makeWanConditioningImage(tempDir, input.style);
       }
 
       const space = this.customSpace || configuredSpace(this.variant);
-      const publicSpace = Boolean(this.customSpace) || space !== DEFAULT_SPACES[this.variant];
+      const defaultSpace = this.variant === "ltx_fast" ? DEFAULT_SPACES.ltx_fast : DEFAULT_SPACES.wan2_2_fast;
+      const publicSpace = Boolean(this.customSpace) || space !== defaultSpace;
       const args = [
         "scripts/jobs/hf-space-video.py",
         "--provider",

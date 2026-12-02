@@ -136,7 +136,7 @@ export default async function VideoFactoryVisualsPage({ searchParams }: { search
         <div className="mb-4 space-y-2">
           <h2 className="font-semibold text-brand-gold">إدارة مولدات Hugging Face الإضافية</h2>
           <p className="text-sm leading-6 text-brand-cream/55">
-            أضف حتى خمسة Spaces عامة متوافقة مع محول Wan 2.2 أو LTX Fast. يجب أن يطابق Space عقد Gradio الحالي؛
+            أضف حتى خمسة Spaces عامة متوافقة مع محول Wan 2.2 القياسي أو Wan 2.2 Extended أو LTX Fast. يجب أن يطابق Space عقد Gradio المحدد؛
             إدخال المعرّف لا يضمن الحصة المجانية أو توفر GPU. لا تدخل أي مفتاح API أو كلمة مرور هنا.
           </p>
         </div>
@@ -164,7 +164,8 @@ export default async function VideoFactoryVisualsPage({ searchParams }: { search
                       defaultValue={entry?.variant ?? "wan2_2_fast"}
                       className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 text-sm text-brand-cream"
                     >
-                      <option value="wan2_2_fast">Wan 2.2 Fast</option>
+                      <option value="wan2_2_fast">Wan 2.2 Fast (9 inputs)</option>
+                      <option value="wan2_2_fast_extended">Wan 2.2 Fast · Extended (15 inputs)</option>
                       <option value="ltx_fast">LTX Fast</option>
                     </select>
                   </label>

@@ -46,4 +46,17 @@ assert ltx[:4] == ("prompt", MODULE.NEGATIVE_PROMPT, None, None)
 assert ltx[4:8] == (512, 704, "text-to-video", 6)
 assert ltx[8:] == (9, 42, True, 3.0, False)
 
+wan_extended = MODULE.build_wan_extended_predict_arguments(
+    fake_handle_file, "/tmp/conditioning.png", "extended cinematic landscape", 8, 12345
+)
+assert len(wan_extended) == 15, f"extended WAN API requires 15 positional inputs, received {len(wan_extended)}"
+assert wan_extended[0] == ("handled-file", "/tmp/conditioning.png")
+assert wan_extended[1] is None and wan_extended[2] == "extended cinematic landscape"
+assert wan_extended[3] == 4 and wan_extended[4] == MODULE.NEGATIVE_PROMPT
+assert wan_extended[5] == 8.0 and wan_extended[6:8] == (1.0, 1.0)
+assert wan_extended[8] == 12345 and wan_extended[9] is False
+assert wan_extended[10:15] == (6, "UniPCMultistep", 3.0, 16, True)
+wan_extended_min = MODULE.build_wan_extended_predict_arguments(fake_handle_file, "/tmp/conditioning.png", "prompt", 1, -5)
+assert wan_extended_min[5] == 2.0 and wan_extended_min[8] == 0
+
 print("Hugging Face WAN/LTX adapter contract tests passed.")
