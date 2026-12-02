@@ -66,6 +66,7 @@ import { bindRenderAssetsToContent, renderAssetKeyFromTemplatePath, resolveRende
 import { generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
 import { AI_VISUAL_POLICY_VERSION, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
+import { detectBurnedInText, type TextArtifactFrame } from "../../src/features/videos/services/video-text-artifact-detection";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { SupabaseClipLibraryStore } from "../../src/features/videos/providers/clip-library-supabase-store";
@@ -817,6 +818,33 @@ async function createVideoTechnicalQaSnapshot(
     frames.push({ timeSeconds: timestamp, pixels: Array.from(raw) });
   }
 
+  // Burned-in / garbled text screen: the owner never wants to see lettering behind
+  // a verse again, and approved clip-library footage can carry burned-in captions,
+  // so the screen runs on every render regardless of which provider supplied it.
+  const textFrames: TextArtifactFrame[] = [];
+  for (let index = 0; index < sampleCount; index += 1) {
+    throwIfVideoLeaseAborted(signal);
+    const timestamp = Number(((media.durationSeconds * (index + 0.5)) / sampleCount).toFixed(3));
+    const framePath = path.join(tempDirectory, "p08-text-frame-" + String(index).padStart(2, "0") + ".gray");
+    await execFileAsync("ffmpeg", [
+      "-v", "error",
+      "-ss", String(timestamp),
+      "-i", videoPath,
+      "-frames:v", "1",
+      "-vf", "scale=96:54:force_original_aspect_ratio=decrease,pad=96:54:(ow-iw)/2:(oh-ih)/2,format=gray",
+      "-pix_fmt", "gray",
+      "-f", "rawvideo",
+      framePath,
+    ], { maxBuffer: 1024 * 1024, signal });
+    const rawText = await readFile(framePath);
+    await rm(framePath, { force: true });
+    if (rawText.byteLength !== 96 * 54) continue;
+    textFrames.push({ timeSeconds: timestamp, width: 96, height: 54, pixels: Array.from(rawText) });
+  }
+  const textReport = detectBurnedInText(textFrames);
+  if (!textReport.passed) {
+    throw new Error("P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "));
+  }
   const report = measureFrameDiversity(frames, { mode: "template" });
   if (report.warnings?.length) {
     console.warn("[template-video] P08 visual warnings for " + canaryId + ": " + report.warnings.join("; "));
