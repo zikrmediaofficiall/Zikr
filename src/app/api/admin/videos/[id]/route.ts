@@ -308,6 +308,116 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     const currentRows = await supabaseServerAdminRequest<Array<VideoGenerationRequest>>(`/rest/v1/video_generation_requests?id=eq.${encodeURIComponent(id)}&limit=1`);
     const current = currentRows?.[0];
     if (!current) return NextResponse.json({ error: 'طلب الفيديو غير موجود.' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+
+    // Owner force delete. The owner asked to be able to remove any video request even
+    // when it is still linked to a queue row or a library row. It requires an owner
+    // session, an explicit confirm and a reason, copies every affected row into the
+    // audit log first, then removes the links and the request. The generated file in
+    // Cloudinary is left in place so the removal stays reversible.
+    if (body.force === true) {
+      const ownerAuth = await requireAdminApi('security.manage');
+      if (!ownerAuth.ok) return NextResponse.json({ error: ownerAuth.error }, { status: ownerAuth.status, headers: { 'Cache-Control': 'no-store' } });
+      if (ownerAuth.profile.role !== 'admin' && ownerAuth.profile.role !== 'super_admin') {
+        return NextResponse.json({ error: 'الحذف الإجباري متاح للمالك فقط.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const forceReason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (forceReason.length < 3) {
+        return NextResponse.json({ error: 'اكتب سبب الحذف الإجباري (3 أحرف على الأقل) ليُسجَّل مع النسخة الاحتياطية.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const queueRows = await supabaseServerAdminRequest<Array<Record<string, unknown>>>(
+        '/rest/v1/social_publish_queue?content_id=eq.' + encodeURIComponent(id) + '&select=*',
+      ).catch(() => []);
+      const catalogRows = await supabaseServerAdminRequest<Array<Record<string, unknown>>>(
+        '/rest/v1/videos?metadata->>videoGenerationRequestId=eq.' + encodeURIComponent(id) + '&select=*',
+      ).catch(() => []);
+      const snapshotRecorded = await recordAdminAuditEvent({
+        action: 'video_generation.force_delete_snapshot',
+        permission: 'security.manage',
+        resourceType: 'video_generation_requests',
+        resourceId: id,
+        metadata: {
+          reason: forceReason,
+          adminId: ownerAuth.profile.id,
+          adminRole: ownerAuth.profile.role,
+          request: current as unknown as Record<string, unknown>,
+          queueRows: queueRows ?? [],
+          catalogRows: catalogRows ?? [],
+        },
+      }).then(() => true).catch((error) => {
+        console.error('[api/admin/videos/[id]] force delete snapshot failed; nothing was deleted:', error);
+        return false;
+      });
+      if (!snapshotRecorded) {
+        return NextResponse.json({ error: 'تعذر حفظ نسخة احتياطية من الصفوف؛ لم يُحذف أي شيء.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+      }
+      let removedQueueRows = 0;
+      let removedCatalogRows = 0;
+      try {
+        if ((queueRows ?? []).length > 0) {
+          const deletedQueue = await supabaseServerAdminRequest<Array<{ id: string }>>(
+            '/rest/v1/social_publish_queue?content_id=eq.' + encodeURIComponent(id) + '&select=id',
+            { method: 'DELETE', headers: { Prefer: 'return=representation' } },
+          );
+          removedQueueRows = deletedQueue?.length ?? 0;
+        }
+        if ((catalogRows ?? []).length > 0) {
+          const deletedCatalog = await supabaseServerAdminRequest<Array<{ id: string }>>(
+            '/rest/v1/videos?metadata->>videoGenerationRequestId=eq.' + encodeURIComponent(id) + '&select=id',
+            { method: 'DELETE', headers: { Prefer: 'return=representation' } },
+          );
+          removedCatalogRows = deletedCatalog?.length ?? 0;
+        }
+        const deletedRequest = await supabaseServerAdminRequest<Array<{ id: string }>>(
+          '/rest/v1/video_generation_requests?id=eq.' + encodeURIComponent(id) + '&select=id',
+          { method: 'DELETE', headers: { Prefer: 'return=representation' } },
+        );
+        if (deletedRequest?.length !== 1 || deletedRequest[0]?.id !== id) {
+          return NextResponse.json({
+            error: 'حُفظت النسخة الاحتياطية وحُذفت الارتباطات، لكن سجل الطلب لم يُحذف. لم يُفقد شيء؛ راجع السجل.',
+            removedQueueRows,
+            removedCatalogRows,
+            snapshotRecorded: true,
+          }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+        }
+      } catch (forceError) {
+        const message = forceError instanceof Error ? forceError.message : String(forceError);
+        console.error('[api/admin/videos/[id]] force delete failed after the snapshot was saved:', message);
+        return NextResponse.json({
+          error: 'حُفظت النسخة الاحتياطية لكن الحذف توقف في المنتصف. راجع سجل الإدارة قبل إعادة المحاولة.',
+          removedQueueRows,
+          removedCatalogRows,
+          snapshotRecorded: true,
+        }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const forceAuditRecorded = await runPostCommitAudit(
+        () => recordAdminAuditEvent({
+          action: 'video_generation.force_delete',
+          permission: 'security.manage',
+          resourceType: 'video_generation_requests',
+          resourceId: id,
+          metadata: {
+            reason: forceReason,
+            adminId: ownerAuth.profile.id,
+            adminRole: ownerAuth.profile.role,
+            previousStatus: current.status,
+            removedQueueRows,
+            removedCatalogRows,
+            mediaLeftInCloudinary: Boolean(current.video_url),
+          },
+        }),
+        error => console.error('[api/admin/videos/[id]] force delete audit failed after committed deletion:', error),
+      );
+      return NextResponse.json({
+        ok: true,
+        deletedId: id,
+        removedQueueRows,
+        removedCatalogRows,
+        snapshotRecorded: true,
+        auditRecorded: forceAuditRecorded,
+        mediaLeftInCloudinary: Boolean(current.video_url),
+        message: 'حُذف الطلب وارتباطاته، والنسخة الاحتياطية محفوظة في سجل الإدارة. ملف الفيديو في Cloudinary لم يُحذف.',
+      }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const audience = resolveVideoRequestAudience(current.content);
     if (!audience.ok) return NextResponse.json({ error: 'بيانات جمهور الطلب غير صالحة؛ تم منع الحذف.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
     if (audience.audience === 'kids') {

@@ -478,6 +478,36 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
     } finally { setBusyId(null); }
   }
 
+  // Owner force delete: removes the request and its queue/library links even when the
+  // safe delete refuses. The rows are copied into the audit log first, and the generated
+  // file stays in Cloudinary so the removal can be undone.
+  async function forceDeleteRequest(request: VideoGenerationRequest) {
+    const confirmation = [
+      `حذف إجباري للطلب «${request.title}».`,
+      "هيتحذف سجل الطلب وكل صفوف الطابور وسجل المكتبة المرتبطين بيه، حتى لو كانوا مرتبطين.",
+      "هتتحفظ نسخة كاملة من الصفوف في سجل الإدارة قبل الحذف.",
+      "ملف الفيديو في Cloudinary مش هيتحذف.",
+      "متابعة؟",
+    ].join("\n");
+    if (!window.confirm(confirmation)) return;
+    const reason = window.prompt("اكتب سبب الحذف الإجباري (هيتسجل في السجل):", "");
+    if (!reason || reason.trim().length < 3) return;
+    setBusyId(request.id); setError(""); setMessage("");
+    try {
+      const response = await fetch(`/api/admin/videos/${encodeURIComponent(request.id)}`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmed: true, expectedUpdatedAt: request.updated_at, force: true, reason: reason.trim() }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok && data.error === "step_up_required" && redirectToAdminStepUp(data.nextPath)) return;
+      if (!response.ok) throw new Error(data.error || "تعذر الحذف الإجباري.");
+      setMessage(`تم الحذف الإجباري: ${data.removedQueueRows ?? 0} صف طابور و${data.removedCatalogRows ?? 0} سجل مكتبة، والنسخة الاحتياطية محفوظة في سجل الإدارة.`);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "تعذر الحذف الإجباري.");
+    } finally { setBusyId(null); }
+  }
+
   async function deleteProjectCopy(request: VideoGenerationRequest) {
     const content = request.content && typeof request.content === "object" && !Array.isArray(request.content)
       ? request.content as Record<string, unknown> : {};
@@ -896,6 +926,9 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                         : "حذف سجل الطلب"}
                     </Button>
                   )}
+                  <Button variant="outline" disabled={busyId === request.id} onClick={() => void forceDeleteRequest(request)}>
+                    حذف إجباري (المالك)
+                  </Button>
                 </div>
               </div>
               {request.error_message && (
