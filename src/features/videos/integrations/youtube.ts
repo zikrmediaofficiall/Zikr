@@ -1,3 +1,4 @@
+import { syncYoutubeAnalyticsSnapshot } from '@/features/videos/services/youtube-analytics-snapshot';
 import { getServerEnv } from '@/lib/env';
 import { createAdminClient } from '@/lib/supabase/server';
 
@@ -435,6 +436,10 @@ export async function syncYoutubeFeed(maxResults = 24): Promise<YoutubeChannelFe
       const { error: profileError } = await supabase.from('social_platform_profiles').upsert(channelProfile, { onConflict: 'platform' });
       if (profileError) throw profileError;
     }
+
+    // Watch time is not in the Data API, so the channel's analytics snapshot is refreshed
+    // alongside the feed. The call never throws, so a failed pull cannot fail the sync.
+    await syncYoutubeAnalyticsSnapshot();
 
     const videos = await readCachedVideos(channelId);
     const channel = toYoutubeChannel(channelProfile);
