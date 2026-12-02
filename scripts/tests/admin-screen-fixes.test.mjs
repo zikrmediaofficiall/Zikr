@@ -68,5 +68,8 @@ assert.ok(!contentPage.includes("content.length : \"غير متاح\"") && !cont
 assert.ok(library.includes(".in('review_status', ['editorial_review', 'scholarly_review'])"), "Library review counter must be an exact count, not a sample tally");
 assert.ok(library.includes("أحدث 100 مادة تحديثًا"), "Library table must disclose the 100-row sample");
 assert.ok(library.includes("libraryTotalResult.count ?? 0 : 'غير متاح'"), "Library total card must read the exact inventory count, not the sample size");
+assert.ok(queues.includes("exactStatusCounts"), "Queue counters must use exact per-status counts");
+assert.ok(queues.includes("supabaseServerAdminCount"), "Queue page must read exact counts from the admin count helper");
+assert.ok(queues.includes("العدادات من عينة آخر"), "Queue page must label counters that fall back to the sample");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
