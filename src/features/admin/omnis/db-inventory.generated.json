@@ -1,6 +1,6 @@
 {
- "migrationCount": 492,
- "latestMigration": "20261202180000_occasion_recurrence",
+ "migrationCount": 493,
+ "latestMigration": "20261202193000_quran_ayahs_audio_url_index",
  "tables": [
   {
    "table": "admin_audit_events",
