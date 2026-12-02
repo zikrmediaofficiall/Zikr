@@ -150,7 +150,7 @@ assert.ok(preflightHandlerIndex >= 0 && preflightHandlerIndex < preflightCallInd
   "the Prelive preflight must run before creating a run ledger row");
 assert.match(agentSource, /mode !== "qf_preflight" && mode !== "qf_production_preflight"/,
   "the handler must expose only the explicit Prelive and Production smoke modes");
-assert.match(agentSource, /const expectedEnvironment = mode === "qf_preflight" \\? "prelive" : "production"/,
+assert.ok(agentSource.includes('const expectedEnvironment = mode === "qf_preflight" ? "prelive" : "production"'),
   "each smoke mode must be bound to its matching environment");
 assert.match(agentSource, /environment !== expectedEnvironment/,
   "the smoke handler must reject credentials configured for the wrong environment");
