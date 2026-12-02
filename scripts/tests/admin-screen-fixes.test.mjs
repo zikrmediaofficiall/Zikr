@@ -68,5 +68,12 @@ assert.ok(!contentPage.includes("content.length : \"غير متاح\"") && !cont
 assert.ok(library.includes(".in('review_status', ['editorial_review', 'scholarly_review'])"), "Library review counter must be an exact count, not a sample tally");
 assert.ok(library.includes("أحدث 100 مادة تحديثًا"), "Library table must disclose the 100-row sample");
 assert.ok(library.includes("libraryTotalResult.count ?? 0 : 'غير متاح'"), "Library total card must read the exact inventory count, not the sample size");
+assert.ok(videoRequestApi.includes("supabaseServerAdminCount('video_generation_requests')"), "Video requests API must return an exact total");
+assert.ok(videoRequestApi.includes("searchParams.get('limit')") && videoRequestApi.includes("searchParams.get('offset')"), "Video requests API must accept limit/offset");
+const videoRequestsClient = read("src/features/admin/video-requests/components/admin-video-requests-client.tsx");
+assert.ok(videoRequestsClient.includes("offset=${safePage * PAGE_SIZE}"), "Video requests client must page through the API");
+assert.ok(videoRequestsClient.includes("من أصل"), "Video requests client must show the exact total");
+const videoAutomation = read("src/features/videos/services/video-automation.ts");
+assert.ok(videoAutomation.includes("getAllVideoRequests(limit = 200, offset = 0)"), "Video request inventory must accept pagination params");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");

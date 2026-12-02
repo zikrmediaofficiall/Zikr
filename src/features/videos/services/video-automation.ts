@@ -241,10 +241,13 @@ export async function claimPendingVideoRequests(limit = 100): Promise<VideoGener
 }
 
 
-export async function getAllVideoRequests(): Promise<VideoGenerationRequest[]> {
+export async function getAllVideoRequests(limit = 200, offset = 0): Promise<VideoGenerationRequest[]> {
+  // Review finding P2: server-side pagination so older video requests stay reachable.
+  const safeLimit = Math.max(1, Math.min(500, Number.isFinite(limit) ? Math.floor(limit) : 200));
+  const safeOffset = Math.max(0, Number.isFinite(offset) ? Math.floor(offset) : 0);
   try {
     const rows = await supabaseServerAdminRequest<unknown>(
-      '/rest/v1/video_generation_requests?order=created_at.desc&limit=200',
+      `/rest/v1/video_generation_requests?order=created_at.desc&limit=${safeLimit}&offset=${safeOffset}`,
     );
     if (!Array.isArray(rows)) {
       throw new Error("Video request inventory query returned an invalid row set.");
