@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
-import { adsenseAccountMeta } from "@/lib/ads/adsense-meta";
+import { adsenseAccountMetaForDeployment } from "@/lib/ads/adsense-meta";
 import { serializeJsonLd } from "@/lib/json-ld";
 import "./globals.css";
 import { SiteShell } from "@/components/layout/site-shell";
@@ -44,8 +43,12 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const { locale, htmlLocale } = await getRequestLocaleContext();
-  const reqHeaders = await headers();
-  const adsenseOther = adsenseAccountMeta({ host: reqHeaders.get("x-forwarded-host") ?? reqHeaders.get("host"), userAgent: reqHeaders.get("user-agent"), canonicalUrl: siteConfig.url });
+  // Build-time deployment facts only: reading request headers here would opt every route
+  // into dynamic rendering and stop the whole site from being cached at the edge.
+  const adsenseOther = adsenseAccountMetaForDeployment({
+    vercelEnv: process.env.VERCEL_ENV,
+    client: process.env.NEXT_PUBLIC_ADSENSE_CLIENT,
+  });
   const isEnglish = locale === "en";
   const [seo, social] = await Promise.all([
     getSiteSetting("seo"),

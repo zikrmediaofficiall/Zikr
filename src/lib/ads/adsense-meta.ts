@@ -26,3 +26,26 @@ export function adsenseAccountMeta(input: { host: string | null; userAgent: stri
   if (!input.host || input.host.toLowerCase() !== canonicalHost) return undefined;
   return { "google-adsense-account": CLIENT };
 }
+
+/**
+ * Deployment-level AdSense account meta.
+ *
+ * The per-request variant above needs the request host and user agent, and
+ * reading them in the root layout opts every route in the app into dynamic
+ * rendering, so nothing can be cached at the edge. This variant decides from
+ * build-time deployment facts instead: the meta is emitted on production
+ * deployments only, and never on previews or in development.
+ *
+ * The tag is the AdSense account/verification meta, not the ad script: ad
+ * scripts still load only through the web runtime, and no page gains or loses
+ * an ad slot because of this.
+ */
+export function adsenseAccountMetaForDeployment(input: {
+  vercelEnv?: string | null;
+  client?: string | null;
+}): Record<string, string> | undefined {
+  const client = normalizeClient(input.client ?? undefined);
+  if (!/^ca-pub-\d{8,}$/.test(client)) return undefined;
+  if ((input.vercelEnv ?? "").trim().toLowerCase() !== "production") return undefined;
+  return { "google-adsense-account": client };
+}
