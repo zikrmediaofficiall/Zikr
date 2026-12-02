@@ -21,4 +21,11 @@ for (const [name, limit] of [["admin_page_views", 500], ["admin_audit_events", 5
   assert.ok(re.test(svc), `${name} query limit must match ANALYTICS_ROW_LIMITS (${limit})`);
 }
 assert.ok(svc.includes("partialSources(") && svc.includes("generatedAt"));
+
+// Review finding P2: a failed revenue read on the OMNIS growth page used to fall
+// back to an empty list, which reads as "no revenue recorded" instead of an error.
+const growthPage = readFileSync("src/app/admin/omnis/growth/page.tsx", "utf8");
+assert.match(growthPage, /let revenueError: string \| null = null;/, "the revenue read must track its own failure state");
+assert.match(growthPage, /تعذرت قراءة الإيرادات المحفوظة/, "the page must say the revenue numbers are unknown, not zero");
+assert.ok(growthPage.includes('{revenueError ? <p role="alert"'), "the revenue failure must be rendered to the admin");
 console.log("Admin analytics completeness contracts passed.");
