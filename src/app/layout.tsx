@@ -9,6 +9,7 @@ import { defaultOgImage, siteConfig } from "@/lib/site";
 import { Analytics } from "@/components/layout/analytics";
 import { DeferredRuntime } from "@/components/layout/deferred-runtime";
 import { DeferredAnalytics } from "@/components/layout/deferred-analytics";
+import { BehaviorAnalytics } from "@/components/layout/behavior-analytics";
 import { OfflineNavigationGuard } from "@/components/layout/offline-navigation-guard";
 import { NativeCapacitorBridgeLoader } from "@/components/layout/native-capacitor-bridge-loader";
 import { WebAdvertisingRuntime } from "@/components/layout/web-advertising-runtime";
@@ -191,6 +192,7 @@ export default async function RootLayout({
         <Analytics />
         <DeferredRuntime />
         <DeferredAnalytics />
+        <BehaviorAnalytics />
       </body>
     </html>
   );
