@@ -67,6 +67,6 @@ assert.ok(contentPage.includes("أحدث 20 عنصرًا من كل نوع"), "Co
 assert.ok(!contentPage.includes("content.length : \"غير متاح\"") && !contentPage.includes("content.length - publishedCount"), "Content cards must not present the sample size as the inventory total");
 assert.ok(library.includes(".in('review_status', ['editorial_review', 'scholarly_review'])"), "Library review counter must be an exact count, not a sample tally");
 assert.ok(library.includes("أحدث 100 مادة تحديثًا"), "Library table must disclose the 100-row sample");
-assert.ok(!library.includes("rows.length : 'غير متاح'"), "Library total card must not present the sample size as the total");
+assert.ok(library.includes("libraryTotalResult.count ?? 0 : 'غير متاح'"), "Library total card must read the exact inventory count, not the sample size");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
