@@ -14,13 +14,17 @@ type BookmarkButtonProps = {
   itemType: FavoriteItemType;
   /** Pre-fetched value from server to avoid an extra round-trip per item */
   initialSaved?: boolean;
+  /** Render English labels on English pages; Arabic is the default. */
+  isEnglish?: boolean;
 };
 
 export function BookmarkButton({
   keyRef,
   itemType,
   initialSaved,
+  isEnglish = false,
 }: BookmarkButtonProps) {
+  const t = (ar: string, en: string) => (isEnglish ? en : ar);
   const [isClient, setIsClient] = useState(false);
   const [saved, setSaved] = useState(initialSaved ?? false);
   const [isPending, startTransition] = useTransition();
@@ -42,22 +46,22 @@ export function BookmarkButton({
       if (saved) {
         const res = await removeFavorite(keyRef, itemType);
         if ("error" in res) {
-          toast.error("فشل في إزالة المفضلة");
+          toast.error(t("فشل في إزالة المفضلة", "Could not remove from favorites"));
         } else {
           setSaved(false);
-          toast.success("تمت الإزالة من المفضلة");
+          toast.success(t("تمت الإزالة من المفضلة", "Removed from favorites"));
         }
       } else {
         const res = await addFavorite(keyRef, itemType);
         if ("error" in res) {
           if (res.error === "Unauthorized") {
-            toast.error("يرجى تسجيل الدخول لحفظ المفضلة");
+            toast.error(t("يرجى تسجيل الدخول لحفظ المفضلة", "Sign in first to save favorites"));
           } else {
-            toast.error("فشل في إضافة المفضلة");
+            toast.error(t("فشل في إضافة المفضلة", "Could not add to favorites"));
           }
         } else {
           setSaved(true);
-          toast.success("تمت الإضافة إلى المفضلة");
+          toast.success(t("تمت الإضافة إلى المفضلة", "Added to favorites"));
         }
       }
     });
@@ -68,9 +72,9 @@ export function BookmarkButton({
       <button
         className="text-sm text-brand-gold/50 disabled:opacity-50 cursor-default"
         disabled
-        title="جاري التحميل..."
+        title={t("جاري التحميل...", "Loading...")}
       >
-        ☆ حفظ
+        {t("☆ حفظ", "☆ Save")}
       </button>
     );
   }
@@ -80,9 +84,9 @@ export function BookmarkButton({
       className="text-sm text-brand-gold disabled:opacity-50 hover:scale-110 transition-transform"
       onClick={toggle}
       disabled={isPending}
-      title={saved ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}
+      title={saved ? t("إزالة من المفضلة", "Remove from favorites") : t("إضافة إلى المفضلة", "Add to favorites")}
     >
-      {saved ? "★ محفوظ" : "☆ حفظ"}
+      {saved ? t("★ محفوظ", "★ Saved") : t("☆ حفظ", "☆ Save")}
     </button>
   );
 }

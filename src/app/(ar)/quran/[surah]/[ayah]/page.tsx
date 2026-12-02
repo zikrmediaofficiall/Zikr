@@ -97,7 +97,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
               {ayah.translationAvailable && ayah.textEn ? (
                 <>
                   <p className="text-lg leading-8 text-brand-cream/85">{ayah.textEn}</p>
-                  {ayah.textEnEdition === "en.pickthall" ? <p className="mt-2 text-xs text-brand-cream/45">Marmaduke Pickthall · en.pickthall</p> : null}
+                  {ayah.textEnEdition === "en.pickthall" ? <p className="mt-2 text-xs text-brand-cream/45">Marmaduke Pickthall (1930)</p> : null}
                 </>
               ) : <p className="text-sm text-brand-cream/55">English translation is not available for this verse yet. The Arabic text remains visible.</p>}
             </div>
@@ -105,7 +105,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
 
           <div className='mt-8 flex items-center justify-between pt-6 border-t'>
             <div className="flex gap-4">
-              <BookmarkButton keyRef={`quran:${surahId}:${ayah.numberInSurah}`} itemType="quran" />
+              <BookmarkButton keyRef={`quran:${surahId}:${ayah.numberInSurah}`} itemType="quran" isEnglish={isEnglish} />
               <ShareButton
                 title={isEnglish ? `${surahMeta.name} — Verse ${ayah.numberInSurah}` : `سورة ${surahMeta.name} — الآية ${ayah.numberInSurah}`}
                 text={isEnglish && ayah.translationAvailable ? String(ayah.textEn) : (ayah.textAr ?? ayah.text)}
