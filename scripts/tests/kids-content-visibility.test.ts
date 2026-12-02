@@ -921,7 +921,10 @@ assert.match(kidsVideoDetailSource, /Supabase is not configured; Kids generated 
 assert.match(kidsVideoDetailSource, /Kids generated video detail query returned an invalid row set/);
 assert.doesNotMatch(kidsVideoDetailSource, /\.catch\(\(\) => \[\]\)/);
 assert.ok(kidsGamesAdminPage.includes('supabaseServerAdminCount("kids_games")'), "the Kids games total must use an exact count rather than the 100-row sample");
-assert.ok(kidsGamesAdminPage.includes("ضمن آخر 100"), "published/featured game counts must disclose their sample scope");
+assert.ok(kidsGamesAdminPage.includes("منشور / مميز (عدد دقيق)"), "published/featured game counts must be exact counts, not the 100-row sample");
+assert.ok(kidsGamesAdminPage.includes('supabaseServerAdminCount("kids_games", { column: "published", value: "true" })') &&
+  kidsGamesAdminPage.includes('supabaseServerAdminCount("kids_games", { column: "featured", value: "true" })'),
+  "published and featured counts must come from exact status-filtered counts");
 assert.ok(kidsGamesAdminPage.includes("آخر 100 سجل"), "the game comparison table must disclose its bounded sample size");
 assert.ok(kidsGamesAdminPage.includes('gamesResult.status === "fulfilled" && missingRuntime.length > 0'), "runtime mismatch warnings must not be inferred from a failed games query");
 assert.ok(kidsGamesAdminPage.includes('gamesResult.status === "fulfilled" && missingDatabase.length > 0'), "missing database game warnings must only appear after a successful read");

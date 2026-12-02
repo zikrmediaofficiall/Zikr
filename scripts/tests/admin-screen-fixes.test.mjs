@@ -105,5 +105,12 @@ assert.ok(videoAutomation.includes("getAllVideoRequests(limit = 200, offset = 0)
 const omnisPipeline = read("src/app/admin/omnis/video-pipeline/page.tsx");
 assert.ok(omnisPipeline.includes('supabaseServerAdminCount("video_generation_requests")'), "OMNIS pipeline must read the exact request total");
 assert.ok(omnisPipeline.includes("من أصل"), "OMNIS pipeline must show the exact total next to the sample summary");
+const kidsGamesPage = read("src/app/admin/kids/games/page.tsx");
+const kidsLevelsPage = read("src/app/admin/kids/levels/page.tsx");
+assert.ok(kidsGamesPage.includes('supabaseServerAdminCount("kids_games", { column: "published"'), "Kids games published counter must be exact");
+assert.ok(kidsGamesPage.includes('{ column: "featured", value: "true" }'), "Kids games featured counter must be exact");
+assert.ok(!kidsGamesPage.includes("games.filter((game) => game.published).length"), "Kids games must not tally the sample for published");
+assert.ok(kidsLevelsPage.includes('{ column: "mechanic", value: "quiz" }'), "Kids levels quiz counter must be exact");
+assert.ok(!kidsLevelsPage.includes("levels.filter((level) => level.published).length"), "Kids levels must not tally the sample for published");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
