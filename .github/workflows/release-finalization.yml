@@ -548,7 +548,7 @@ jobs:
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          url="$(vercel deploy --prebuilt --prod --yes --scope "${VERCEL_ORG_ID}")"
+          url="$(vercel deploy --prebuilt --archive=tgz --prod --yes --scope "${VERCEL_ORG_ID}")"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Production deployment: $url"
 
