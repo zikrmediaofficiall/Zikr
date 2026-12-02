@@ -18,7 +18,7 @@ for (const link of KIDS_SECTION_LINKS) {
   assert.ok(link.descriptionEn.trim(), "English navigation description missing: " + link.id);
   assert.ok(link.href.startsWith("/kids"), "Kids navigation must stay within the Kids section: " + link.href);
 
-  const directPagePath = "src/app" + link.href + "/page.tsx";
+  const directPagePath = "src/app/(ar)" + link.href + "/page.tsx";
   if (existsSync(directPagePath)) continue;
 
   const slug = link.href.slice("/kids/".length);

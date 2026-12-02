@@ -158,7 +158,7 @@ for (const group of groups) {
 }
 
 function routeFile(href) {
-  return href === "/admin" ? "src/app/(ar)/admin/page.tsx" : join("src/app", href.slice(1), "page.tsx");
+  return href === "/admin" ? "src/app/(ar)/admin/page.tsx" : join("src/app/(ar)", href.slice(1), "page.tsx");
 }
 for (const item of items) {
   if (!existsSync(join(root, routeFile(item.href)))) failures.push("missing page for navigation target: " + item.href);
