@@ -264,8 +264,8 @@ assert.equal(scopedRequests.filter(request => request.url.endsWith("/oauth2/toke
 assert.ok(scopedRequests.some(request => request.url.includes("/content/api/v4/verses/by_chapter/1")));
 assert.ok(scopedRequests.some(request => request.url.includes("/content/api/v4/resources/tafsirs?language=ar")));
 assert.ok(scopedRequests.some(request => request.url.includes("/content/api/v4/tafsirs/151/by_chapter/1")));
-assert.throws(() => scopedClient.fetchVersesByChapter(115), /between 1 and 114/);
-assert.throws(() => scopedClient.fetchTafsirsByChapter(151, 1, 1, 51), /between 1 and 50/);
+await assert.rejects(() => scopedClient.fetchVersesByChapter(115), /between 1 and 114/);
+await assert.rejects(() => scopedClient.fetchTafsirsByChapter(151, 1, 1, 51), /between 1 and 50/);
 
 const qfRequests: Array<{ url: string; init?: RequestInit }> = [];
 let tokenIssueCount = 0;
