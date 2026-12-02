@@ -1,6 +1,6 @@
 {
- "migrationCount": 487,
- "latestMigration": "20261202080000_content_auto_publish",
+ "migrationCount": 488,
+ "latestMigration": "20261202120000_content_relations",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -194,6 +194,13 @@
   {
    "table": "content_publish_queue",
    "createdIn": "20261021235117",
+   "rls": true,
+   "policies": 1,
+   "dropped": false
+  },
+  {
+   "table": "content_relations",
+   "createdIn": "20261202120000",
    "rls": true,
    "policies": 1,
    "dropped": false

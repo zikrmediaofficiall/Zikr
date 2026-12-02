@@ -109,7 +109,13 @@
       "path": "/admin/omnis/pages"
     },
     {
+      "path": "/admin/omnis/project"
+    },
+    {
       "path": "/admin/omnis/push"
+    },
+    {
+      "path": "/admin/omnis/studio"
     },
     {
       "path": "/admin/omnis/video-pipeline"
@@ -118,16 +124,13 @@
       "path": "/admin/omnis/workflows"
     },
     {
-      "path": "/admin/omnis/project"
-    },
-    {
-      "path": "/admin/omnis/studio"
-    },
-    {
       "path": "/admin/prophets"
     },
     {
       "path": "/admin/queues"
+    },
+    {
+      "path": "/admin/relations"
     },
     {
       "path": "/admin/release"
@@ -169,13 +172,16 @@
       "path": "/admin/video"
     },
     {
+      "path": "/admin/video/assets"
+    },
+    {
+      "path": "/admin/video/clips"
+    },
+    {
       "path": "/admin/video/performance"
     },
     {
       "path": "/admin/video/qa"
-    },
-    {
-      "path": "/admin/video/clips"
     },
     {
       "path": "/admin/video/requests"
@@ -197,9 +203,6 @@
     },
     {
       "path": "/admin/video/templates"
-    },
-    {
-      "path": "/admin/video/assets"
     },
     {
       "path": "/admin/video/visuals"
