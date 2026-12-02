@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { resolveOccasionDate } from "@/lib/occasions/dates";
+import { occasionDateFromRow, resolveOccasionDate } from "@/lib/occasions/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,12 @@ type OccasionRow = {
   hijri_month: number | null;
   hijri_day: number | null;
   gregorian_date: string | null;
+  recurrence: string | null;
+  gregorian_month: number | null;
+  gregorian_day: number | null;
+  weekday: number | null;
+  hijri_day_start: number | null;
+  hijri_day_end: number | null;
   description_ar: string | null;
   sort_order: number;
   occasion_reminders: Array<{
@@ -40,7 +46,7 @@ export async function GET(request: Request) {
     const { data, error } = await supabase
       .from("occasions")
       .select(
-        "id,slug,title_ar,title_en,hijri_month,hijri_day,gregorian_date,description_ar,sort_order,occasion_reminders(id,days_before,title_ar,body_ar)",
+        "id,slug,title_ar,title_en,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,description_ar,sort_order,occasion_reminders(id,days_before,title_ar,body_ar)",
       )
       .eq("is_published", true)
       .order("sort_order", { ascending: true });
@@ -50,14 +56,7 @@ export async function GET(request: Request) {
     const now = new Date();
     const occasions = ((data ?? []) as unknown as OccasionRow[])
       .map((row) => {
-        const resolved = resolveOccasionDate(
-          row.gregorian_date
-            ? { kind: "gregorian", date: row.gregorian_date }
-            : row.hijri_month
-              ? { kind: "hijri", hijriMonth: row.hijri_month, hijriDay: row.hijri_day }
-              : { kind: "hijri", hijriMonth: 0, hijriDay: null },
-          now,
-        );
+        const resolved = resolveOccasionDate(occasionDateFromRow(row), now);
 
         return {
           id: row.id,

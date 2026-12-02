@@ -16,7 +16,10 @@ const HIJRI_FORMATTER = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
 
 export type OccasionDate =
   | { kind: "gregorian"; date: string }
-  | { kind: "hijri"; hijriMonth: number; hijriDay: number | null };
+  | { kind: "gregorian_annual"; month: number; day: number }
+  | { kind: "weekly"; weekday: number }
+  | { kind: "hijri"; hijriMonth: number; hijriDay: number | null }
+  | { kind: "hijri_range"; dayStart: number; dayEnd: number };
 
 export type ResolvedOccasionDate = {
   /** ISO calendar date (YYYY-MM-DD) of the next occurrence, or null when it cannot be resolved. */
@@ -63,6 +66,39 @@ function nextHijriOccurrence(hijriMonth: number, hijriDay: number | null, from: 
   return null;
 }
 
+/** The next Gregorian date on or after `from` with this month and day. */
+function nextGregorianAnnual(month: number, day: number, from: Date): string | null {
+  const start = startOfUtcDay(from);
+  for (let offset = 0; offset <= 400; offset += 1) {
+    const candidate = new Date(start.getTime() + offset * 86_400_000);
+    if (candidate.getUTCMonth() + 1 === month && candidate.getUTCDate() === day) return toIsoDate(candidate);
+  }
+  return null;
+}
+
+/** The next occurrence of a weekday, where 0 is Sunday. Today counts. */
+function nextWeekday(weekday: number, from: Date): string | null {
+  if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) return null;
+  const start = startOfUtcDay(from);
+  const offset = (weekday - start.getUTCDay() + 7) % 7;
+  return toIsoDate(new Date(start.getTime() + offset * 86_400_000));
+}
+
+/**
+ * The next day whose Hijri day-of-month falls inside [dayStart, dayEnd], which is how the
+ * white days (13-15 of every Hijri month) repeat without a row per month.
+ */
+function nextHijriDayRange(dayStart: number, dayEnd: number, from: Date): string | null {
+  const start = startOfUtcDay(from);
+  for (let offset = 0; offset <= 400; offset += 1) {
+    const candidate = new Date(start.getTime() + offset * 86_400_000);
+    const parts = hijriParts(candidate);
+    if (!parts) return null;
+    if (parts.day >= dayStart && parts.day <= dayEnd) return toIsoDate(candidate);
+  }
+  return null;
+}
+
 export function resolveOccasionDate(occasion: OccasionDate, from: Date = new Date()): ResolvedOccasionDate {
   const today = startOfUtcDay(from);
 
@@ -76,8 +112,63 @@ export function resolveOccasionDate(occasion: OccasionDate, from: Date = new Dat
     return { date: toIsoDate(target), daysAway };
   }
 
+  if (occasion.kind === "gregorian_annual") {
+    if (!Number.isInteger(occasion.month) || !Number.isInteger(occasion.day)) return { date: null, daysAway: null };
+    const annual = nextGregorianAnnual(occasion.month, occasion.day, today);
+    if (!annual) return { date: null, daysAway: null };
+    return { date: annual, daysAway: Math.round((new Date(`${annual}T00:00:00Z`).getTime() - today.getTime()) / 86_400_000) };
+  }
+
+  if (occasion.kind === "weekly") {
+    const weekly = nextWeekday(occasion.weekday, today);
+    if (!weekly) return { date: null, daysAway: null };
+    return { date: weekly, daysAway: Math.round((new Date(`${weekly}T00:00:00Z`).getTime() - today.getTime()) / 86_400_000) };
+  }
+
+  if (occasion.kind === "hijri_range") {
+    if (!Number.isInteger(occasion.dayStart) || !Number.isInteger(occasion.dayEnd)) return { date: null, daysAway: null };
+    const ranged = nextHijriDayRange(occasion.dayStart, occasion.dayEnd, today);
+    if (!ranged) return { date: null, daysAway: null };
+    return { date: ranged, daysAway: Math.round((new Date(`${ranged}T00:00:00Z`).getTime() - today.getTime()) / 86_400_000) };
+  }
+
   const date = nextHijriOccurrence(occasion.hijriMonth, occasion.hijriDay, today);
   if (!date) return { date: null, daysAway: null };
   const daysAway = Math.round((new Date(`${date}T00:00:00Z`).getTime() - today.getTime()) / 86_400_000);
   return { date, daysAway };
+}
+
+export type OccasionRecurrenceRow = {
+  recurrence?: string | null;
+  hijri_month: number | null;
+  hijri_day: number | null;
+  gregorian_date: string | null;
+  gregorian_month?: number | null;
+  gregorian_day?: number | null;
+  weekday?: number | null;
+  hijri_day_start?: number | null;
+  hijri_day_end?: number | null;
+};
+
+/**
+ * The one place that turns a stored occasion row into the date shape the resolver takes,
+ * so the API, the admin page and the reminder planner can never disagree about which
+ * column decides the date.
+ */
+export function occasionDateFromRow(row: OccasionRecurrenceRow): OccasionDate {
+  const recurrence = row.recurrence ?? (row.gregorian_date ? "one_off" : "hijri_annual");
+  if (recurrence === "gregorian_annual" && row.gregorian_month && row.gregorian_day) {
+    return { kind: "gregorian_annual", month: row.gregorian_month, day: row.gregorian_day };
+  }
+  if (recurrence === "weekly" && row.weekday !== null && row.weekday !== undefined) {
+    return { kind: "weekly", weekday: row.weekday };
+  }
+  if (recurrence === "monthly_hijri_range" && row.hijri_day_start && row.hijri_day_end) {
+    return { kind: "hijri_range", dayStart: row.hijri_day_start, dayEnd: row.hijri_day_end };
+  }
+  if (recurrence === "one_off" && row.gregorian_date) {
+    return { kind: "gregorian", date: row.gregorian_date };
+  }
+  if (row.gregorian_date && !row.hijri_month) return { kind: "gregorian", date: row.gregorian_date };
+  return { kind: "hijri", hijriMonth: row.hijri_month ?? 0, hijriDay: row.hijri_day };
 }

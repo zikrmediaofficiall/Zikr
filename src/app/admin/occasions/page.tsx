@@ -14,6 +14,12 @@ type OccasionRow = {
   hijri_month: number | null;
   hijri_day: number | null;
   gregorian_date: string | null;
+  recurrence: string | null;
+  gregorian_month: number | null;
+  gregorian_day: number | null;
+  weekday: number | null;
+  hijri_day_start: number | null;
+  hijri_day_end: number | null;
   is_published: boolean;
   sort_order: number;
   occasion_reminders: Array<{
@@ -24,7 +30,16 @@ type OccasionRow = {
   }>;
 };
 
+const WEEKDAY_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+
 function dateLabel(row: OccasionRow): string {
+  if (row.recurrence === "weekly" && row.weekday !== null) return `كل ${WEEKDAY_AR[row.weekday] ?? row.weekday}`;
+  if (row.recurrence === "monthly_hijri_range" && row.hijri_day_start && row.hijri_day_end) {
+    return `${row.hijri_day_start}-${row.hijri_day_end} من كل شهر هجري`;
+  }
+  if (row.recurrence === "gregorian_annual" && row.gregorian_month && row.gregorian_day) {
+    return `${row.gregorian_day}/${row.gregorian_month} ميلادي سنويًا`;
+  }
   if (row.hijri_month && row.hijri_day) return `${row.hijri_day}/${row.hijri_month} هجري`;
   if (row.hijri_month) return `شهر ${row.hijri_month} هجري`;
   return row.gregorian_date ?? "—";
