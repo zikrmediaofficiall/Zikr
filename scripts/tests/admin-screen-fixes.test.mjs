@@ -69,4 +69,11 @@ assert.ok(library.includes(".in('review_status', ['editorial_review', 'scholarly
 assert.ok(library.includes("أحدث 100 مادة تحديثًا"), "Library table must disclose the 100-row sample");
 assert.ok(library.includes("libraryTotalResult.count ?? 0 : 'غير متاح'"), "Library total card must read the exact inventory count, not the sample size");
 
+
+assert.ok(library.includes(".range(rangeFrom, rangeTo)"), "Library table must paginate server-side with a range");
+assert.ok(library.includes("title_ar.ilike."), "Library table must support server-side search");
+assert.ok(library.includes("pageSize = 50"), "Library page size must be fixed and documented");
+assert.ok(library.includes("filteredCountQuery"), "Library must count the filtered result set exactly");
+assert.ok(!library.includes(".limit(100)"), "Library table must no longer cap the list at 100 without pagination");
+
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
