@@ -78,7 +78,11 @@ jobs:
           statuses = {item.get("context"): item.get("state") for item in status.get("statuses", [])}
           missing = sorted(required - statuses.keys())
           failing = sorted(context for context in required if statuses.get(context) != "success")
-          if status.get("state") != "success" or missing or failing:
+          # Judge only the required CircleCI contexts on this exact commit. The
+          # combined commit state also reflects unrelated contexts, such as the
+          # daily scheduled english-content-sync job, which posts onto whatever
+          # main points at when it runs and must not gate a production release.
+          if missing or failing:
               print("Required commit statuses are not all successful.", file=sys.stderr)
               print("Missing: " + ", ".join(missing), file=sys.stderr)
               print("Not successful: " + ", ".join(failing), file=sys.stderr)
