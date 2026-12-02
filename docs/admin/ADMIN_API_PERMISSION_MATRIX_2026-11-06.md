@@ -34,7 +34,7 @@
 | POST | `/api/admin/video-purge` | `video.delete` — MFA step-up before destructive cleanup |
 | GET | `/api/admin/video-generation` | `video.manage`; `kids.manage` for Kids rows |
 | DELETE | `/api/admin/video-generation` | `video.delete` |
-| PATCH | `/api/admin/video-generation` | `video.manage`; `kids.manage` for Kids approval only — external publish retry returns HTTP 410 |
+| PATCH | `/api/admin/video-generation` | `video.manage`; `kids.manage` for Kids approval only; `security.manage` for the owner-only manual override — external publish retry returns HTTP 410 |
 | GET | `/api/admin/video-generation/prophet-candidates` | `video.manage` |
 | GET | `/api/admin/video-generation/sources` | `video.manage`; `kids.manage` for Kids sources |
 | GET | `/api/admin/social/youtube/connect` | `social.manage` + `social.publish` MFA step-up — publishing-capable OAuth |
@@ -44,7 +44,7 @@
 | POST | `/api/admin/videos/[id]/retry` | `video.manage`; `kids.manage` for Kids audience only |
 | GET | `/api/admin/videos/[id]` | `video.manage`; `kids.manage` for Kids audience |
 | PATCH | `/api/admin/videos/[id]` | `video.manage`; `kids.manage` for Kids audience only |
-| DELETE | `/api/admin/videos/[id]` | `video.delete`؛ و`kids.manage` إضافية لطلبات الأطفال |
+| DELETE | `/api/admin/videos/[id]` | `video.delete`؛ و`kids.manage` إضافية لطلبات الأطفال؛ و`security.manage` للحذف الإجباري من المالك |
 | POST | `/api/admin/videos/[id]/project-copy` | `video.delete` MFA step-up؛ و`kids.manage` إضافية لطلبات الأطفال — حذف نسخة ZIKR فقط مع الحفاظ على المنشورات الخارجية |
 | POST | `/api/admin/videos/create` | `video.manage`, `kids.manage` (Kids audience only) |
 | GET | `/api/admin/videos` | `video.manage`; `kids.manage` for Kids rows |

@@ -461,6 +461,19 @@ export function inspectVideoQueueItemApproval(input: {
     };
   }
 
+  // Owner override: an approval the account owner pressed himself, recorded in
+  // content.ownerApprovalOverride with who, when, why and the checks it skipped.
+  // It settles this one request. The gates, the rights rules and the asset topic
+  // controls are unchanged and still decide every other path.
+  const ownerOverride = record(content.ownerApprovalOverride);
+  if (
+    ownerOverride?.approved === true &&
+    typeof ownerOverride.approvedBy === "string" && ownerOverride.approvedBy.trim().length > 0 &&
+    typeof ownerOverride.approvedAt === "string" && ownerOverride.approvedAt.trim().length > 0 &&
+    typeof ownerOverride.reason === "string" && ownerOverride.reason.trim().length > 0
+  ) {
+    return { approved: true, reason: null, missingChecks: [], approvalStatus: "owner_override" };
+  }
   if (audience === "kids" && (
     !hasCompleteKidsVideoSeriesMetadata(content) ||
     normalizeVideoMarker(content.kidsVideoQaStatus) !== "passed"

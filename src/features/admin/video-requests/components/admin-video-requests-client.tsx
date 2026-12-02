@@ -478,6 +478,36 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
     } finally { setBusyId(null); }
   }
 
+  // Owner force delete: removes the request and its queue/library links even when the
+  // safe delete refuses. The rows are copied into the audit log first, and the generated
+  // file stays in Cloudinary so the removal can be undone.
+  async function forceDeleteRequest(request: VideoGenerationRequest) {
+    const confirmation = [
+      `حذف إجباري للطلب «${request.title}».`,
+      "هيتحذف سجل الطلب وكل صفوف الطابور وسجل المكتبة المرتبطين بيه، حتى لو كانوا مرتبطين.",
+      "هتتحفظ نسخة كاملة من الصفوف في سجل الإدارة قبل الحذف.",
+      "ملف الفيديو في Cloudinary مش هيتحذف.",
+      "متابعة؟",
+    ].join("\n");
+    if (!window.confirm(confirmation)) return;
+    const reason = window.prompt("اكتب سبب الحذف الإجباري (هيتسجل في السجل):", "");
+    if (!reason || reason.trim().length < 3) return;
+    setBusyId(request.id); setError(""); setMessage("");
+    try {
+      const response = await fetch(`/api/admin/videos/${encodeURIComponent(request.id)}`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmed: true, expectedUpdatedAt: request.updated_at, force: true, reason: reason.trim() }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok && data.error === "step_up_required" && redirectToAdminStepUp(data.nextPath)) return;
+      if (!response.ok) throw new Error(data.error || "تعذر الحذف الإجباري.");
+      setMessage(`تم الحذف الإجباري: ${data.removedQueueRows ?? 0} صف طابور و${data.removedCatalogRows ?? 0} سجل مكتبة، والنسخة الاحتياطية محفوظة في سجل الإدارة.`);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "تعذر الحذف الإجباري.");
+    } finally { setBusyId(null); }
+  }
+
   async function deleteProjectCopy(request: VideoGenerationRequest) {
     const content = request.content && typeof request.content === "object" && !Array.isArray(request.content)
       ? request.content as Record<string, unknown> : {};
@@ -599,6 +629,40 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       setDetails(null); await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "تعذر اعتماد الفيديو للنشر.");
+    } finally { setBusyId(null); }
+  }
+
+  // Owner override: the owner presses this himself for one request the automated
+  // checks stopped. The confirm names exactly what will be skipped and the reason
+  // is recorded with the approval in the audit log.
+  async function ownerApproveOverride() {
+    if (!details) return;
+    const skipped = APPROVAL_CHECKS.filter((check) => !approvalChecks[check.key]).map((check) => check.label);
+    const kidsSkipped = details.content && typeof details.content === "object" && !Array.isArray(details.content)
+      ? (details.content as Record<string, unknown>).audience === "kids"
+      : false;
+    const warning = [
+      "اعتماد المالك اليدوي: الفحص التلقائي مش هيحكم على الفيديو ده.",
+      skipped.length ? `الفحوص التي ستُتخطى: ${skipped.join("، ")}.` : "كل الفحوص المعلَّمة مكتملة، لكن الاعتماد هيتم يدويًا منك.",
+      kidsSkipped ? "تنبيه: الفيديو ده محتوى أطفال، وفحص أمان الأطفال التلقائي مش هيوقف النشر بعد الاعتماد اليدوي." : "",
+      "العملية هتتسجل باسمك في سجل الإدارة. تكمل؟",
+    ].filter(Boolean).join("\n");
+    if (!window.confirm(warning)) return;
+    const reason = window.prompt("اكتب سبب الاعتماد اليدوي (هيتسجل في السجل):", "");
+    if (!reason || reason.trim().length < 3) return;
+    setBusyId(details.id); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/admin/video-generation", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: details.id, action: "owner_approve", confirm: true, reason: reason.trim() }),
+      });
+      const responseData = await response.json().catch(() => ({}));
+      if (!response.ok && responseData.error === "step_up_required" && redirectToAdminStepUp(responseData.nextPath)) return;
+      if (!response.ok) throw new Error(responseData.error || "تعذر الاعتماد اليدوي.");
+      setMessage("تم الاعتماد اليدوي من المالك وتسجيله في سجل الإدارة. سيُنشر الفيديو في أول موعد متاح.");
+      setDetails(null); await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "تعذر الاعتماد اليدوي.");
     } finally { setBusyId(null); }
   }
 
@@ -862,6 +926,9 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                         : "حذف سجل الطلب"}
                     </Button>
                   )}
+                  <Button variant="outline" disabled={busyId === request.id} onClick={() => void forceDeleteRequest(request)}>
+                    حذف إجباري (المالك)
+                  </Button>
                 </div>
               </div>
               {request.error_message && (
@@ -977,6 +1044,12 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                     <Button variant="primary" disabled={busyId === details.id || APPROVAL_CHECKS.some((check) => !approvalChecks[check.key])} onClick={() => void approveForPublishing()}>
                       {busyId === details.id ? "جاري تسجيل الاعتماد…" : "اعتماد الفيديو للنشر"}
                     </Button>
+                    <div className="mt-4 rounded-xl border border-red-400/25 bg-red-500/10 p-4">
+                      <p className="text-xs leading-5 text-red-200/80">اعتماد المالك اليدوي يتخطى الفحوص الآلية لهذا الفيديو فقط، وبيتسجل باسمك في سجل الإدارة. استخدمه لما تكون راجعت الفيديو بنفسك.</p>
+                      <Button variant="outline" disabled={busyId === details.id} onClick={() => void ownerApproveOverride()}>
+                        {busyId === details.id ? "جاري الاعتماد اليدوي…" : "اعتماد المالك (يدوي)"}
+                      </Button>
+                    </div>
                   </>
                 )}
               </section>

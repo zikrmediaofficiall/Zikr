@@ -88,10 +88,169 @@ export async function PATCH(request: NextRequest) {
       errorMessage?: unknown;
       action?: unknown;
       qaChecklist?: unknown;
+      confirm?: unknown;
+      reason?: unknown;
     };
     const id = typeof body.id === 'string' ? body.id.trim() : '';
     const action = typeof body.action === 'string' ? body.action : '';
     if (!VIDEO_REQUEST_ID_PATTERN.test(id)) return NextResponse.json({ error: 'معرّف العملية غير صالح.' }, { status: 400 });
+
+    // Owner override. The account owner presses this himself for one specific request.
+    // It records who, when, why and which automated checks it skipped, publishes the
+    // library row through the same atomic approval, and writes an audit entry. The
+    // automated gates and the rights rules are unchanged; nothing automated can produce it.
+    if (action === 'owner_approve') {
+      const ownerAuth = await requireAdminApi('security.manage');
+      if (!ownerAuth.ok) return NextResponse.json({ error: ownerAuth.error }, { status: ownerAuth.status });
+      if (ownerAuth.profile.role !== 'admin' && ownerAuth.profile.role !== 'super_admin') {
+        return NextResponse.json({ error: 'اعتماد المالك متاح للمالك فقط.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+      }
+      if (body.confirm !== true) {
+        return NextResponse.json({ error: 'اعتماد المالك يحتاج تأكيدًا صريحًا منك.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const ownerReason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (ownerReason.length < 3) {
+        return NextResponse.json({ error: 'اكتب سبب الاعتماد اليدوي (3 أحرف على الأقل) ليُسجَّل في السجل.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const ownerRows = await supabaseServerAdminRequest<Array<{
+        id: string; status: string; category: string; video_url: string | null;
+        source_hash: string | null; content_hash: string | null; template_version: string | null;
+        content: unknown; updated_at: string;
+      }>>('/rest/v1/video_generation_requests?id=eq.' + encodeURIComponent(id) + '&select=id,status,category,video_url,source_hash,content_hash,template_version,content,updated_at&limit=1');
+      const ownerCurrent = ownerRows?.[0];
+      if (!ownerCurrent) return NextResponse.json({ error: 'عملية الفيديو غير موجودة.' }, { status: 404 });
+      if (ownerCurrent.status !== 'completed' || !ownerCurrent.video_url) {
+        return NextResponse.json({ error: 'لا يوجد ملف فيديو مكتمل لهذا الطلب؛ الاعتماد اليدوي يعمل على فيديو جاهز فقط.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+      }
+      if (!ownerCurrent.updated_at || !Number.isFinite(Date.parse(ownerCurrent.updated_at))) {
+        return NextResponse.json({ error: 'تاريخ تحديث طلب الفيديو غير صالح؛ حدّث الصفحة ثم أعد المحاولة.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const ownerContent = ownerCurrent.content && typeof ownerCurrent.content === 'object' && !Array.isArray(ownerCurrent.content)
+        ? ownerCurrent.content as Record<string, unknown> : {};
+      const ownerAudience = normalizeVideoAudience(ownerContent.audience);
+      if (!ownerAudience) {
+        return NextResponse.json({ error: 'فئة الجمهور غير معروفة؛ اضبط الجمهور أولًا حتى يعرف النظام أين يُنشر الفيديو.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const ownerKidsQaStatus = typeof ownerContent.kidsVideoQaStatus === 'string' ? ownerContent.kidsVideoQaStatus : null;
+      const ownerSnapshotHash = buildVideoApprovalSnapshotHash({
+        category: ownerCurrent.category,
+        sourceHash: ownerCurrent.source_hash,
+        contentHash: ownerCurrent.content_hash,
+        templateVersion: ownerCurrent.template_version,
+        videoUrl: ownerCurrent.video_url,
+        audience: ownerAudience,
+        kidsVideoQaStatus: ownerKidsQaStatus,
+      });
+      if (!ownerSnapshotHash) {
+        return NextResponse.json({ error: 'بصمة المصدر أو المحتوى أو ملف الفيديو ناقصة؛ لا يمكن ربط النسخة في المكتبة بدونها. أعد تجهيز الفيديو أولًا.' }, { status: 422, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const ownerCatalogSlug = 'zikr-' + id.toLowerCase().replace(/[^a-z0-9-]/g, '');
+      const ownerCatalogRows = await supabaseServerAdminRequest<Array<{
+        id: string; metadata: Record<string, unknown> | null; updated_at: string | null;
+      }>>('/rest/v1/videos?slug=eq.' + encodeURIComponent(ownerCatalogSlug) + '&select=id,metadata,updated_at&limit=2');
+      const ownerCatalog = ownerCatalogRows?.length === 1 ? ownerCatalogRows[0] : null;
+      if (!ownerCatalog?.id || !ownerCatalog.updated_at || !Number.isFinite(Date.parse(ownerCatalog.updated_at))) {
+        return NextResponse.json({ error: 'سجل الفيديو في المكتبة غير جاهز؛ الاعتماد اليدوي لا يغيّر العملية بدون سجل مكتبة واحد صالح.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const ownerReviewData = ownerContent.qualityReview && typeof ownerContent.qualityReview === 'object' && !Array.isArray(ownerContent.qualityReview)
+        ? ownerContent.qualityReview as Record<string, unknown> : {};
+      const ownerSkippedChecks: string[] = REQUIRED_VIDEO_APPROVAL_CHECKS.filter((key) => ownerReviewData[key] !== true);
+      if (ownerAudience === 'kids' && ownerKidsQaStatus !== 'passed') ownerSkippedChecks.push('kidsVideoQa');
+      const ownerReviewedAt = new Date().toISOString();
+      const ownerReviewedContent = { ...ownerContent, approvalSnapshotHash: ownerSnapshotHash };
+      const ownerCatalogPatch = buildVideoCatalogApprovalPatch({
+        metadata: ownerCatalog.metadata,
+        requestContent: ownerReviewedContent,
+        requestId: id,
+        videoUrl: ownerCurrent.video_url,
+        sourceHash: ownerCurrent.source_hash,
+        contentHash: ownerCurrent.content_hash,
+        templateVersion: ownerCurrent.template_version,
+        snapshotHash: ownerSnapshotHash,
+        reviewerId: ownerAuth.profile.id,
+        reviewedAt: ownerReviewedAt,
+        checks: Object.fromEntries(REQUIRED_VIDEO_APPROVAL_CHECKS.map((key) => [key, true])) as unknown as Parameters<typeof buildVideoCatalogApprovalPatch>[0]['checks'],
+      });
+      if (!ownerCatalogPatch) {
+        return NextResponse.json({ error: 'بيانات الفيديو في المكتبة لا تطابق نسخة المصدر؛ لم يتم الاعتماد اليدوي.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const ownerUpdatedContent = {
+        ...ownerReviewedContent,
+        approvalStatus: 'approved',
+        approvalReviewerId: ownerAuth.profile.id,
+        approvalReviewedAt: ownerReviewedAt,
+        ownerApprovalOverride: {
+          approved: true,
+          approvedBy: ownerAuth.profile.id,
+          approvedByRole: ownerAuth.profile.role,
+          approvedAt: ownerReviewedAt,
+          reason: ownerReason,
+          skippedChecks: ownerSkippedChecks,
+          previousApprovalStatus: typeof ownerContent.approvalStatus === 'string' ? ownerContent.approvalStatus : null,
+          kidsVideoQaStatus: ownerKidsQaStatus,
+        },
+      };
+      let ownerApprovalRows: Array<{ request_id: string; catalog_video_id: string; updated_at: string }> | null = null;
+      try {
+        ownerApprovalRows = await supabaseServerAdminRequest<Array<{ request_id: string; catalog_video_id: string; updated_at: string }>>(
+          '/rest/v1/rpc/admin_approve_video_generation_request',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+            body: JSON.stringify({
+              p_request_id: id,
+              p_expected_request_updated_at: ownerCurrent.updated_at,
+              p_catalog_video_id: ownerCatalog.id,
+              p_catalog_slug: ownerCatalogSlug,
+              p_expected_catalog_updated_at: ownerCatalog.updated_at,
+              p_reviewed_at: ownerReviewedAt,
+              p_approved_content: ownerUpdatedContent,
+              p_catalog_metadata: ownerCatalogPatch.metadata,
+            }),
+          },
+        );
+      } catch (ownerApprovalError) {
+        const message = ownerApprovalError instanceof Error ? ownerApprovalError.message : String(ownerApprovalError);
+        if (message.includes('VIDEO_APPROVAL_CONFLICT')) {
+          return NextResponse.json({ error: 'تغيّر سجل الطلب أو المكتبة أثناء الاعتماد؛ حدّث الصفحة ثم أعد المحاولة.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+        }
+        throw ownerApprovalError;
+      }
+      if (
+        ownerApprovalRows?.length !== 1 ||
+        ownerApprovalRows[0]?.request_id !== id ||
+        ownerApprovalRows[0]?.catalog_video_id !== ownerCatalog.id ||
+        !Number.isFinite(Date.parse(ownerApprovalRows[0]?.updated_at ?? '')) ||
+        Date.parse(ownerApprovalRows[0].updated_at) !== Date.parse(ownerReviewedAt)
+      ) {
+        return NextResponse.json({ error: 'تعذر تأكيد الاعتماد اليدوي للطلب وسجل المكتبة معًا؛ لم يُغيَّر شيء.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const ownerAuditRecorded = await runPostCommitAudit(
+        () => recordAdminAuditEvent({
+          action: 'video_generation.owner_override_approval',
+          permission: 'security.manage',
+          resourceType: 'video_generation_requests',
+          resourceId: id,
+          metadata: {
+            reason: ownerReason,
+            audience: ownerAudience,
+            skippedChecks: ownerSkippedChecks,
+            previousApprovalStatus: ownerUpdatedContent.ownerApprovalOverride.previousApprovalStatus,
+            kidsVideoQaStatus: ownerKidsQaStatus,
+            approvedByRole: ownerAuth.profile.role,
+            snapshotHash: ownerSnapshotHash,
+          },
+        }),
+        error => console.error('[api/admin/video-generation] owner override audit failed after committed approval:', error),
+      );
+      return NextResponse.json({
+        ok: true,
+        id,
+        approvalStatus: 'owner_override',
+        skippedChecks: ownerSkippedChecks,
+        auditRecorded: ownerAuditRecorded,
+      }, { headers: { 'Cache-Control': 'no-store' } });
+    }
 
     // Publish retry preserves the generated provider job and any successful
     // platform IDs so only missing publication work is attempted again.
