@@ -282,7 +282,7 @@ export default async function AdminLibraryPage({
 
       {itemsAvailable ? (
       <section className="rounded-2xl border border-brand-gold/15 overflow-x-auto">
-        <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
+        <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث {itemsAvailable ? rows.length : 'غير متاح'} مادة تحديثًا؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
         <table className="w-full min-w-[1050px] text-sm">
           <thead className="bg-black/30 text-brand-gold"><tr><th className="p-3 text-right">المادة</th><th className="p-3">النوع</th><th className="p-3">التصنيف</th><th className="p-3">المراجعة</th><th className="p-3">المصدر</th><th className="p-3">النشر</th><th className="p-3">إجراء</th></tr></thead>
           <tbody>{rows.map((item) => <tr key={item.id} className="border-t border-brand-gold/10"><td className="p-3 text-brand-cream">{item.title_ar}</td><td className="p-3 text-brand-cream/60">{item.content_type}</td><td className="p-3 text-brand-cream/60">{item.category}</td><td className="p-3 text-brand-cream/60">{item.review_status}</td><td className="p-3 text-xs">{item.source_id ? <span className="text-emerald-300">مرتبط</span> : <span className="text-amber-300">غير مرتبط</span>}</td><td className="p-3">{item.published ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مسودة</span>}</td><td className="p-3"><div className="flex flex-wrap gap-2 justify-center">
