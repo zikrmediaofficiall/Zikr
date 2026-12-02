@@ -55,6 +55,7 @@
 | `/admin/health` | صحة النظام | `system.manage` |
 | `/admin/free-tier` | حدود الخطط المجانية | `system.manage` |
 | `/admin/notifications` | التنبيهات | `notifications.manage` |
+| `/admin/reminders` | التذكيرات | `notifications.manage` |
 
 ### إدارة المحتوى
 

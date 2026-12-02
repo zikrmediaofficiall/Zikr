@@ -136,6 +136,9 @@
       "path": "/admin/release"
     },
     {
+      "path": "/admin/reminders"
+    },
+    {
       "path": "/admin/search"
     },
     {
