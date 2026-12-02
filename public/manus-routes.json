@@ -85,6 +85,9 @@
       "path": "/admin/notifications"
     },
     {
+      "path": "/admin/occasions"
+    },
+    {
       "path": "/admin/omnis"
     },
     {

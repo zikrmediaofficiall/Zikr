@@ -1,5 +1,5 @@
 {
- "migrationCount": 488,
+ "migrationCount": 489,
  "latestMigration": "20261202120000_content_relations",
  "tables": [
   {
@@ -336,6 +336,13 @@
    "createdIn": "20260807090000",
    "rls": true,
    "policies": 4,
+   "dropped": false
+  },
+  {
+   "table": "occasions",
+   "createdIn": "20261202103000",
+   "rls": true,
+   "policies": 1,
    "dropped": false
   },
   {
