@@ -25,6 +25,9 @@ export type ClipLibraryRow = {
   created_at: string;
 };
 
+/** How many approved clips one episode may be cut from. */
+export const CLIP_SEQUENCE_MAX_SHOTS = 6;
+
 export const CLIP_TARGET_HEIGHT = 720;
 export const CLIP_TARGET_SECONDS = 8;
 
@@ -115,6 +118,26 @@ export function pickClip(
   input: VideoGenerationInput,
   cloudName: string | undefined = process.env.CLOUDINARY_CLOUD_NAME,
 ): ClipLibraryRow | null {
+  return pickClipSequence(rows, input, cloudName, 1)[0] ?? null;
+}
+
+/**
+ * Pick the clips one episode is cut from.
+ *
+ * A single approved clip is about eight seconds; looping it for a two-minute episode is what
+ * the P08 frame-diversity check flagged as "video barely changes over time". Taking several
+ * distinct approved clips keeps every frame inside the reviewed library while giving the
+ * render real cuts. Ordering is deterministic: the requested category first, then the least
+ * used clip, so rotation stays fair across episodes.
+ *
+ * An explicitly chosen scene stays strict: that clip alone, never a sequence around it.
+ */
+export function pickClipSequence(
+  rows: readonly ClipLibraryRow[],
+  input: VideoGenerationInput,
+  cloudName: string | undefined = process.env.CLOUDINARY_CLOUD_NAME,
+  count: number = CLIP_SEQUENCE_MAX_SHOTS,
+): ClipLibraryRow[] {
   const audience = input.audience ?? "general";
   const wanted = wantedCategory(input);
   const eligible = rows.filter((row) =>
@@ -123,15 +146,28 @@ export function pickClip(
     (row.category === wanted || row.category === "general") &&
     (!input.format || (input.format === "vertical" ? row.height >= row.width : row.width >= row.height)),
   );
-  if (!eligible.length) return null;
+  if (!eligible.length) return [];
   // An explicitly chosen scene is strict: use it or nothing, never silently swap it.
-  if (input.preferredClipId) return eligible.find((row) => row.id === input.preferredClipId) ?? null;
-  return [...eligible].sort((a, b) =>
+  if (input.preferredClipId) {
+    const chosen = eligible.find((row) => row.id === input.preferredClipId);
+    return chosen ? [chosen] : [];
+  }
+  const limit = Math.max(1, Math.floor(count));
+  const ordered = [...eligible].sort((a, b) =>
     (a.category === wanted ? 0 : 1) - (b.category === wanted ? 0 : 1) ||
     a.times_used - b.times_used ||
     a.created_at.localeCompare(b.created_at) ||
     a.id.localeCompare(b.id),
-  )[0];
+  );
+  const seen = new Set<string>();
+  const picked: ClipLibraryRow[] = [];
+  for (const row of ordered) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    picked.push(row);
+    if (picked.length >= limit) break;
+  }
+  return picked;
 }
 
 export type ClipLibraryRightsSnapshot = {
