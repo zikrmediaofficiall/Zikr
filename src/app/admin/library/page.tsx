@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath, updateTag } from 'next/cache';
 import { createAdminClient, supabaseServerAdminRequest } from '@/lib/supabase/server';
 import { requireAdminPermission } from '@/features/admin/services/admin';
+import { hasAdminPermission } from '@/features/admin/services/permissions';
 import { requireAdminStepUp } from '@/features/admin/services/security';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
 
@@ -189,7 +190,13 @@ export default async function AdminLibraryPage({
 }: {
   searchParams?: Promise<{ error?: string; success?: string }>;
 }) {
-  await requireAdminPermission('library.manage');
+  const adminProfile = await requireAdminPermission('library.manage');
+  // Review finding P2: this page is readable with library.manage, but its buttons run
+  // under stronger permissions. Only show an action the signed-in role can actually
+  // execute instead of offering a button that will be refused.
+  const canSetReviewStatus = hasAdminPermission(adminProfile.role, 'knowledge.manage');
+  const canPublish = hasAdminPermission(adminProfile.role, 'content.publish');
+  const canDelete = hasAdminPermission(adminProfile.role, 'content.delete');
   const params = searchParams ? await searchParams : {};
   const db = createAdminClient();
   const [itemsResult, sourcesResult, mediaResult, gamesResult] = await Promise.all([
@@ -264,15 +271,19 @@ export default async function AdminLibraryPage({
         </section>
       </section>
 
+      {itemsAvailable && !(canSetReviewStatus && canPublish && canDelete) && (
+        <p className="text-xs leading-6 text-brand-cream/40">تظهر لك فقط الإجراءات التي تسمح بها صلاحيات دورك؛ الإجراءات المخفية محمية أيضًا على الخادم.</p>
+      )}
+
       {itemsAvailable ? (
       <section className="rounded-2xl border border-brand-gold/15 overflow-x-auto">
         <table className="w-full min-w-[1050px] text-sm">
           <thead className="bg-black/30 text-brand-gold"><tr><th className="p-3 text-right">المادة</th><th className="p-3">النوع</th><th className="p-3">التصنيف</th><th className="p-3">المراجعة</th><th className="p-3">المصدر</th><th className="p-3">النشر</th><th className="p-3">إجراء</th></tr></thead>
           <tbody>{rows.map((item) => <tr key={item.id} className="border-t border-brand-gold/10"><td className="p-3 text-brand-cream">{item.title_ar}</td><td className="p-3 text-brand-cream/60">{item.content_type}</td><td className="p-3 text-brand-cream/60">{item.category}</td><td className="p-3 text-brand-cream/60">{item.review_status}</td><td className="p-3 text-xs">{item.source_id ? <span className="text-emerald-300">مرتبط</span> : <span className="text-amber-300">غير مرتبط</span>}</td><td className="p-3">{item.published ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مسودة</span>}</td><td className="p-3"><div className="flex flex-wrap gap-2 justify-center">
-            <form action={mutate}><input type="hidden" name="_action" value="status"/><input type="hidden" name="id" value={item.id}/><select name="review_status" defaultValue={item.review_status} className="rounded-lg bg-black/30 border border-brand-gold/15 p-2"><option value="draft">Draft</option><option value="editorial_review">Editorial review</option><option value="scholarly_review">Scholarly review</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select><button className="mr-1 rounded-lg border border-brand-gold/20 px-2 py-1">حفظ</button></form>
-            {!item.published && <form action={mutate}><input type="hidden" name="_action" value="publish"/><input type="hidden" name="id" value={item.id}/><select required name="source_id" defaultValue={item.source_id ?? ''} className="rounded-lg bg-black/30 border border-brand-gold/15 p-2"><option value="">المصدر</option>{(sources ?? []).filter((s) => s.verified).map((s) => <option key={s.id} value={s.id}>{s.name_ar ?? s.name_en ?? "بدون اسم"}</option>)}</select><button disabled={!sourcesAvailable} className="mr-1 rounded-lg border border-emerald-500/20 text-emerald-300 px-2 py-1 disabled:cursor-not-allowed disabled:opacity-40">نشر</button></form>}
-            {item.published && <form action={mutate}><input type="hidden" name="_action" value="unpublish"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-amber-500/20 text-amber-300 px-2 py-1">إلغاء النشر</button></form>}
-            <form action={mutate}><input type="hidden" name="_action" value="delete"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-red-500/20 text-red-300 px-2 py-1">حذف</button></form>
+            {canSetReviewStatus && <form action={mutate}><input type="hidden" name="_action" value="status"/><input type="hidden" name="id" value={item.id}/><select name="review_status" defaultValue={item.review_status} className="rounded-lg bg-black/30 border border-brand-gold/15 p-2"><option value="draft">Draft</option><option value="editorial_review">Editorial review</option><option value="scholarly_review">Scholarly review</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select><button className="mr-1 rounded-lg border border-brand-gold/20 px-2 py-1">حفظ</button></form>}
+            {canPublish && !item.published && <form action={mutate}><input type="hidden" name="_action" value="publish"/><input type="hidden" name="id" value={item.id}/><select required name="source_id" defaultValue={item.source_id ?? ''} className="rounded-lg bg-black/30 border border-brand-gold/15 p-2"><option value="">المصدر</option>{(sources ?? []).filter((s) => s.verified).map((s) => <option key={s.id} value={s.id}>{s.name_ar ?? s.name_en ?? "بدون اسم"}</option>)}</select><button disabled={!sourcesAvailable} className="mr-1 rounded-lg border border-emerald-500/20 text-emerald-300 px-2 py-1 disabled:cursor-not-allowed disabled:opacity-40">نشر</button></form>}
+            {canPublish && item.published && <form action={mutate}><input type="hidden" name="_action" value="unpublish"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-amber-500/20 text-amber-300 px-2 py-1">إلغاء النشر</button></form>}
+            {canDelete && <form action={mutate}><input type="hidden" name="_action" value="delete"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-red-500/20 text-red-300 px-2 py-1">حذف</button></form>}
           </div></td></tr>)}</tbody>
         </table>
         {rows.length === 0 && <p role="status" className="p-6 text-center text-sm text-brand-cream/50">لا توجد مواد مسجلة في المكتبة حتى الآن.</p>}
