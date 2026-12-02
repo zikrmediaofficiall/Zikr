@@ -154,5 +154,6 @@ assert.ok(schedulerSource.includes("seedWeeklyPromotionalVideoRequests(now, prom
 assert.ok(schedulerSource.includes("const alreadySeededToday = dailyQuota.reservedCount + promoCreated"));
 assert.ok(schedulerSource.includes("const remainingRunBatch = Math.max(0, batchSize - promoCreated)"));
 assert.ok(schedulerSource.includes("Math.min(3, remainingRunBatch, remainingDailyQuota"), "promo generation and standard generation must share both the daily cap and per-run batch");
+assert.ok(schedulerSource.includes("const allowed = allTypes") && schedulerSource.includes("ALL_TYPE_VIDEO_MODES.length"), "an all-types batch must seed one request per type instead of the rotating ceiling");
 
 console.log("Weekly Cairo promo scheduling, UTC queue propagation, and source-locked Prophet-story review gates passed.");
