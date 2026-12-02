@@ -602,6 +602,40 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
     } finally { setBusyId(null); }
   }
 
+  // Owner override: the owner presses this himself for one request the automated
+  // checks stopped. The confirm names exactly what will be skipped and the reason
+  // is recorded with the approval in the audit log.
+  async function ownerApproveOverride() {
+    if (!details) return;
+    const skipped = APPROVAL_CHECKS.filter((check) => !approvalChecks[check.key]).map((check) => check.label);
+    const kidsSkipped = details.content && typeof details.content === "object" && !Array.isArray(details.content)
+      ? (details.content as Record<string, unknown>).audience === "kids"
+      : false;
+    const warning = [
+      "اعتماد المالك اليدوي: الفحص التلقائي مش هيحكم على الفيديو ده.",
+      skipped.length ? `الفحوص التي ستُتخطى: ${skipped.join("، ")}.` : "كل الفحوص المعلَّمة مكتملة، لكن الاعتماد هيتم يدويًا منك.",
+      kidsSkipped ? "تنبيه: الفيديو ده محتوى أطفال، وفحص أمان الأطفال التلقائي مش هيوقف النشر بعد الاعتماد اليدوي." : "",
+      "العملية هتتسجل باسمك في سجل الإدارة. تكمل؟",
+    ].filter(Boolean).join("\n");
+    if (!window.confirm(warning)) return;
+    const reason = window.prompt("اكتب سبب الاعتماد اليدوي (هيتسجل في السجل):", "");
+    if (!reason || reason.trim().length < 3) return;
+    setBusyId(details.id); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/admin/video-generation", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: details.id, action: "owner_approve", confirm: true, reason: reason.trim() }),
+      });
+      const responseData = await response.json().catch(() => ({}));
+      if (!response.ok && responseData.error === "step_up_required" && redirectToAdminStepUp(responseData.nextPath)) return;
+      if (!response.ok) throw new Error(responseData.error || "تعذر الاعتماد اليدوي.");
+      setMessage("تم الاعتماد اليدوي من المالك وتسجيله في سجل الإدارة. سيُنشر الفيديو في أول موعد متاح.");
+      setDetails(null); await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "تعذر الاعتماد اليدوي.");
+    } finally { setBusyId(null); }
+  }
+
   return (
     <Container className="space-y-7 py-10 text-right" dir="rtl">
       <nav aria-label="تنقل استوديو الفيديو" className="sticky top-0 z-20 -mx-2 overflow-x-auto rounded-2xl border border-brand-gold/10 bg-brand-emeraldDeep/95 p-2 backdrop-blur">
@@ -977,6 +1011,12 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                     <Button variant="primary" disabled={busyId === details.id || APPROVAL_CHECKS.some((check) => !approvalChecks[check.key])} onClick={() => void approveForPublishing()}>
                       {busyId === details.id ? "جاري تسجيل الاعتماد…" : "اعتماد الفيديو للنشر"}
                     </Button>
+                    <div className="mt-4 rounded-xl border border-red-400/25 bg-red-500/10 p-4">
+                      <p className="text-xs leading-5 text-red-200/80">اعتماد المالك اليدوي يتخطى الفحوص الآلية لهذا الفيديو فقط، وبيتسجل باسمك في سجل الإدارة. استخدمه لما تكون راجعت الفيديو بنفسك.</p>
+                      <Button variant="outline" disabled={busyId === details.id} onClick={() => void ownerApproveOverride()}>
+                        {busyId === details.id ? "جاري الاعتماد اليدوي…" : "اعتماد المالك (يدوي)"}
+                      </Button>
+                    </div>
                   </>
                 )}
               </section>
