@@ -8,7 +8,15 @@ assert.match(radio, /export type RadioCategory = "quran" \| "reciter"/);
 assert.match(radio, /id: "quran-shatri"/);
 assert.match(radio, /id: "quran-kandari"/);
 assert.doesNotMatch(radio, /id: "tawasheeh-/);
-assert.match(radio, /streamUrl: "https:\/\/qurango\.net\/radio\/mishary_alafasi"/);
+// Streams were re-verified on 2026-12-02: qurango.net/radio/* answered 404 for
+// twelve stations, so the list now points at backup.qurango.net, which serves
+// audio. The player keeps a second host as fallback and advances to the next
+// station when both fail.
+assert.match(radio, /streamUrl: "https:\/\/backup\.qurango\.net\/radio\/mishary_alafasi"/);
+assert.doesNotMatch(radio, /streamUrl: "https:\/\/qurango\.net\/radio\/mishary_alafasi"/);
+assert.match(radio, /fallbackStreamUrl\?: string;/);
+assert.match(page, /station\.fallbackStreamUrl/);
+assert.match(page, /نقلناك تلقائيًا/);
 assert.match(page, /id: 'reciter', label: 'إذاعات القرّاء'/);
 assert.doesNotMatch(page, /id: 'tawasheeh'/);
 
