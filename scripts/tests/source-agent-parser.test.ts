@@ -12,6 +12,52 @@ import {
 } from "../../supabase/functions/_shared/scheduler-auth";
 
 const retrievedAt = "2026-11-14T00:00:00.000Z";
+const sunnahPayload = {
+  total: 23000,
+  limit: 100,
+  previous: null,
+  next: 2,
+  data: [
+    {
+      collection: "bukhari",
+      hadithNumber: "1",
+      hadith: [
+        { lang: "en", body: "Actions are judged by intentions.", urn: 1 },
+        { lang: "ar", body: "<p>إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ</p>", chapterNumber: "1", chapterTitle: "بدء الوحي", urn: 1 },
+      ],
+      grades: [{ graded_by: "Al-Albani", grade: "صحيح" }],
+    },
+    {
+      collection: "muslim",
+      hadithNumber: "2",
+      hadith: [{ lang: "en", body: "A second hadith.", urn: 2 }],
+      grades: [],
+    },
+  ],
+};
+const sunnahResult = parseSourceItems({ parser_key: "sunnah_api" }, sunnahPayload, retrievedAt);
+assert.equal(getSourceParserSkipReason({ parser_key: "sunnah_api" }), null);
+assert.equal(sunnahResult.kind, "items");
+if (sunnahResult.kind === "items") {
+  assert.equal(sunnahResult.items.length, 1, "only Arabic source text is queued");
+  assert.equal(sunnahResult.items[0].externalId, "sunnah:bukhari:1");
+  assert.equal(sunnahResult.items[0].sourceUrl, "https://sunnah.com/bukhari:1");
+  assert.equal(sunnahResult.items[0].body, "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ");
+  assert.deepEqual(sunnahResult.items[0].metadata.grades, [{ graded_by: "Al-Albani", grade: "صحيح" }]);
+  assert.equal(sunnahResult.items[0].metadata.chapterTitle, "بدء الوحي");
+}
+assert.deepEqual(
+  parseSourceItems({ parser_key: "sunnah_api" }, { data: "bad" }, retrievedAt),
+  { kind: "skipped", reason: "invalid_provider_payload" },
+);
+assert.deepEqual(
+  parseSourceItems({ parser_key: "sunnah_api" }, { data: [{ collection: "bukhari", hadithNumber: "1", hadith: [{ lang: "en", body: "English only" }] }] }, retrievedAt),
+  { kind: "skipped", reason: "no_arabic_hadiths" },
+);
+assert.deepEqual(
+  parseSourceItems({ parser_key: "sunnah_api" }, { data: [{ collection: "../evil", hadithNumber: "1", hadith: [{ lang: "ar", body: "unsafe ref" }] }] }, retrievedAt),
+  { kind: "skipped", reason: "no_arabic_hadiths" },
+);
 const catalogResult = parseSourceItems(
   { parser_key: "alquran_cloud" },
   { data: { surahs: [{ number: 1, name: "Al-Fatiha" }] } },
