@@ -7,6 +7,7 @@ const queues = read("src/app/admin/queues/page.tsx");
 const knowledge = read("src/features/admin/services/knowledge.ts");
 const contentPage = read("src/app/admin/content/page.tsx");
 const contentService = read("src/features/admin/services/content.ts");
+const knowledgePage = read("src/app/admin/knowledge/page.tsx");
 const videos = read("src/app/videos/page.tsx");
 const facebookPosts = read("src/features/social/services/facebook-public-posts.ts");
 const mediaRoute = read("src/app/api/admin/media/route.ts");
@@ -68,5 +69,12 @@ assert.ok(!contentPage.includes("content.length : \"غير متاح\"") && !cont
 assert.ok(library.includes(".in('review_status', ['editorial_review', 'scholarly_review'])"), "Library review counter must be an exact count, not a sample tally");
 assert.ok(library.includes("أحدث 100 مادة تحديثًا"), "Library table must disclose the 100-row sample");
 assert.ok(library.includes("libraryTotalResult.count ?? 0 : 'غير متاح'"), "Library total card must read the exact inventory count, not the sample size");
+assert.ok(knowledge.includes("KnowledgeHadithFilter"), "Knowledge service must accept a hadith search filter");
+assert.ok(knowledge.includes("or=(text_ar.ilike."), "Hadith list must support server-side search");
+assert.ok(knowledge.includes("offset="), "Hadith list must paginate server-side with an offset");
+assert.ok(knowledge.includes("hadithSearch"), "Knowledge data must expose the hadith search state");
+assert.ok(!knowledge.includes("limit=12\""), "Hadith list must no longer be a fixed latest-12 sample");
+assert.ok(knowledgePage.includes("hpage"), "Knowledge page must read the hadith page param");
+assert.ok(knowledgePage.includes("بحث في النص أو الراوي أو الباب"), "Knowledge page must render the hadith search form");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
