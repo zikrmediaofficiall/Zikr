@@ -19,6 +19,7 @@ export type SourceParseOutcome =
 type SunnahLanguageEntry = {
   lang?: unknown;
   body?: unknown;
+  grades?: unknown;
   chapterNumber?: unknown;
   chapterTitle?: unknown;
   urn?: unknown;
@@ -179,8 +180,14 @@ function parseSunnahItems(payload: unknown): SourceParseOutcome {
     const body = arabic ? plainText(arabic.body) : null;
     if (!body) continue;
 
-    const grades = Array.isArray(record.grades)
-      ? (record.grades as SunnahGrade[]).slice(0, 12).flatMap(grade => {
+    // The live API reports grades on the language entry, not on the record.
+    const rawGrades = Array.isArray(record.grades) && record.grades.length > 0
+      ? record.grades
+      : arabic && Array.isArray(arabic.grades)
+        ? arabic.grades
+        : [];
+    const grades = Array.isArray(rawGrades)
+      ? (rawGrades as SunnahGrade[]).slice(0, 12).flatMap(grade => {
           if (!isRecord(grade)) return [];
           const gradedBy = plainText(grade.graded_by, 300);
           const value = plainText(grade.grade, 120);

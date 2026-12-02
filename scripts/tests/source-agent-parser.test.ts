@@ -183,7 +183,7 @@ assert.equal(
 const agentSource = readFileSync("supabase/functions/source-verified-content-agent/index.ts", "utf8");
 const quranClientSource = readFileSync("supabase/functions/source-verified-content-agent/quran-foundation.ts", "utf8");
 const parserPreflightIndex = agentSource.indexOf("getSourceParserSkipReason(source)");
-const externalFetchIndex = agentSource.indexOf("await fetch(resolveFetchUrl(source)");
+const externalFetchIndex = agentSource.indexOf("fetchProviderJson(resolveFetchUrl(source)");
 assert.ok(parserPreflightIndex >= 0 && parserPreflightIndex < externalFetchIndex, "unsupported/catalog-only providers must be skipped before any network request");
 assert.match(agentSource, /redirect:\s*"error"/, "provider fetches must not follow unreviewed redirects");
 assert.match(agentSource, /signal:\s*AbortSignal\.timeout\(10_000\)/, "provider fetches must have a bounded timeout");

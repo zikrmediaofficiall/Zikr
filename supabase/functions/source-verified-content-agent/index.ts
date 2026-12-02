@@ -2,6 +2,17 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { authorizeSchedulerBearer } from "../_shared/scheduler-auth.ts";
 import { createQuranFoundationClient } from "./quran-foundation.ts";
 import { getSourceAgentRunStatus, getSourceParserSkipReason, parseSourceItems } from "./parse-items.ts";
+import type { SourceItem } from "./parse-items.ts";
+import {
+  nextBookNumber,
+  nextCollectionName,
+  parseSunnahHadithsUrl,
+  readBookNumbers,
+  readCollectionNames,
+  readNextPageNumber,
+  sunnahHadithsUrl,
+  type SunnahTarget,
+} from "./sunnah-cursor.ts";
 
 const PROJECT_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -32,6 +43,7 @@ type ProcessResult = {
   failed: number;
   reason?: string;
   nextPage?: number;
+  nextFetchUrl?: string;
 };
 
 type QueueInsert = {
@@ -444,80 +456,34 @@ async function handleQuranFoundationPilotIngest(request: Request): Promise<Respo
   }
 }
 
+const SUNNAH_MAX_PAGES_PER_RUN = 5;
+
 function resolveFetchUrl(source: Source): string {
   if (!source.fetch_url) throw new Error("missing_fetch_url");
-  const url = new URL(source.fetch_url);
   if (source.parser_key === "sunnah_api") {
-    if (url.protocol !== "https:" || url.hostname !== "api.sunnah.com" || url.pathname !== "/v1/hadiths") {
-      throw new Error("invalid_sunnah_api_endpoint");
-    }
-    url.searchParams.set("limit", "100");
-    url.searchParams.set("page", String(Math.max(1, source.pagination_page ?? 1)));
-  }
-  return url.toString();
-}
-
-function readNextPage(parserKey: string, payload: unknown): number | undefined {
-  if (parserKey !== "sunnah_api" || !payload || typeof payload !== "object") return undefined;
-  const next = (payload as { next?: unknown }).next;
-  if (next === null) return 1;
-  if (typeof next === "number" && Number.isSafeInteger(next) && next >= 1 && next <= 1_000_000) {
-    return next;
-  }
-  return undefined;
-}
-
-async function processSource(source: Source, now: string): Promise<ProcessResult> {
-  const parserSkipReason = getSourceParserSkipReason(source);
-  if (parserSkipReason) {
-    return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: parserSkipReason };
-  }
-  if (!source.fetch_url) {
-    return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: "missing_fetch_url" };
-  }
-
-  let payload: unknown;
-  let nextPage: number | undefined;
-  if (source.parser_key === "quran_foundation_v4") {
-    const client = getQuranFoundationClient();
-    if (!client) {
-      return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: "missing_quran_foundation_credentials" };
-    }
-    payload = await client.fetchChapters();
-  } else {
-    const headers = new Headers({ Accept: "application/json" });
-    if (source.api_key_secret_name) {
-      const key = Deno.env.get(source.api_key_secret_name);
-      if (!key) return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: "missing_source_secret" };
-      if (source.parser_key === "sunnah_api") {
-        headers.set("X-API-Key", key);
-      } else {
-        headers.set("Authorization", `Bearer ${key}`);
-      }
-    }
-    const response = await fetch(resolveFetchUrl(source), {
-      headers,
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
+    const target = parseSunnahHadithsUrl(source.fetch_url);
+    if (!target) throw new Error("invalid_sunnah_api_endpoint");
+    return sunnahHadithsUrl({
+      ...target,
+      page: Math.max(1, source.pagination_page ?? target.page),
     });
-    if (!response.ok) throw new Error(`${source.name} returned HTTP ${response.status}`);
-    payload = await response.json();
-    nextPage = readNextPage(source.parser_key, payload);
   }
+  return new URL(source.fetch_url).toString();
+}
 
-  const parseResult = parseSourceItems(source, payload, now);
-  if (parseResult.kind === "skipped") {
-    return {
-      fetched: 0,
-      queued: 0,
-      skipped: 1,
-      failed: 0,
-      reason: parseResult.reason,
-      ...(nextPage !== undefined ? { nextPage } : {}),
-    };
-  }
+async function fetchProviderJson(url: string, headers: Headers, provider: string): Promise<unknown> {
+  const response = await fetch(url, {
+    headers,
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`${provider} returned HTTP ${response.status}`);
+  return await response.json();
+}
+
+async function queueParsedItems(source: Source, items: SourceItem[], now: string): Promise<number> {
   let queued = 0;
-  for (const item of parseResult.items) {
+  for (const item of items) {
     const contentHash = await sha256(`${source.id}:${item.externalId}:${item.sourceUrl}`);
     const { data: insertedRows, error } = await supabase
       .from("content_agent_queue")
@@ -539,12 +505,131 @@ async function processSource(source: Source, now: string): Promise<ProcessResult
     if (error) throw error;
     queued += insertedRows?.length ?? 0;
   }
+  return queued;
+}
+
+/**
+ * Sunnah.com serves hadiths one book page at a time. A run walks a bounded
+ * number of pages, stepping to the next book when a book ends and to the next
+ * collection when a collection ends, then stores the cursor on the source row.
+ */
+async function advanceSunnahTarget(target: SunnahTarget, headers: Headers): Promise<SunnahTarget> {
+  const books = readBookNumbers(
+    await fetchProviderJson(
+      `https://api.sunnah.com/v1/collections/${target.collection}/books`,
+      headers,
+      "Sunnah.com API",
+    ),
+  );
+  const nextBook = nextBookNumber(books, target.book);
+  if (nextBook) return { collection: target.collection, book: nextBook, page: 1 };
+
+  const collections = readCollectionNames(
+    await fetchProviderJson("https://api.sunnah.com/v1/collections", headers, "Sunnah.com API"),
+  );
+  const nextCollection = nextCollectionName(collections, target.collection);
+  if (!nextCollection) return { collection: target.collection, book: target.book, page: 1 };
+  const nextBooks = readBookNumbers(
+    await fetchProviderJson(
+      `https://api.sunnah.com/v1/collections/${nextCollection}/books`,
+      headers,
+      "Sunnah.com API",
+    ),
+  );
+  return { collection: nextCollection, book: nextBookNumber(nextBooks, "") ?? "1", page: 1 };
+}
+
+async function ingestSunnahPages(source: Source, apiKey: string, now: string): Promise<ProcessResult> {
+  const headers = new Headers({ Accept: "application/json", "X-API-Key": apiKey });
+  const start = parseSunnahHadithsUrl(source.fetch_url);
+  if (!start) throw new Error("invalid_sunnah_api_endpoint");
+  let target: SunnahTarget = { ...start, page: Math.max(1, source.pagination_page ?? start.page) };
+  let fetched = 0;
+  let queued = 0;
+
+  for (let index = 0; index < SUNNAH_MAX_PAGES_PER_RUN; index += 1) {
+    const payload = await fetchProviderJson(sunnahHadithsUrl(target), headers, "Sunnah.com API");
+    const parseResult = parseSourceItems(source, payload, now);
+    if (parseResult.kind === "skipped") {
+      return {
+        fetched,
+        queued,
+        skipped: 1,
+        failed: 0,
+        reason: parseResult.reason,
+        nextPage: target.page,
+        nextFetchUrl: sunnahHadithsUrl(target),
+      };
+    }
+    fetched += parseResult.items.length;
+    queued += await queueParsedItems(source, parseResult.items, now);
+    const nextPage = readNextPageNumber(payload);
+    if (nextPage !== null) {
+      target = { ...target, page: nextPage };
+      continue;
+    }
+    target = await advanceSunnahTarget(target, headers);
+  }
+
+  return {
+    fetched,
+    queued,
+    skipped: 0,
+    failed: 0,
+    nextPage: target.page,
+    nextFetchUrl: sunnahHadithsUrl(target),
+  };
+}
+
+async function processSource(source: Source, now: string): Promise<ProcessResult> {
+  const parserSkipReason = getSourceParserSkipReason(source);
+  if (parserSkipReason) {
+    return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: parserSkipReason };
+  }
+  if (!source.fetch_url) {
+    return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: "missing_fetch_url" };
+  }
+  if (source.parser_key === "sunnah_api") {
+    const apiKey = source.api_key_secret_name ? Deno.env.get(source.api_key_secret_name) : undefined;
+    if (!apiKey) {
+      return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: "missing_source_secret" };
+    }
+    return await ingestSunnahPages(source, apiKey, now);
+  }
+
+  let payload: unknown;
+  if (source.parser_key === "quran_foundation_v4") {
+    const client = getQuranFoundationClient();
+    if (!client) {
+      return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: "missing_quran_foundation_credentials" };
+    }
+    payload = await client.fetchChapters();
+  } else {
+    const headers = new Headers({ Accept: "application/json" });
+    if (source.api_key_secret_name) {
+      const key = Deno.env.get(source.api_key_secret_name);
+      if (!key) return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: "missing_source_secret" };
+      headers.set("Authorization", `Bearer ${key}`);
+    }
+    payload = await fetchProviderJson(resolveFetchUrl(source), headers, source.name);
+  }
+
+  const parseResult = parseSourceItems(source, payload, now);
+  if (parseResult.kind === "skipped") {
+    return {
+      fetched: 0,
+      queued: 0,
+      skipped: 1,
+      failed: 0,
+      reason: parseResult.reason,
+    };
+  }
+  const queued = await queueParsedItems(source, parseResult.items, now);
   return {
     fetched: parseResult.items.length,
     queued,
     skipped: 0,
     failed: 0,
-    ...(nextPage !== undefined ? { nextPage } : {}),
   };
 }
 
@@ -622,6 +707,7 @@ Deno.serve(async request => {
         last_checked_at: startedAt,
         next_run_at: nextDailyRunAt(startedAt),
         ...(result.nextPage !== undefined ? { pagination_page: result.nextPage } : {}),
+        ...(result.nextFetchUrl !== undefined ? { fetch_url: result.nextFetchUrl } : {}),
       }).eq("id", source.id);
     } catch (error) {
       summary.failed += 1;
