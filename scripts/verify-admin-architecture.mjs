@@ -101,7 +101,7 @@ if (groupLabels.join("|") !== expectedGroups.join("|")) {
 function routeExists(href) {
   const page = href === "/admin"
     ? "src/app/(ar)/admin/page.tsx"
-    : join("src/app/(ar)/(ar)", href.slice(1), "page.tsx");
+    : join("src/app/(ar)", href.slice(1), "page.tsx");
   return existsSync(join(ROOT, page));
 }
 
