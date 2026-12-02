@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { createOccasionAction, toggleOccasionPublishedAction } from "./actions";
-import { createOccasionReminderAction, toggleOccasionReminderAction } from "./reminder-actions";
+import { createOccasionReminderAction, enableAllOccasionRemindersAction, toggleOccasionReminderAction } from "./reminder-actions";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +40,10 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
   );
   const rows = read.rows;
   const published = rows.filter((row) => row.is_published).length;
+  const disabledReminders = rows.reduce(
+    (total, row) => total + (row.occasion_reminders ?? []).filter((reminder) => !reminder.is_enabled).length,
+    0,
+  );
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
@@ -105,9 +109,18 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
       <section className="rounded-3xl border border-brand-gold/10 bg-black/15 p-5">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-bold text-brand-gold">القائمة</h2>
-          <p className="text-xs text-brand-cream/50">
-            {rows.length} مناسبة · منشورة {published}
-          </p>
+          <div className="flex items-center gap-3">
+            <p className="text-xs text-brand-cream/50">
+              {rows.length} مناسبة · منشورة {published}
+            </p>
+            {canPublish && disabledReminders > 0 ? (
+              <form action={enableAllOccasionRemindersAction}>
+                <button type="submit" className="rounded-full border border-brand-gold/40 px-3 py-1 text-xs text-brand-gold hover:bg-brand-gold/10">
+                  تفعيل كل التذكيرات الموقوفة ({disabledReminders})
+                </button>
+              </form>
+            ) : null}
+          </div>
         </div>
         {!read.ok ? (
           <p className="mt-3 text-sm text-red-200">تعذر قراءة المناسبات الآن.</p>
