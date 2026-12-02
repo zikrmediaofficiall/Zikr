@@ -32,7 +32,7 @@ assert.match(adminSections, /JSON\.stringify\(\{ visibility: enabled, order \}\)
 
 assert.match(shell, /getSectionVisibility/, "the site shell must load section visibility once for shared navigation");
 assert.match(shell, /getSectionDisplayOrder/, "the site shell must load section order once");
-assert.match(shell, /<Navbar hiddenHrefs=\{hiddenHrefs\} sectionOrder=\{sectionOrder\}/, "desktop and mobile navigation must receive saved settings");
+assert.match(shell, /<Navbar[^>]*hiddenHrefs=\{hiddenHrefs\}[^>]*sectionOrder=\{sectionOrder\}/, "desktop and mobile navigation must receive saved settings");
 assert.match(shell, /hiddenHrefs=\{hiddenHrefs\} sectionOrder=\{sectionOrder\}/, "the footer must receive saved settings");
 
 assert.match(navbar, /!hidden\.has\(link\.href\)/, "disabled top navigation links must not render");

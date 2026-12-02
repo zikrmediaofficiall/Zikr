@@ -1,12 +1,10 @@
 import Link from "next/link";
 import { Download, Settings } from "lucide-react";
 import { Container } from "@/components/ui/container";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { MobileNav } from "./mobile-nav";
 import { AuthNavActions } from "./auth-nav-actions";
 import { LanguageToggle } from "./language-toggle";
 import { LanguageAwareNav, type NavLink } from "./language-aware-nav";
-import { getRequestLocale } from "@/lib/i18n/server";
 import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";
 
 const PRIMARY_NAVIGATION_HREFS = [
@@ -31,35 +29,15 @@ const links: NavLink[] = [
   { href: "/sections", label: "كل الأقسام", labelEn: "All sections", icon: "Grid3X3" },
 ];
 
-export async function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {}, inApp = false }: { inApp?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }> }) {
-  const locale = await getRequestLocale();
+export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {}, inApp = false, locale = "ar" }: { inApp?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; locale?: "ar" | "en" }) {
   const isEnglish = locale === "en";
   const hidden = new Set(hiddenHrefs);
   const orderIndex = new Map(sectionOrder.map((key, index) => [key, index]));
   const visibleLinks = links.filter((link) => !hidden.has(link.href)).map((link) => ({ ...link, label: labelOverrides[link.href]?.ar ?? link.label, labelEn: labelOverrides[link.href]?.en ?? link.labelEn })).sort((a, b) => (orderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (orderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER));
-  let user = null;
-  let isAdmin = false;
-
-  if (isSupabaseConfigured()) {
-    try {
-      const supabase = await createClient();
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser();
-      user = authUser;
-
-      if (user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("role")
-          .eq("id", user.id)
-          .maybeSingle();
-        isAdmin = profile?.role === "admin";
-      }
-    } catch (error) {
-      console.error("[navbar] Auth lookup failed:", error);
-    }
-  }
+  // Auth state resolves in the browser so the shell renders the same for everyone.
+  // A server-side lookup here would force every route to render dynamically.
+  const user = null;
+  const isAdmin = false;
 
   return (
     <header className="sticky top-0 z-40 border-b border-brand-gold/15 bg-brand-emeraldDeep/95 backdrop-blur-md">

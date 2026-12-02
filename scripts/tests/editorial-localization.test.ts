@@ -32,6 +32,7 @@ for (const route of ["/quran/2", "/hadith/bukhari", "/dua/travel", "/prophets/yu
 
 const utilitySource = readFileSync("src/components/content/editorial-utility-depth.tsx", "utf8");
 const siteShell = readFileSync("src/components/layout/site-shell.tsx", "utf8");
+const editorialBlocks = readFileSync("src/components/content/editorial-blocks.tsx", "utf8");
 const deepSource = readFileSync("src/components/content/editorial-depth.tsx", "utf8");
 for (const route of [
   "/prayer-times", "/qibla", "/tasbeeh", "/memorization", "/wird", "/zakat",
@@ -39,10 +40,16 @@ for (const route of [
 ]) {
   assert.ok(utilitySource.includes('"' + route + '": {'), "English utility guide is missing: " + route);
 }
-assert.ok(siteShell.includes("EditorialDepth pathname={pathname} locale={initialLocale}"),
-  "the request locale must reach the long-form editorial guide");
-assert.ok(siteShell.includes("EditorialUtilityDepth pathname={pathname} locale={initialLocale}"),
-  "the request locale must reach the utility guide");
+// The editorial guide renders on the client so the shell can stay static; the
+// route locale still has to reach every block.
+assert.ok(siteShell.includes("<EditorialBlocks locale={initialLocale} />"),
+  "the shell must mount the editorial blocks with the route locale");
+for (const block of ["EditorialDepth", "EditorialUtilityDepth", "ContentExpansion"]) {
+  assert.ok(
+    editorialBlocks.includes(`<${block} pathname={pathname} locale={locale} />`),
+    `${block} must receive the current path and the route locale`,
+  );
+}
 assert.ok(deepSource.includes('locale === "en"') && deepSource.includes('dir={direction}'),
   "the editorial renderer must switch translated content and text direction");
 assert.ok(utilitySource.includes('locale === "en"') && utilitySource.includes('dir={direction}'),
