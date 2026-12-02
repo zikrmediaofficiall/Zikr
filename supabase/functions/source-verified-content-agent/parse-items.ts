@@ -6,11 +6,35 @@ export type SourceItem = {
   metadata: Record<string, unknown>;
 };
 
-export type SourceParseSkipReason = "catalog_only_source" | "parser_not_implemented";
+export type SourceParseSkipReason =
+  | "catalog_only_source"
+  | "parser_not_implemented"
+  | "invalid_provider_payload"
+  | "no_arabic_hadiths";
 
 export type SourceParseOutcome =
   | { kind: "items"; items: SourceItem[] }
   | { kind: "skipped"; reason: SourceParseSkipReason };
+
+type SunnahLanguageEntry = {
+  lang?: unknown;
+  body?: unknown;
+  chapterNumber?: unknown;
+  chapterTitle?: unknown;
+  urn?: unknown;
+};
+
+type SunnahGrade = {
+  graded_by?: unknown;
+  grade?: unknown;
+};
+
+type SunnahHadithRecord = {
+  collection?: unknown;
+  hadithNumber?: unknown;
+  hadith?: unknown;
+  grades?: unknown;
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -21,6 +45,7 @@ export function getSourceParserSkipReason(
 ): SourceParseSkipReason | null {
   if (source.parser_key === "alquran_cloud") return "catalog_only_source";
   if (source.parser_key === "quran_foundation_v4") return null;
+  if (source.parser_key === "sunnah_api") return null;
   return "parser_not_implemented";
 }
 
@@ -104,6 +129,91 @@ function parseQuranFoundationChapters(
  * A successful HTTP request is not an ingestion unless a reviewed parser
  * produces records that remain pending editorial review.
  */
+
+function plainText(value: unknown, maxLength = 20_000): string | null {
+  if (typeof value !== "string") return null;
+  const cleaned = value
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned ? cleaned.slice(0, maxLength) : null;
+}
+
+function safeSegment(value: unknown): string | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const segment = String(value).trim();
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(segment) ? segment : null;
+}
+
+function safeInteger(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : null;
+}
+
+function parseSunnahItems(payload: unknown): SourceParseOutcome {
+  if (!isRecord(payload) || !Array.isArray(payload.data)) {
+    return { kind: "skipped", reason: "invalid_provider_payload" };
+  }
+
+  const items: SourceItem[] = [];
+  for (const raw of payload.data.slice(0, 100)) {
+    if (!isRecord(raw)) continue;
+    const record = raw as SunnahHadithRecord;
+    const collection = safeSegment(record.collection);
+    const hadithNumber = safeSegment(record.hadithNumber);
+    if (!collection || !hadithNumber || !Array.isArray(record.hadith)) continue;
+
+    const arabic = (record.hadith as SunnahLanguageEntry[]).find(entry =>
+      isRecord(entry) && typeof entry.lang === "string" &&
+      /^(ar|ara|arabic)$/i.test(entry.lang.trim()) &&
+      typeof entry.body === "string"
+    );
+    const body = arabic ? plainText(arabic.body) : null;
+    if (!body) continue;
+
+    const grades = Array.isArray(record.grades)
+      ? (record.grades as SunnahGrade[]).slice(0, 12).flatMap(grade => {
+          if (!isRecord(grade)) return [];
+          const gradedBy = plainText(grade.graded_by, 300);
+          const value = plainText(grade.grade, 120);
+          return gradedBy && value ? [{ graded_by: gradedBy, grade: value }] : [];
+        })
+      : [];
+
+    const chapterTitle = arabic ? plainText(arabic.chapterTitle, 500) : null;
+    const chapterNumber = arabic ? plainText(arabic.chapterNumber, 80) : null;
+    const urn = arabic ? safeInteger(arabic.urn) : null;
+    items.push({
+      externalId: `sunnah:${collection}:${hadithNumber}`,
+      title: `${collection} — حديث ${hadithNumber}`,
+      body,
+      sourceUrl: `https://sunnah.com/${collection}:${hadithNumber}`,
+      metadata: {
+        provider: "Sunnah.com API",
+        language: "ar",
+        collection,
+        hadithNumber,
+        ...(chapterTitle ? { chapterTitle } : {}),
+        ...(chapterNumber ? { chapterNumber } : {}),
+        ...(urn !== null ? { urn } : {}),
+        grades,
+      },
+    });
+  }
+
+  return items.length
+    ? { kind: "items", items }
+    : { kind: "skipped", reason: "no_arabic_hadiths" };
+}
+
 export function parseSourceItems(
   source: { parser_key: string },
   payload: unknown,
@@ -117,6 +227,9 @@ export function parseSourceItems(
       kind: "items",
       items: parseQuranFoundationChapters(payload, retrievedAt),
     };
+  }
+  if (source.parser_key === "sunnah_api") {
+    return parseSunnahItems(payload);
   }
 
   return { kind: "skipped", reason: "parser_not_implemented" };

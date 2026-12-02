@@ -22,6 +22,16 @@ type Source = {
   api_key_secret_name: string | null;
   source_type: "quran" | "hadith" | "dua" | "tafsir" | "article";
   parser_key: string;
+  pagination_page: number | null;
+};
+
+type ProcessResult = {
+  fetched: number;
+  queued: number;
+  skipped: number;
+  failed: number;
+  reason?: string;
+  nextPage?: number;
 };
 
 function json(body: unknown, status = 200) {
@@ -114,7 +124,30 @@ async function handleQuranFoundationPreflight(request: Request): Promise<Respons
   }
 }
 
-async function processSource(source: Source, now: string) {
+function resolveFetchUrl(source: Source): string {
+  if (!source.fetch_url) throw new Error("missing_fetch_url");
+  const url = new URL(source.fetch_url);
+  if (source.parser_key === "sunnah_api") {
+    if (url.protocol !== "https:" || url.hostname !== "api.sunnah.com" || url.pathname !== "/v1/hadiths") {
+      throw new Error("invalid_sunnah_api_endpoint");
+    }
+    url.searchParams.set("limit", "100");
+    url.searchParams.set("page", String(Math.max(1, source.pagination_page ?? 1)));
+  }
+  return url.toString();
+}
+
+function readNextPage(parserKey: string, payload: unknown): number | undefined {
+  if (parserKey !== "sunnah_api" || !payload || typeof payload !== "object") return undefined;
+  const next = (payload as { next?: unknown }).next;
+  if (next === null) return 1;
+  if (typeof next === "number" && Number.isSafeInteger(next) && next >= 1 && next <= 1_000_000) {
+    return next;
+  }
+  return undefined;
+}
+
+async function processSource(source: Source, now: string): Promise<ProcessResult> {
   const parserSkipReason = getSourceParserSkipReason(source);
   if (parserSkipReason) {
     return {
@@ -135,6 +168,7 @@ async function processSource(source: Source, now: string) {
     };
 
   let payload: unknown;
+  let nextPage: number | undefined;
   if (source.parser_key === "quran_foundation_v4") {
     const client = getQuranFoundationClient();
     if (!client) {
@@ -160,10 +194,14 @@ async function processSource(source: Source, now: string) {
           reason: "missing_source_secret",
         };
       }
-      headers.set("Authorization", `Bearer ${key}`);
+      if (source.parser_key === "sunnah_api") {
+        headers.set("X-API-Key", key);
+      } else {
+        headers.set("Authorization", `Bearer ${key}`);
+      }
     }
 
-    const response = await fetch(source.fetch_url, {
+    const response = await fetch(resolveFetchUrl(source), {
       headers,
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
@@ -172,8 +210,8 @@ async function processSource(source: Source, now: string) {
       throw new Error(`${source.name} returned HTTP ${response.status}`);
     }
     payload = await response.json();
+    nextPage = readNextPage(source.parser_key, payload);
   }
-
   const parseResult = parseSourceItems(source, payload, now);
   if (parseResult.kind === "skipped") {
     return {
@@ -182,6 +220,7 @@ async function processSource(source: Source, now: string) {
       skipped: 1,
       failed: 0,
       reason: parseResult.reason,
+      ...(nextPage !== undefined ? { nextPage } : {}),
     };
   }
   const items = parseResult.items;
@@ -215,7 +254,13 @@ async function processSource(source: Source, now: string) {
     queued += insertedRows?.length ?? 0;
   }
 
-  return { fetched: items.length, queued, skipped: 0, failed: 0 };
+  return {
+    fetched: items.length,
+    queued,
+    skipped: 0,
+    failed: 0,
+    ...(nextPage !== undefined ? { nextPage } : {}),
+  };
 }
 
 function nextDailyRunAt(startedAt: string): string {
@@ -264,7 +309,7 @@ Deno.serve(async request => {
   const { data: sources, error: sourceError } = await supabase
     .from("content_agent_sources")
     .select(
-      "id,name,base_url,fetch_url,api_key_secret_name,source_type,parser_key"
+      "id,name,base_url,fetch_url,api_key_secret_name,source_type,parser_key,pagination_page"
     )
     .eq("enabled", true)
     .lte("next_run_at", startedAt)
@@ -294,6 +339,7 @@ Deno.serve(async request => {
         .update({
           last_checked_at: startedAt,
           next_run_at: nextDailyRunAt(startedAt),
+          ...(result.nextPage !== undefined ? { pagination_page: result.nextPage } : {}),
         })
         .eq("id", source.id);
     } catch (error) {

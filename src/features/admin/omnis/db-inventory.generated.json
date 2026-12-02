@@ -1,6 +1,6 @@
 {
- "migrationCount": 484,
- "latestMigration": "20261201190000_video_clip_library_description_tags",
+ "migrationCount": 485,
+ "latestMigration": "20261202040000_enable_sunnah_api_ingestion",
  "tables": [
   {
    "table": "admin_audit_events",

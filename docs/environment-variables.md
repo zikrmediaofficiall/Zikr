@@ -1,6 +1,6 @@
 # ZIKR Environment Variables
 
-Last reconciled: **2026-11-16**
+Last reconciled: **2026-12-02**
 
 This document describes the current environment contract for the web application, GitHub Actions/background workers, CircleCI recovery jobs, and Supabase Edge Functions.
 
@@ -8,7 +8,7 @@ Secret values are never stored in Git. This repository documents variable **name
 
 ## 1. Canonical web/runtime variables
 
-These are the variables required by the Next.js application.
+These are the environment variables required by the Next.js application.
 
 | Variable | Scope | Required | Notes |
 |---|---|---:|---|
@@ -69,7 +69,6 @@ Facebook / Meta:
 - `FACEBOOK_GRAPH_API_VERSION` (current default: `v26.0`)
 
 Native social:
-
 
 The canonical Meta variable name is `FACEBOOK_GRAPH_API_VERSION`. `META_GRAPH_API_VERSION` is retired.
 
@@ -174,7 +173,11 @@ Required:
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 
-External source credentials are resolved from the production `content_agent_sources.api_key_secret_name` values.
+Sunnah.com ingestion additionally requires:
+
+- `SUNNAH_API_KEY` — private Supabase Edge Function secret. Sunnah.com expects this credential in the `X-API-Key` request header. Request access from [Sunnah.com API maintainers](https://github.com/sunnah-com/api/issues/new?template=request-for-api-access.md&title=Request%20for%20API%20access); do not place the key in Git, browser variables, or Vercel's public environment.
+
+External source credentials are resolved from the production `content_agent_sources.api_key_secret_name` values. Sunnah queue rows are created as `pending`, retain the original source URL and grading metadata, and are never auto-published by this worker. The API's `next` page cursor is persisted in `content_agent_sources.pagination_page`, one page per daily run.
 
 ### spiritual-ai
 
@@ -333,7 +336,6 @@ These optional settings must refer to the same human reciter:
 - `QURAN_AYAH_AUDIO_BASE_URL`: per-ayah MP3 base URL for that reciter; default is the Alafasy endpoint.
 
 The code defaults both reciter identifiers to `alafasy` and rejects a mismatch before a Quran video source can be accepted. Do not change only one variable. The `quran_audio` table currently stores full-surah records, so the per-ayah endpoint is a separate provider and must be verified as the same reciter.
-
 
 ## Social publishing readiness flags
 
