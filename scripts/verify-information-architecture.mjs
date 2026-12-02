@@ -18,7 +18,7 @@ function extractQuoted(text, pattern) {
 
 const catalog = await read('src/lib/navigation/catalog.ts');
 const sitemap = await read('src/app/sitemap.ts');
-const rootLayout = await read('src/app/layout.tsx');
+const rootLayout = await read('src/components/layout/root-document.tsx');
 const videosPage = await read('src/app/(ar)/videos/page.tsx');
 const audioPage = await read('src/app/(ar)/audio/page.tsx');
 const kidsLayout = await read('src/app/(ar)/kids/layout.tsx');
@@ -95,7 +95,7 @@ if (duplicateCatalogHrefs.length) failures.push(`تكرار روابط في كت
 for (const href of unique(catalogHrefs)) {
   const clean = href.split('#')[0].split('?')[0].replace(/^\//, '');
   if (!clean || clean.includes('[') || clean.includes(']')) continue;
-  const pageFile = path.join('src', 'app', clean, 'page.tsx');
+  const pageFile = path.join('src', 'app', '(ar)', clean, 'page.tsx');
   if (!(await exists(pageFile))) failures.push(`قسم بلا صفحة: ${href}`);
 }
 

@@ -2,11 +2,11 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const requiredFiles = [
-  'src/app/layout.tsx',
+  'src/components/layout/root-document.tsx',
   'src/lib/site.ts',
   'src/app/robots.ts',
   'src/app/sitemap.ts',
-  'src/app/sitemap-index.xml/route.ts',
+  'src/app/(ar)/sitemap-index.xml/route.ts',
   'src/app/sitemap-content/[id]/route.ts',
   'src/app/(ar)/about/page.tsx',
   'src/app/(ar)/contact/page.tsx',
@@ -63,7 +63,7 @@ for (const file of appCode) {
   }
 }
 
-const layout = read('src/app/layout.tsx');
+const layout = read('src/components/layout/root-document.tsx');
 const site = read('src/lib/site.ts');
 const adsTxt = read('public/ads.txt');
 const nextConfig = read('next.config.ts');
@@ -133,7 +133,7 @@ if (
 }
 
 const robotsSource = read('src/app/robots.ts');
-const sitemapIndexRoute = read('src/app/sitemap-index.xml/route.ts');
+const sitemapIndexRoute = read('src/app/(ar)/sitemap-index.xml/route.ts');
 if (!robotsSource.includes('sitemap: `${baseUrl}/sitemap-index.xml`')) {
   fail('robots.ts must advertise the sitemap index so every generated content shard is discoverable.');
 }

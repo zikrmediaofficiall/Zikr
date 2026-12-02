@@ -75,11 +75,11 @@ if (new Set(hrefs).size !== hrefs.length) failures.push("admin navigation contai
 const redirectOnly = new Set();
 for (const page of pages) {
   const source = readFileSync(page, "utf8");
-  if (/\bredirect\(/.test(source)) redirectOnly.add("/" + page.replace(/^src\/app\//, "").replace(/\/page\.tsx$/, ""));
+  if (/\bredirect\(/.test(source)) redirectOnly.add("/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, ""));
 }
 redirectOnly.add("/admin/security/step-up");
 for (const page of pages) {
-  const href = "/" + page.replace(/^src\/app\//, "").replace(/\/page\.tsx$/, "");
+  const href = "/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, "");
   if (!redirectOnly.has(href) && !hrefs.includes(href)) {
     failures.push(`${href}: canonical admin page is missing from ADMIN_NAVIGATION`);
   }
@@ -121,7 +121,7 @@ for (const [label, source] of [["Kids dashboard", kidsEntryPage], ["Kids content
   }
 }
 if (
-  !kidsContentManager.includes('from "@/app/admin/kids/actions"') ||
+  !kidsContentManager.includes('from "@/app/(ar)/admin/kids/actions"') ||
   !kidsContentManager.includes("saveKidsContentAction") ||
   !kidsContentManager.includes("reviewKidsStoryAgeSuitabilityAction")
 ) {
@@ -145,7 +145,7 @@ if (kidsContentManager.includes('from "./actions"')) {
   failures.push("Shared Kids content manager must not use the stale page-relative actions import.");
 }
 
-const rootLayout = readFileSync("src/app/layout.tsx", "utf8");
+const rootLayout = readFileSync("src/components/layout/root-document.tsx", "utf8");
 for (const token of ['getSiteSetting("seo")', 'getSiteSetting("social")', "openGraph:", "twitter:"]) {
   if (!rootLayout.includes(token)) failures.push(`Root SEO/social metadata contract missing: ${token}`);
 }
