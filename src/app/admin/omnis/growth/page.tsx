@@ -18,10 +18,16 @@ async function load() {
     ]);
     const counts: Record<string, number> = {};
     for (const s of subs) counts[s.platform ?? "unknown"] = (counts[s.platform ?? "unknown"] ?? 0) + 1;
-    const rev = await supabaseServerAdminRequest<Array<{ value?: unknown }>>(`/rest/v1/site_settings?key=eq.${MANUAL_REVENUE_KEY}&select=value&limit=1`, { method: "GET" }).catch(() => []);
-    return { insights, counts, manual: parseManualRevenue(rev?.[0]?.value), error: null as string | null };
+    // A failed revenue read must never look like "no revenue recorded": the page
+    // reports it separately (review finding P2).
+    let revenueError: string | null = null;
+    const rev = await supabaseServerAdminRequest<Array<{ value?: unknown }>>(`/rest/v1/site_settings?key=eq.${MANUAL_REVENUE_KEY}&select=value&limit=1`, { method: "GET" }).catch(() => {
+      revenueError = "تعذرت قراءة الإيرادات المحفوظة؛ الأرقام أدناه غير معروفة وليست صفرًا.";
+      return [];
+    });
+    return { insights, counts, manual: parseManualRevenue(rev?.[0]?.value), error: null as string | null, revenueError };
   } catch {
-    return { insights: [] as InsightRow[], counts: {} as Record<string, number>, manual: [] as ReturnType<typeof parseManualRevenue>, error: "تعذرت قراءة البيانات." };
+    return { insights: [] as InsightRow[], counts: {} as Record<string, number>, manual: [] as ReturnType<typeof parseManualRevenue>, error: "تعذرت قراءة البيانات.", revenueError: null as string | null };
   }
 }
 
@@ -29,7 +35,7 @@ const fmt = (n: number) => n.toLocaleString("en");
 
 export default async function OmnisGrowthPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireAdminPermission("system.manage");
-  const { insights, counts, manual, error } = await load();
+  const { insights, counts, manual, error, revenueError } = await load();
   const { ok, error: formError } = await searchParams;
   const manualTotals = manualRevenueTotals(manual);
   const totals = totalsByPlatform(insights);
@@ -69,6 +75,7 @@ export default async function OmnisGrowthPage({ searchParams }: { searchParams: 
       </section>
       <section className="space-y-2">
         <h2 className="font-bold text-brand-gold">الإيرادات</h2>
+        {revenueError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">{revenueError}</p> : null}
         <p className="text-sm text-brand-cream/70">الفعلي: {revenue.actual ?? "غير متاح"} · التقديري: {revenue.estimated ?? "غير متاح"}</p>
         <p className="text-xs text-brand-cream/40">{revenue.note} يمكنك إدخال إيراد كل شهر يدويًا من لوحة AdSense أو YouTube: الفعلي والتقديري منفصلان، والعملات لا تُجمع معًا، وكل رقم هنا مُدخل منك وليس مسحوبًا تلقائيًا.</p>
         {ok ? <p role="status" className="text-xs text-emerald-200">{ok}</p> : null}
