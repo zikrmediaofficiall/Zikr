@@ -98,6 +98,7 @@ Worker/runtime configuration includes:
 - `VIDEO_AI_ENABLED`
 - `VIDEO_AI_ATTEMPTS_PER_RUN` (fallback only; the Admin `video_automation_ai_attempts_per_run` database setting takes precedence after runtime settings are loaded, bounded from 0 to 4)
 - `VIDEO_PROVIDER_ORDER`
+- `CLIP_LIBRARY_ENABLED` — enables the existing approved, muted, rights-reviewed Cloudinary clip fallback after both Hugging Face providers; production workflow sets it to `true`, local `.env.example` default is `false`.
 - `HF_WAN_VIDEO_ENABLED`
 - `HF_LTX_FAST_VIDEO_ENABLED`
 - `HF_WAN_SPACE`

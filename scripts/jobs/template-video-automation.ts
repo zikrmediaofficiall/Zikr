@@ -62,7 +62,7 @@ import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, video
 import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../src/features/videos/services/video-template-version";
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
-import { renderAssetKeyFromTemplatePath, resolveRenderAssetBinding } from "../../src/features/videos/services/video-render-asset-binding";
+import { bindRenderAssetsToContent, renderAssetKeyFromTemplatePath, resolveRenderAssetBinding } from "../../src/features/videos/services/video-render-asset-binding";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
 import { AI_VISUAL_POLICY_VERSION, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
@@ -4418,7 +4418,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
       // optional social enqueue. The processing row protects the asset from
       // purge until the queue reference is durable or the handoff is recovered.
       request.content = {
-        ...request.content,
+        ...bindRenderAssetsToContent(request.content),
         socialQueueEnqueueStatus: "processing",
         socialQueueEnqueueLastError: null,
         stageTimingsMs: stageTimer.snapshot(),

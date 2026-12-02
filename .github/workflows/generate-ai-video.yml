@@ -45,8 +45,8 @@ jobs:
       # Video experiments, off unless the GitHub environment variable is "true".
       VIDEO_HOOK_EXPERIMENT_ENABLED: ${{ vars.VIDEO_HOOK_EXPERIMENT_ENABLED || 'false' }}
       VIDEO_THUMBNAIL_HOOK_FRAME_ENABLED: ${{ vars.VIDEO_THUMBNAIL_HOOK_FRAME_ENABLED || 'false' }}
-      # Manual clip library: off unless the GitHub variable is "true". It only serves approved, muted, 720p+ clips with rights evidence.
-      CLIP_LIBRARY_ENABLED: ${{ vars.CLIP_LIBRARY_ENABLED || 'false' }}
+      # Use rights-reviewed, muted, 720p+ Cloudinary clips as a free fallback after both public HF video models.
+      CLIP_LIBRARY_ENABLED: "true"
       AUTO_VIDEO_ENABLED: "true"
       AUTO_VIDEO_PUBLISH_ENABLED: "true"
       AUTO_VIDEO_PUBLISH_REQUIRES_APPROVAL: "false"
@@ -62,7 +62,7 @@ jobs:
       VIDEO_AUTOMATION_DRY_RUN: "false"
       VIDEO_AI_ENABLED: "true"
       VIDEO_AI_ATTEMPTS_PER_RUN: "4"
-      VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,template"
+      VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"
       FREE_VIDEO_PROVIDER_ENABLED: "false"
       COMFYUI_ENABLED: "false"
       HF_WAN_VIDEO_ENABLED: "true"
