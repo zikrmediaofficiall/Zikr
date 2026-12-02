@@ -11,7 +11,7 @@ if (!apiHealth.includes("const connected = await assertSupabaseConnection()") ||
 
 const page = readFileSync("src/app/admin/health/page.tsx", "utf8");
 
-if (!server.includes("filter?: { column: string; value: string }")) {
+if (!server.includes("filter?: { column: string; value?: string; op?: \"eq\" | \"gte\" | \"notNull\" }")) {
   throw new Error("Admin count helper must support exact status-filtered counts");
 }
 if (!server.includes('method: "HEAD"')) {
@@ -20,7 +20,7 @@ if (!server.includes('method: "HEAD"')) {
 if (!server.includes('"Range-Unit": "items"') || !server.includes('Range: "0-0"')) {
   throw new Error("Admin health exact counts must use an explicit bounded PostgREST item range");
 }
-if (!server.includes('Prefer: "count=exact"') || !server.includes("query.set(filter.column, `eq.${filter.value}`)")) {
+if (!server.includes('Prefer: "count=exact"') || !server.includes("query.set(filter.column, `eq.${filter.value ?? \"\"}`)")) {
   throw new Error("Filtered admin counts must preserve the exact Content-Range total");
 }
 if (!server.includes("Invalid table name") || !server.includes("Invalid filter column")) {
