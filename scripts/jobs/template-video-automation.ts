@@ -91,7 +91,7 @@ import {
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { paginateCaptionText, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
-import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration } from "../../src/features/videos/services/render-duration";
+import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
@@ -2901,6 +2901,9 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       "subtitles=" + assPath + ":fontsdir=/usr/share/fonts/truetype/noto",
       "format=yuv420p",
     ].join(",");
+    // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage
+    // ceiling, so the ceiling is derived from this render's own length.
+    const renderBitrateCapBps = resolveRenderVideoBitrateCap(duration, isVertical);
     const args = [
       "-y", ...(aiVideoPath || animatedBackground ? ["-stream_loop", "-1", "-i", backgroundPath] : ["-loop", "1", "-framerate", "30", "-i", backgroundPath]), "-i", audioPath,
       "-map", "0:v:0",
@@ -2908,7 +2911,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       "-t", duration.toFixed(2),
       "-vf", filter,
       "-c:v", "libx264", "-preset", "medium", "-crf", String(VIDEO_OUTPUT_CRF), "-profile:v", "high",
-      "-maxrate", isVertical ? "8M" : "10M", "-bufsize", isVertical ? "16M" : "20M",
+      "-maxrate", String(renderBitrateCapBps), "-bufsize", String(renderBitrateCapBps * 2),
       "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart",
       "-metadata:s:v:0", "language=ara",
       "-c:a", "aac", "-b:a", VIDEO_AUDIO_BITRATE, "-ar", "48000", "-ac", "2",
@@ -2932,8 +2935,16 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     const renderDurationMs = Date.now() - renderStartedAt;
 
     const outputStats = await stat(outputPath);
+    console.log(
+      "[template-video] Rendered " + request.id + ": " + (outputStats.isFile() ? outputStats.size + " bytes" : "no regular file") +
+        " for " + duration.toFixed(1) + "s at a " + Math.round(renderBitrateCapBps / 1000) + "kbps ceiling.",
+    );
     if (!outputStats.isFile() || outputStats.size < 1024 || outputStats.size > MAX_PROVIDER_VIDEO_BYTES) {
-      throw new Error("Rendered MP4 must be between 1 KiB and 50 MiB before it is read into memory.");
+      throw new Error(
+        "Rendered MP4 must be between 1 KiB and 50 MiB before it is read into memory (got " +
+          (outputStats.isFile() ? outputStats.size + " bytes" : "no regular file") +
+          " for " + duration.toFixed(1) + "s at a " + Math.round(renderBitrateCapBps / 1000) + "kbps ceiling).",
+      );
     }
     // Generated provider or clip-library footage can genuinely carry burned-in
     // captions; a project template background cannot, so its findings are warnings.
