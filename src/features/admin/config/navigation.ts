@@ -46,6 +46,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/health", label: "صحة النظام", permission: "system.manage", icon: "heart-pulse" },
       { href: "/admin/free-tier", label: "حدود الخطط المجانية", permission: "system.manage", icon: "heart-pulse" },
       { href: "/admin/notifications", label: "التنبيهات", permission: "notifications.manage", icon: "bell" },
+      { href: "/admin/reminders", label: "التذكيرات", permission: "notifications.manage", icon: "bell" },
     ],
   },
   {
