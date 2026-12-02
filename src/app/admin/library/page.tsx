@@ -199,11 +199,15 @@ export default async function AdminLibraryPage({
   const canDelete = hasAdminPermission(adminProfile.role, 'content.delete');
   const params = searchParams ? await searchParams : {};
   const db = createAdminClient();
-  const [itemsResult, sourcesResult, mediaResult, gamesResult] = await Promise.all([
+  const [itemsResult, sourcesResult, mediaResult, gamesResult, libraryTotalResult, libraryPublishedResult, libraryReviewResult] = await Promise.all([
     db.from('content_library').select('id,title_ar,title_en,content_type,category,review_status,published,source_id,updated_at').order('updated_at', { ascending: false }).limit(100),
     db.from('content_sources').select('id,name_ar,name_en,verified,authority_level').order('name_ar'),
     db.from('media_assets').select('id', { count: 'exact', head: true }),
     db.from('kids_games').select('id', { count: 'exact', head: true }),
+    // Review finding P2: exact counters, independent of the 100-row sample in the table.
+    db.from('content_library').select('id', { count: 'exact', head: true }),
+    db.from('content_library').select('id', { count: 'exact', head: true }).eq('published', true),
+    db.from('content_library').select('id', { count: 'exact', head: true }).in('review_status', ['editorial_review', 'scholarly_review']),
   ]);
   const itemsAvailable = !itemsResult.error;
   const sourcesAvailable = !sourcesResult.error;
@@ -213,8 +217,9 @@ export default async function AdminLibraryPage({
   const sources = sourcesResult.data ?? [];
   const mediaCount = mediaResult.count;
   const gamesCount = gamesResult.count;
-  const published = rows.filter((x) => x.published).length;
-  const review = rows.filter((x) => x.review_status === 'editorial_review' || x.review_status === 'scholarly_review').length;
+  const libraryCountsAvailable = !libraryTotalResult.error && !libraryPublishedResult.error && !libraryReviewResult.error;
+  const published = libraryCountsAvailable ? libraryPublishedResult.count ?? 0 : 0;
+  const review = libraryCountsAvailable ? libraryReviewResult.count ?? 0 : 0;
   const unavailableReads = [
     !itemsAvailable && 'مكتبة المحتوى',
     !sourcesAvailable && 'مصادر النشر',
@@ -243,9 +248,9 @@ export default async function AdminLibraryPage({
 
       <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          ['إجمالي المواد', itemsAvailable ? rows.length : 'غير متاح'],
-          ['منشور', itemsAvailable ? published : 'غير متاح'],
-          ['قيد المراجعة', itemsAvailable ? review : 'غير متاح'],
+          ['إجمالي المواد', libraryCountsAvailable ? libraryTotalResult.count ?? 0 : 'غير متاح'],
+          ['منشور', libraryCountsAvailable ? published : 'غير متاح'],
+          ['قيد المراجعة', libraryCountsAvailable ? review : 'غير متاح'],
           ['وسائط / ألعاب', `${mediaAvailable ? mediaCount ?? 0 : 'غير متاح'} / ${gamesAvailable ? gamesCount ?? 0 : 'غير متاح'}`],
         ].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-brand-gold/15 bg-black/20 p-5"><div className="text-2xl font-bold text-brand-gold">{value}</div><div className="mt-1 text-sm text-brand-cream/55">{label}</div></div>)}
       </section>
@@ -277,6 +282,7 @@ export default async function AdminLibraryPage({
 
       {itemsAvailable ? (
       <section className="rounded-2xl border border-brand-gold/15 overflow-x-auto">
+        <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا ({itemsAvailable ? rows.length : 'غير متاح'} صفًا معروضًا)؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
         <table className="w-full min-w-[1050px] text-sm">
           <thead className="bg-black/30 text-brand-gold"><tr><th className="p-3 text-right">المادة</th><th className="p-3">النوع</th><th className="p-3">التصنيف</th><th className="p-3">المراجعة</th><th className="p-3">المصدر</th><th className="p-3">النشر</th><th className="p-3">إجراء</th></tr></thead>
           <tbody>{rows.map((item) => <tr key={item.id} className="border-t border-brand-gold/10"><td className="p-3 text-brand-cream">{item.title_ar}</td><td className="p-3 text-brand-cream/60">{item.content_type}</td><td className="p-3 text-brand-cream/60">{item.category}</td><td className="p-3 text-brand-cream/60">{item.review_status}</td><td className="p-3 text-xs">{item.source_id ? <span className="text-emerald-300">مرتبط</span> : <span className="text-amber-300">غير مرتبط</span>}</td><td className="p-3">{item.published ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مسودة</span>}</td><td className="p-3"><div className="flex flex-wrap gap-2 justify-center">
