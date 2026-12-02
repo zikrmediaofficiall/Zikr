@@ -49,4 +49,13 @@ assert.ok(mediaClient.includes("payload.auditRecorded === false"), "Media UI mus
 assert.ok(mediaClient.includes("لا تعِد رفعه") && mediaClient.includes("لا تكرر الإجراء"), "Media UI must tell admins not to retry a committed mutation when audit logging fails");
 assert.ok(mediaClient.includes("value={license} maxLength={120}"), "Media license input must match the API's 120-character limit");
 
+assert.ok(library.includes("hasAdminPermission(adminProfile.role, 'knowledge.manage')"), "Library page must derive review-status capability from the admin role");
+assert.ok(library.includes("hasAdminPermission(adminProfile.role, 'content.publish')"), "Library page must derive publish capability from the admin role");
+assert.ok(library.includes("hasAdminPermission(adminProfile.role, 'content.delete')"), "Library page must derive delete capability from the admin role");
+assert.ok(library.includes("{canSetReviewStatus && <form"), "Review-status form must render only for roles that may run it");
+assert.ok(library.includes("{canPublish && !item.published && <form"), "Publish form must render only for roles that may run it");
+assert.ok(library.includes("{canPublish && item.published && <form"), "Unpublish form must render only for roles that may run it");
+assert.ok(library.includes("{canDelete && <form"), "Delete form must render only for roles that may run it");
+assert.ok(library.includes("تظهر لك فقط الإجراءات التي تسمح بها صلاحيات دورك"), "Library page must explain that hidden actions are role-gated");
+
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
