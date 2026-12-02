@@ -1,8 +1,8 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { deleteSocialPlatformPost } from "../../src/features/social/services/social-deletion";
 import { claimSocialQueuePlatformDeletion, mergeSocialQueueMetadata, patchSocialQueueMetadataWithCas } from "../../src/features/social/services/social-queue-metadata";
 import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, canDeleteLocalSocialQueueItem } from "../../src/features/social/services/platform-availability";
-import { readFileSync } from "node:fs";
 import { readBoundedJsonBody } from "../../src/lib/request/bounded-json-body";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import { hasSocialPlatformResultLedger, isSocialPlatformDeliveryActive, isSocialPlatformDeletionCurrent } from "../../src/features/social/services/social-deletion-visibility";
@@ -787,4 +787,20 @@ assert.equal(
   }),
   false,
   "a failed queue row without metadata must be preserved because per-platform outcomes cannot be verified",
+);
+
+// Owner 47290609: the delete-safe-failed button showed 0/0 and was disabled, so the
+// owner could not tell whether it works. It must stay clickable and explain itself.
+const client = readFileSync("src/app/admin/social/social-client.tsx", "utf8");
+assert.ok(
+  client.includes('disabled={busy}\n              onClick={() => void runAction("delete_failed")}'),
+  "the delete-safe-failed button must not be disabled just because nothing is deletable",
+);
+assert.ok(
+  client.includes("لا توجد سجلات فشل آمنة للحذف الآن (0 من 0)"),
+  "clicking with nothing deletable must explain why instead of doing nothing",
+);
+assert.ok(
+  client.indexOf('action === "delete_failed" && localDeletable.length === 0') < client.indexOf("let confirmedNoRemotePublication = false;"),
+  "the empty-state message must run before any confirmation dialog",
 );

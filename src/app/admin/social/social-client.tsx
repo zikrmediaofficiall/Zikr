@@ -565,6 +565,13 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
 
   const runAction = useCallback(
     async (action: "retry" | "retry_all_failed" | "delete" | "delete_failed" | "publish_now") => {
+      // The owner wants a clear result instead of a dead button: when nothing is
+      // safe to delete, say so explicitly (owner screenshot 47290609).
+      if (action === "delete_failed" && localDeletable.length === 0) {
+        setError("");
+        setMessage("لا توجد سجلات فشل آمنة للحذف الآن (0 من 0). أي سجل جزئي، أو يحمل نتيجة منصة، أو بلا بيانات منصة كاملة يبقى محفوظًا لحماية النشر.");
+        return;
+      }
       let confirmedNoRemotePublication = false;
       if (action === "retry" && selectedManualReconciliationCount > 0) {
         const confirmation = `تحذير: نتيجة النشر غير مؤكدة في ${selectedManualReconciliationCount} عنصر. افتح Facebook/YouTube وتأكد يدويًا من عدم وجود المنشور قبل المتابعة؛ إعادة المحاولة دون هذا التحقق قد تنشئ منشورًا مكررًا. هل تؤكد أنك تحققت من عدم النشر؟`;
@@ -1214,7 +1221,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             </Button>
             <Button
               variant="outline"
-              disabled={!localDeletable.length || busy}
+              disabled={busy}
               onClick={() => void runAction("delete_failed")}
             >
               حذف الفاشلة الآمنة ({Math.min(localDeletable.length, LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT)} / {localDeletable.length})
