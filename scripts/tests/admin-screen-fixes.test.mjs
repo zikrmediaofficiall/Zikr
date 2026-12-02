@@ -86,5 +86,11 @@ assert.ok(library.includes("filteredCountQuery"), "Library must count the filter
 assert.ok(!library.includes(".limit(100)"), "Library table must no longer cap the list at 100 without pagination");
 assert.ok(templateStudioClient.includes("useCallback((ar: string, en: string)"), "Template studio translator must be a memoized callback so hook dependencies stay honest");
 assert.ok(!templateStudioClient.includes("const t = (ar: string, en: string) =>"), "Template studio translator must not be re-created per render inside hook closures");
+const stepUpRunbook = read("docs/admin/STEP_UP_MFA_RUNBOOK.md");
+assert.ok(stepUpRunbook.includes("requireAdminStepUp"), "Step-up runbook must name the page guard");
+assert.ok(stepUpRunbook.includes("requireAdminStepUpApi"), "Step-up runbook must name the API guard");
+assert.ok(stepUpRunbook.includes("require_mfa_for_destructive"), "Step-up runbook must document the policy switch");
+assert.ok(stepUpRunbook.includes("fail closed") || stepUpRunbook.includes("fails closed"), "Step-up runbook must document fail-closed behavior");
+assert.ok(stepUpRunbook.includes("step_up_required"), "Step-up runbook must document the client signal");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
