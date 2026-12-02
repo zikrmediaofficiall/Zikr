@@ -205,6 +205,8 @@ export const appRoutes = [
   { path: "/kids/games", label: "ألعاب الأطفال", sitemap: { changeFrequency: "weekly", priority: 0.7 } },
   { path: "/memorization", label: "الحفظ", sitemap: { changeFrequency: "weekly", priority: 0.6 }, nav: "more", footer: "tools" },
   { path: "/wird", label: "الورد اليومي", sitemap: { changeFrequency: "weekly", priority: 0.6 }, footer: "tools" },
+  { path: "/occasions", label: "المناسبات والأعياد", sitemap: { changeFrequency: "weekly", priority: 0.7 }, footer: "platform" },
+  { path: "/ramadan", label: "رمضان", sitemap: { changeFrequency: "weekly", priority: 0.7 }, footer: "platform" },
   { path: "/zakat", label: "الزكاة", sitemap: { changeFrequency: "monthly", priority: 0.6 }, footer: "tools" },
   { path: "/spiritual-ai", label: "الرفيق الروحاني", sitemap: { changeFrequency: "weekly", priority: 0.6 }, nav: "more", footer: "tools" },
   { path: "/poetry", label: "الشعر", sitemap: { changeFrequency: "weekly", priority: 0.6 }, nav: "more", footer: "tools" },

@@ -334,6 +334,41 @@ export default async function HomePage() {
           </Container>
         </section>
 
+        <section className="border-b border-brand-gold/10 px-3 py-7 sm:px-4 sm:py-9" aria-labelledby="seasons-heading">
+          <Container>
+            <div className="flex flex-wrap items-end justify-between gap-4" dir={dir}>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">{isEnglish ? 'Seasons' : 'المواسم'}</p>
+                <h2 id="seasons-heading" className="mt-2 text-2xl font-bold text-brand-gold">{isEnglish ? 'Ramadan and the Islamic occasions' : 'رمضان والمناسبات الإسلامية'}</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-cream/55">{isEnglish ? 'Dates for Ramadan, the last ten nights, Laylat al-Qadr and the Eids, with the material prepared for each one.' : 'مواعيد رمضان والعشر الأواخر وليلة القدر والأعياد، وما أُعدّ لكل مناسبة من أذكار وأدعية ومقالات.'}</p>
+              </div>
+              <Link href="/sections#seasons" className="text-sm text-brand-gold/65 hover:text-brand-gold">{isEnglish ? 'All sections' : 'كل الأقسام'}</Link>
+            </div>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              {[
+                { href: '/ramadan', icon: 'MoonStar', ar: 'رمضان', en: 'Ramadan', textAr: 'العشر الأواخر وليلة القدر وعيد الفطر بمواعيدها.', textEn: 'The last ten nights, Laylat al-Qadr and Eid al-Fitr with their dates.' },
+                { href: '/occasions', icon: 'CalendarDays', ar: 'المناسبات والأعياد', en: 'Occasions and Eids', textAr: 'المناسبات الإسلامية والأعياد المصرية القادمة.', textEn: 'Upcoming Islamic occasions and Egyptian holidays.' },
+              ].map((season) => {
+                const SeasonIcon = resolveIcon(season.icon);
+                return (
+                  <Link
+                    key={season.href}
+                    href={season.href}
+                    className="group flex min-h-24 items-start gap-4 rounded-2xl border border-brand-gold/15 bg-gradient-to-br from-white/[.035] to-black/25 p-4 transition hover:-translate-y-0.5 hover:border-brand-gold/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
+                    dir={dir}
+                  >
+                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold" aria-hidden="true"><SeasonIcon className="h-6 w-6" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-bold text-brand-cream group-hover:text-brand-gold">{isEnglish ? season.en : season.ar}</span>
+                      <span className="mt-1 block text-[12px] leading-6 text-brand-cream/45">{isEnglish ? season.textEn : season.textAr}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </Container>
+        </section>
+
         <section
           className="border-b border-brand-gold/10 bg-[#061d18]/80 px-3 py-9 sm:px-4 sm:py-12"
           aria-labelledby="featured-videos-heading"

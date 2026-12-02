@@ -48,6 +48,8 @@ const sectionLinks = [
   "/prophets",
   "/scholars",
   "/audio",
+  "/occasions",
+  "/ramadan",
   "/kids",
   "/sections",
 ].map((href) =>
