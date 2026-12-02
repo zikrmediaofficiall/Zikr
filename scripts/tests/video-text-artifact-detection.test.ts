@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { detectBurnedInText, scoreFrameForTextArtifacts, TEXT_ARTIFACT_ENGINE_VERSION } from "../../src/features/videos/services/video-text-artifact-detection";
 
@@ -41,5 +42,44 @@ assert.equal(detectBurnedInText([lettering, smooth, smooth, smooth, smooth, smoo
 assert.equal(detectBurnedInText([]).passed, false, "an empty sample fails closed");
 const malformed = detectBurnedInText([{ timeSeconds: 0, width: 4, height: 4, pixels: [1, 2, 3] }]);
 assert.equal(malformed.passed, false, "unreadable frames fail closed");
+
+// 2026-12-02 regression: four audited Layl template backgrounds were flagged as
+// carrying lettering at 96x54 with no text anywhere in the picture, and a real
+// Layl render was rejected for it. These fixtures are the actual template
+// artwork at the exact sampling size the screen uses.
+const fixture = (name: string) =>
+  Array.from({ length: 24 }, () => ({
+    timeSeconds: 0,
+    width: 96,
+    height: 54,
+    pixels: Array.from(readFileSync("scripts/tests/fixtures/text-artifact/" + name)),
+  }));
+
+for (const name of [
+  "template-desert-caravan.gray",
+  "template-geometric-mosaic.gray",
+  "template-library.gray",
+  "template-oasis-dawn.gray",
+  "template-night.gray",
+]) {
+  const frames = fixture(name);
+  const templateRun = detectBurnedInText(frames, { mode: "template" });
+  assert.equal(templateRun.passed, true, name + " is an audited template background and must not block a render");
+  const providerRun = detectBurnedInText(frames, { mode: "provider" });
+  if (providerRun.framesWithText > 0) {
+    assert.equal(providerRun.passed, false, name + " must still block when the picture came from a provider");
+  }
+}
+
+// Real lettering still blocks in both modes: dense strokes are not a coincidence.
+for (const name of ["lettering-night.gray", "lettering-mosaic.gray"]) {
+  const frames = fixture(name);
+  assert.equal(detectBurnedInText(frames, { mode: "provider" }).passed, false, name + " must block provider footage");
+}
+assert.equal(
+  detectBurnedInText(fixture("lettering-night.gray"), { mode: "template" }).passed,
+  false,
+  "dense lettering blocks even on a template background",
+);
 
 console.log("video-text-artifact-detection: ok");
