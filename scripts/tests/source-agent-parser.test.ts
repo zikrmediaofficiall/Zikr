@@ -194,15 +194,24 @@ const preflightCallIndex = agentSource.indexOf("await handleQuranFoundationPrefl
 const runLedgerInsertIndex = agentSource.indexOf('.insert({ started_at: startedAt, status: "running" })');
 assert.ok(preflightHandlerIndex >= 0 && preflightHandlerIndex < preflightCallIndex && preflightCallIndex < runLedgerInsertIndex,
   "the Prelive preflight must run before creating a run ledger row");
-assert.match(agentSource, /mode !== "qf_preflight" && mode !== "qf_production_preflight"/,
-  "the handler must expose only the explicit Prelive and Production smoke modes");
+assert.match(agentSource, /body.mode !== "qf_content_preflight"/,
+  "the readiness probe must be an explicit authenticated mode");
+assert.match(agentSource, /body.mode !== "qf_ingest_fatiha_pilot"/,
+  "the controlled pilot must be an explicit authenticated mode");
+assert.match(agentSource, /qf_ingest_fatiha_pilot/,
+  "the pilot path must create a separately auditable review-only batch");
 assert.ok(agentSource.includes('const expectedEnvironment = mode === "qf_preflight" ? "prelive" : "production"'),
   "each smoke mode must be bound to its matching environment");
 assert.match(agentSource, /environment !== expectedEnvironment/,
   "the smoke handler must reject credentials configured for the wrong environment");
 assert.match(agentSource, /environment: expectedEnvironment/,
   "the smoke response must report the environment actually tested");
-assert.match(agentSource, /databaseWrites: 0/, "the smoke endpoints must not write to the review queue");
+assert.match(agentSource, /databaseWrites: 0/, "readiness checks must not write to the database");
+assert.match(agentSource, /status: "pending"/, "the pilot must stage items for editorial review only");
+assert.match(agentSource, /publishingPerformed: false/, "the pilot must never publish content");
+assert.match(agentSource, /source.enabled !== false/, "manual ingestion must require the QF source to remain disabled");
+assert.match(agentSource, /content.tafsirs.read/, "tafsir reads must use the dedicated Quran Foundation scope");
+assert.match(agentSource, /content.quran.read/, "Quran text reads must use the dedicated Quran Foundation scope");
 assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
 assert.match(agentSource, /databaseWrites: 0/, "the preflight endpoint must not write to the review queue");
 assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
@@ -241,7 +250,7 @@ const qfClient = createQuranFoundationClient({
 });
 await qfClient.fetchChapters();
 await qfClient.fetchChapters();
-assert.equal(tokenIssueCount, 1, "a valid OAuth token must be cached across content requests");
+assert.equal(tokenIssueCount, 1, "a valid Quran scope token must be cached across content requests");
 assert.equal(
   qfRequests[0].url,
   "https://prelive-oauth2.quran.foundation/oauth2/token",
