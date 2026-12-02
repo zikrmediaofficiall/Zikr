@@ -277,11 +277,58 @@ jobs:
         run: |
           set -euo pipefail
           baseline="/tmp/zikr-schema-baseline"
+          rm -rf "${baseline}"
           git worktree add --detach "${baseline}" "${GITHUB_SHA}^"
           cp scripts/reconcile-supabase-migration-history.sh "${baseline}/scripts/reconcile-supabase-migration-history.sh"
           cp scripts/supabase-management-sql.py "${baseline}/scripts/supabase-management-sql.py"
+
+          # The parent-commit check is the normal path: production must not be ahead
+          # of the commit the release builds on. One case is legitimate and this step
+          # used to fail on it: a migration that merged between the parent and this
+          # release SHA is already recorded in production (the Supabase GitHub
+          # integration applies migrations when they land on main). The parent
+          # worktree then cannot contain that version, so the subset check refuses
+          # even though the release commit carries the file and step 25 applies any
+          # pending migration by version anyway.
+          #
+          # So: run the parent check first. If, and only if, it fails solely because
+          # production records versions that the parent does not have, re-run the same
+          # assertions from the release commit itself, which must contain those
+          # versions. Every other failure still stops the release.
+          set +e
+          parent_output="$(
+            cd "${baseline}" && TAFSIR_EXPECTED_COUNT=0,6236 bash scripts/reconcile-supabase-migration-history.sh 2>&1
+          )"
+          parent_status=$?
+          set -e
+          printf '%s\n' "${parent_output}"
+
+          if [[ ${parent_status} -eq 0 ]]; then
+            echo "Baseline check passed against the parent commit."
+            exit 0
+          fi
+
+          missing_versions="$(printf '%s\n' "${parent_output}" | sed -nE 's/^Remote migration version ([0-9]{14}) has no matching local SQL file.*/\1/p')"
+          if [[ -z "${missing_versions}" ]]; then
+            echo "::error::Baseline verification failed for a reason other than release-carried migrations."
+            exit ${parent_status}
+          fi
+
+          release_tree="/tmp/zikr-schema-release"
+          rm -rf "${release_tree}"
+          git worktree add --detach "${release_tree}" "${GITHUB_SHA}"
+          cp scripts/reconcile-supabase-migration-history.sh "${release_tree}/scripts/reconcile-supabase-migration-history.sh"
+          cp scripts/supabase-management-sql.py "${release_tree}/scripts/supabase-management-sql.py"
+          for version in ${missing_versions}; do
+            if ! ls "${release_tree}/supabase/migrations/${version}"_*.sql >/dev/null 2>&1; then
+              echo "::error::Production records migration ${version} and this release does not carry it either."
+              exit 1
+            fi
+            echo "Release carries production-recorded migration ${version}; re-verifying against the release commit."
+          done
+
           (
-            cd "${baseline}"
+            cd "${release_tree}"
             TAFSIR_EXPECTED_COUNT=0,6236 bash scripts/reconcile-supabase-migration-history.sh
           )
 

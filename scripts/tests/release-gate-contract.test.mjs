@@ -324,3 +324,26 @@ assert.match(gate, /findMergedMainPullRequest\(pullRequests, pullRequestLookupSh
 const androidPublisher = readFileSync(".github/workflows/publish-android-release-assets.yml", "utf8");
 assert.ok(androidPublisher.includes("GitHub cryptographic tag signature and exact commit target"), "Android asset publisher must verify the signed Git tag before asset upload");
 assert.ok(androidPublisher.includes("verification.verified // false") && androidPublisher.includes('\"$signature_reason\" == \"valid\"'), "Android asset publisher must require GitHub's valid GPG signature result");
+
+// A migration that merges between the parent commit and the release SHA is already
+// recorded in production (the Supabase GitHub integration applies migrations when
+// they land on main). The baseline worktree at the parent cannot contain that version,
+// so the parent-commit check must fall back to the release commit - and only for that
+// exact reason, and only when the release commit actually carries the version.
+const releaseWorkflowForCarriedMigrations = readFileSync(".github/workflows/release-finalization.yml", "utf8");
+assert.ok(
+  releaseWorkflowForCarriedMigrations.includes("has no matching local SQL file"),
+  "the baseline step must recognise the release-carried migration case explicitly",
+);
+assert.ok(
+  releaseWorkflowForCarriedMigrations.includes('git worktree add --detach "${release_tree}" "${GITHUB_SHA}"'),
+  "the fallback must verify against the release commit itself, not a loosened check",
+);
+assert.ok(
+  releaseWorkflowForCarriedMigrations.includes('ls "${release_tree}/supabase/migrations/${version}"_*.sql'),
+  "the fallback must prove the release commit carries each production-recorded version",
+);
+assert.ok(
+  releaseWorkflowForCarriedMigrations.includes("Baseline verification failed for a reason other than release-carried migrations."),
+  "every other baseline failure must still stop the release",
+);
