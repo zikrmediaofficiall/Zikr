@@ -173,7 +173,7 @@ export function createQuranFoundationClient(options: QuranFoundationClientOption
     const query = new URLSearchParams({
       language: "ar",
       words: "false",
-      fields: "text_uthmani",
+      fields: "text_uthmani,chapter_id",
       ...Object.fromEntries(new URLSearchParams(pageQuery(page, perPage))),
     });
     return requestJson(`/verses/by_chapter/${chapterNumber}?${query}`, "content.quran.read");

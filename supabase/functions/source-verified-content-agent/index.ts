@@ -308,11 +308,17 @@ async function handleQuranFoundationPilotIngest(request: Request): Promise<Respo
     }, 502);
   }
 
+  // The verses endpoint does not always return chapter_id, so the chapter is
+  // read from the verse key when it is absent. Both are checked against 1.
   if (verses.length !== 7 ||
-      verses.some(verse => Number(verse.chapter_id) !== 1 ||
-        !Number.isInteger(Number(verse.verse_number)) ||
-        typeof verse.verse_key !== "string" ||
-        typeof verse.text_uthmani !== "string" || !verse.text_uthmani.trim())) {
+      verses.some(verse => {
+        const verseKey = typeof verse.verse_key === "string" ? verse.verse_key : "";
+        const inChapterOne = Number(verse.chapter_id) === 1 || verseKey.startsWith("1:");
+        return !inChapterOne ||
+          !Number.isInteger(Number(verse.verse_number)) ||
+          !verseKey ||
+          typeof verse.text_uthmani !== "string" || !verse.text_uthmani.trim();
+      })) {
     return json({ ok: false, error: "fatiha_verse_batch_validation_failed", databaseWrites: 0 }, 502);
   }
 
