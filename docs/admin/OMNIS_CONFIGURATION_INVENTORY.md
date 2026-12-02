@@ -39,6 +39,7 @@ The canonical variable-name source is `.env.example`. This list is generated fro
 | `SOCIAL_KIDS_CATALOG_RECONCILIATION_AFTER` | Server/worker | Video Operations | Server-side operational configuration | `.env.example` |
 | `VIDEO_FREE_ONLY` | Server/worker | Video Operations | Server-side operational configuration | `.env.example` |
 | `VIDEO_PROVIDER_ORDER` | Server/worker | Video Operations | Server-side operational configuration | `.env.example` |
+| `CLIP_LIBRARY_ENABLED` | Server/worker | Video Operations | Server-side operational configuration; production worker enables the approved Cloudinary clip fallback after Hugging Face providers | `.env.example` |
 | `VIDEO_AI_ENABLED` | Server/worker | Video Operations | Server-side operational configuration | `.env.example` |
 | `COMFYUI_ENABLED` | Server/worker | Video Operations | Server-side operational configuration | `.env.example` |
 | `COMFYUI_BASE_URL` | Server/worker | Video Operations | Server-side operational configuration | `.env.example` |
