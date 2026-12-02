@@ -48,13 +48,15 @@ const scheduledFreeProviderConfig = getVideoEngineConfig({
   VIDEO_AI_ENABLED: "true",
   HF_WAN_VIDEO_ENABLED: "true",
   HF_LTX_FAST_VIDEO_ENABLED: "true",
-  VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,template",
+  VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template",
+  CLIP_LIBRARY_ENABLED: "true", 
 });
 assert.equal(scheduledFreeProviderConfig.freeOnly, true);
 assert.equal(scheduledFreeProviderConfig.hfLtxFastEnabled, true);
 assert.equal(scheduledFreeProviderConfig.hfWanEnabled, true);
 assert.ok(scheduledFreeProviderConfig.order.includes("hf_ltx_fast"));
 assert.ok(scheduledFreeProviderConfig.order.includes("hf_wan"));
+assert.ok(scheduledFreeProviderConfig.order.includes("clip_library"));
 assert.ok(scheduledFreeProviderConfig.order.includes("template"));
 assert.equal(
   isVideoAiPlanningEnabled({
