@@ -2518,6 +2518,11 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       typeof request.content?.preferredClipId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(request.content.preferredClipId)
         ? request.content.preferredClipId
         : undefined;
+    // Source-locked religious content never ships a generative provider visual. The
+    // provider can invent imagery, and on 2026-12-02 a Quran render came back with
+    // giant garbled Latin letters behind the verse. Approved clip-library footage is
+    // still allowed; generative providers are not.
+    const sourceLockedVisualCategory = ["quran", "hadith", "dua", "adhkar", "story"].includes(String(request.category));
     const canUseAiProvider =
       engineConfig().aiEnabled &&
       !["quran", "hadith", "dua", "adhkar"].includes(String(request.category)) &&
@@ -2569,7 +2574,16 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         preferredClipId,
       });
       throwIfVideoLeaseAborted(signal);
-      if (aiResult.ok && aiResult.localPath) {
+      if (aiResult.ok && sourceLockedVisualCategory && aiResult.provider !== "clip_library") {
+        request.content = {
+          ...request.content,
+          aiProvider: aiResult.provider,
+          aiProviderJobId: aiResult.providerJobId ?? null,
+          clipLibraryRights: null,
+          aiFallbackReason: "generated-visual-blocked-for-source-locked-content",
+        };
+        aiVideoPath = null;
+      } else if (aiResult.ok && aiResult.localPath) {
         aiVideoPath = aiResult.localPath;
       } else if (aiResult.ok && aiResult.videoUrl) {
         const remoteVideoUrl = aiResult.provider === "free_api"
@@ -2685,6 +2699,15 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
           } : {}),
         })
       : null;
+    // Render check: a source-locked video whose background came from a generative
+    // provider is refused here, before any frame is drawn, so it can never reach
+    // review or publishing.
+    if (sourceLockedVisualCategory && aiVideoPath && request.content?.aiProvider !== "clip_library") {
+      throw new Error(
+        "Source-locked religious content cannot render a generated provider visual (provider=" +
+          String(request.content?.aiProvider ?? "unknown") + ").",
+      );
+    }
     const backgroundPath = aiVideoPath || (
       storyboard
         ? await renderStoryboardBackground(temp, storyboard, width, height, signal)
