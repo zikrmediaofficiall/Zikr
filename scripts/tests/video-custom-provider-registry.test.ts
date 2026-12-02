@@ -92,7 +92,16 @@ const explicitHold = getVideoEngineConfig({
 });
 assert.equal(explicitHold.autoPublishEnabled, false);
 assert.equal(explicitHold.requiresApproval, true);
-const missingConfig = getVideoEngineConfig({ ...process.env, ...process.env, VIDEO_FREE_ONLY: "true", VIDEO_PROVIDER_ORDER: "hf_custom_2,hf_wan" });
+// Keep this negative-registration case hermetic: CI may define HF_VIDEO_CUSTOM_SPACES
+// globally, but this test specifically verifies that hf_custom_2 is absent when no
+// custom Spaces are configured, while the built-in hf_wan provider remains valid.
+const missingConfig = getVideoEngineConfig({
+  NODE_ENV: "test",
+  VIDEO_FREE_ONLY: "true",
+  VIDEO_PROVIDER_ORDER: "hf_custom_2,hf_wan",
+  HF_VIDEO_CUSTOM_SPACES: "",
+});
+assert.ok(missingConfig.order.includes("hf_wan"));
 assert.ok(!missingConfig.order.includes("hf_custom_2"));
 console.log("Custom Hugging Face provider registry tests passed.");
 
