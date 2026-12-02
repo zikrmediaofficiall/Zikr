@@ -110,7 +110,7 @@ const STATUS_STYLES: Record<string, string> = {
 
 export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }) {
   const isEnglish = locale === "en";
-  const t = (ar: string, en: string) => isEnglish ? en : ar;
+  const t = useCallback((ar: string, en: string) => isEnglish ? en : ar, [isEnglish]);
   const direction = isEnglish ? "ltr" : "rtl";
   const [data, setData] = useState<Payload>({ templates: [], versions: [], previews: [] });
   const [loading, setLoading] = useState(true);
@@ -147,7 +147,7 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
     } finally {
       setLoading(false);
     }
-  }, [isEnglish]);
+  }, [t]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -212,7 +212,7 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
     } finally {
       setBusy("");
     }
-  }, [load, isEnglish]);
+  }, [load, t]);
 
   const createVersion = () => {
     if (!selectedTemplate) return;

@@ -17,6 +17,7 @@ const videoSourcesPage = read("src/app/admin/video/sources/page.tsx");
 const videoSourcesLogo = read("src/features/admin/video-sources/components/source-logo.tsx");
 const youtubeSocialClient = read("src/app/admin/social/social-client.tsx");
 const videoRequestApi = read("src/app/api/admin/videos/route.ts");
+const templateStudioClient = read("src/features/admin/video-templates/components/template-studio-client.tsx");
 assert.match(videoSourcesPage, /content_agent_sources/);
 assert.match(videoSourcesPage, /safeEndpointLabel/);
 assert.match(videoSourcesPage, /source_type/);
@@ -83,5 +84,7 @@ assert.ok(library.includes("title_ar.ilike."), "Library table must support serve
 assert.ok(library.includes("pageSize = 50"), "Library page size must be fixed and documented");
 assert.ok(library.includes("filteredCountQuery"), "Library must count the filtered result set exactly");
 assert.ok(!library.includes(".limit(100)"), "Library table must no longer cap the list at 100 without pagination");
+assert.ok(templateStudioClient.includes("useCallback((ar: string, en: string)"), "Template studio translator must be a memoized callback so hook dependencies stay honest");
+assert.ok(!templateStudioClient.includes("const t = (ar: string, en: string) =>"), "Template studio translator must not be re-created per render inside hook closures");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
