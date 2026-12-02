@@ -70,7 +70,7 @@ type Delivery = {
   user_id: string;
   push_subscription_id: string;
   prayer_name: string;
-  notification_kind: 'prayer' | 'dhikr' | 'salawat';
+  notification_kind: 'prayer' | 'dhikr' | 'salawat' | 'occasion';
   notification_text: string | null;
   scheduled_at: string;
   attempt_count: number;
@@ -799,6 +799,22 @@ async function deliverDue(
             skipReason = "Prayer reminder schedule changed; stale delivery cancelled";
           }
         }
+      } else if (delivery.notification_kind === "occasion") {
+        // An occasion reminder has no per-user interval to honour: the queue row is the
+        // exact reminder an admin enabled for this date, so the only reasons to skip it
+        // are a stale delivery or the user's quiet hours.
+        const background = currentPreferences.backgroundPreference;
+        const timezone = safeTimeZone(
+          background?.timezone ?? currentPreferences.prayerLocation?.timezone ?? "Africa/Cairo",
+        );
+        if (!isDeliveryWithinGraceWindow(delivery.scheduled_at, deliveryNow, MAX_DELIVERY_DELAY_MS)) {
+          skipReason = "Occasion reminder expired; stale delivery cancelled";
+        } else if (
+          inQuietHours(scheduledAt, timezone, background?.quiet_hours_start ?? null, background?.quiet_hours_end ?? null) ||
+          inQuietHours(deliveryNow, timezone, background?.quiet_hours_start ?? null, background?.quiet_hours_end ?? null)
+        ) {
+          skipReason = "Skipped during quiet hours";
+        }
       } else {
         const preference = currentPreferences.backgroundPreference;
         const enabled =
@@ -899,6 +915,12 @@ async function deliverDue(
         scheduledAt: delivery.scheduled_at,
       });
       const isPrayer = delivery.notification_kind === 'prayer';
+      const isOccasion = delivery.notification_kind === 'occasion';
+      // An occasion delivery stores "title newline body", so the push keeps the reminder's
+      // own Arabic headline instead of a generic one.
+      const occasionLines = (delivery.notification_text ?? '').split('\n');
+      const occasionTitle = occasionLines[0]?.trim() || 'تذكير بمناسبة';
+      const occasionBody = occasionLines.slice(1).join('\n').trim() || occasionTitle;
       // Keep browser notification tags aligned with local reminders. The Web
       // Push Topic remains unique per delivery to avoid provider-side collapsing.
       const notificationTag = buildNotificationTag({
@@ -916,9 +938,9 @@ async function deliverDue(
         })
         .pushTextMessage(
           JSON.stringify({
-            title: isPrayer ? `حان وقت صلاة ${PRAYER_NAMES_AR[delivery.prayer_name] ?? delivery.prayer_name}` : delivery.notification_kind === 'dhikr' ? 'تذكير بالذكر' : 'تذكير بالصلاة على النبي',
-            body: isPrayer ? 'حافظ على صلاتك' : delivery.notification_text ?? (delivery.notification_kind === 'dhikr' ? 'سبحان الله وبحمده' : 'اللهم صل وسلم على نبينا محمد'),
-            url: isPrayer ? '/prayer-times' : '/adhkar',
+            title: isPrayer ? `حان وقت صلاة ${PRAYER_NAMES_AR[delivery.prayer_name] ?? delivery.prayer_name}` : isOccasion ? occasionTitle : delivery.notification_kind === 'dhikr' ? 'تذكير بالذكر' : 'تذكير بالصلاة على النبي',
+            body: isPrayer ? 'حافظ على صلاتك' : isOccasion ? occasionBody : delivery.notification_text ?? (delivery.notification_kind === 'dhikr' ? 'سبحان الله وبحمده' : 'اللهم صل وسلم على نبينا محمد'),
+            url: isPrayer ? '/prayer-times' : isOccasion ? '/occasions' : '/adhkar',
             tag: notificationTag,
           }),
           { urgency: Urgency.High, ttl: 300, topic }

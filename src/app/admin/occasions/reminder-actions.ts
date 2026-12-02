@@ -112,3 +112,48 @@ export async function toggleOccasionReminderAction(formData: FormData) {
 
   revalidatePath(OCCASIONS_PATH);
 }
+
+/**
+ * One tap for every reminder that is still off.
+ *
+ * The toggle above is per reminder, which is honest but tedious: nine switches and nine
+ * step-up-confirmed posts. This flips only the rows that are still disabled, so a reminder
+ * someone deliberately left off after this call is never turned back on, and the audit
+ * records the exact ids it enabled.
+ */
+export async function enableAllOccasionRemindersAction() {
+  const admin = await requireAdminStepUp("content.publish", OCCASIONS_PATH);
+  await enforceAdminRateLimit(admin, "admin.occasions.reminder.enable_all", 5, 60);
+
+  const disabled = await supabaseServerAdminRequest<Array<{ id: string; occasion_id: string; days_before: number }>>(
+    "/rest/v1/occasion_reminders?select=id,occasion_id,days_before&is_enabled=eq.false&order=occasion_id.asc&limit=1000",
+  );
+  if (!Array.isArray(disabled) || disabled.length === 0) {
+    revalidatePath(OCCASIONS_PATH);
+    return;
+  }
+
+  const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
+    "/rest/v1/occasion_reminders?is_enabled=eq.false",
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({ is_enabled: true }),
+    },
+  );
+  const enabledIds = (Array.isArray(updated) ? updated : []).map((row) => row.id);
+
+  await runPostCommitAudit(
+    () =>
+      recordAdminAuditEvent({
+        action: "admin.occasions.reminder.enable_all",
+        permission: "content.publish",
+        resourceType: "occasion_reminders",
+        resourceId: null,
+        metadata: { requested: disabled.length, enabled: enabledIds.length, ids: enabledIds.slice(0, 100) },
+      }),
+    (error) => console.error("[admin/occasions] audit event failed after committed mutation:", error),
+  );
+
+  revalidatePath(OCCASIONS_PATH);
+}
