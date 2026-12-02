@@ -34,11 +34,25 @@ type ProcessResult = {
   nextPage?: number;
 };
 
+type QueueInsert = {
+  external_id: string;
+  content_type: "quran" | "tafsir";
+  title: string;
+  body: string;
+  source_url: string;
+  content_hash: string;
+  metadata: Record<string, unknown>;
+};
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8" },
   });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 async function isAuthorized(request: Request): Promise<boolean> {
@@ -62,65 +76,328 @@ function getQuranFoundationClient() {
   const environment = Deno.env.get("QF_ENV") ?? "prelive";
   const clientKey = `${environment}:${clientId}`;
   if (!quranFoundationClient || quranFoundationClientKey !== clientKey) {
-    quranFoundationClient = createQuranFoundationClient({
-      clientId,
-      clientSecret,
-      environment,
-    });
+    quranFoundationClient = createQuranFoundationClient({ clientId, clientSecret, environment });
     quranFoundationClientKey = clientKey;
   }
   return quranFoundationClient;
 }
 
-async function handleQuranFoundationPreflight(request: Request): Promise<Response | null> {
+async function requestBody(request: Request): Promise<Record<string, unknown>> {
   const body: unknown = await request.clone().json().catch(() => null);
-  const mode =
-    typeof body === "object" && body !== null && "mode" in body
-      ? body.mode
-      : null;
-  if (mode !== "qf_preflight" && mode !== "qf_production_preflight") return null;
+  return isRecord(body) ? body : {};
+}
 
-  // Both smoke routes are authenticated, environment-bound, and read-only.
-  // The explicit mode prevents an accidental production call from being
-  // mistaken for a Prelive test (or vice versa).
+function extractArray(payload: unknown, key: string): Record<string, unknown>[] {
+  if (!isRecord(payload) || !Array.isArray(payload[key])) {
+    throw new Error(`Quran Foundation response is missing ${key}.`);
+  }
+  return payload[key].filter(isRecord);
+}
+
+function findMuyassarResource(resources: Record<string, unknown>[]): Record<string, unknown> | null {
+  return resources.find(resource => {
+    const name = typeof resource.name === "string" ? resource.name : "";
+    const author = typeof resource.author_name === "string" ? resource.author_name : "";
+    const slug = typeof resource.slug === "string" ? resource.slug : "";
+    const combined = `${name} ${author} ${slug}`.toLowerCase();
+    return /muyassar|moyassar|muyaser|الميسر/.test(combined);
+  }) ?? null;
+}
+
+async function handleQuranFoundationReadiness(request: Request): Promise<Response | null> {
+  const body = await requestBody(request);
+  if (body.mode !== "qf_content_preflight") return null;
+
   const environment = Deno.env.get("QF_ENV") ?? "prelive";
-  const expectedEnvironment = mode === "qf_preflight" ? "prelive" : "production";
-  if (environment !== expectedEnvironment) {
-    return json({ ok: false, error: "environment_mode_mismatch", expectedEnvironment }, 409);
+  if (environment !== "production") {
+    return json({ ok: false, error: "environment_mode_mismatch", expectedEnvironment: "production" }, 409);
   }
 
   const client = getQuranFoundationClient();
-  if (!client) {
-    return json({ ok: false, error: "missing_quran_foundation_credentials" }, 503);
-  }
+  if (!client) return json({ ok: false, error: "missing_quran_foundation_credentials" }, 503);
 
   try {
-    const payload = await client.fetchChapters();
-    const parsed = parseSourceItems(
-      { parser_key: "quran_foundation_v4" },
-      payload,
-      new Date().toISOString(),
+    const [chaptersPayload, versesPayload, tafsirResourcesPayload] = await Promise.all([
+      client.fetchChapters(),
+      client.fetchVersesByChapter(1, 1, 50),
+      client.fetchTafsirResources("ar"),
+    ]);
+    const chapters = extractArray(chaptersPayload, "chapters");
+    const verses = extractArray(versesPayload, "verses");
+    const tafsirResources = extractArray(tafsirResourcesPayload, "tafsirs");
+    const alFatihah = chapters.find(chapter => Number(chapter.id) === 1);
+    if (!alFatihah || verses.length !== 7) {
+      return json({
+        ok: false,
+        error: "quran_verse_preflight_validation_failed",
+        chapterFound: Boolean(alFatihah),
+        verseCount: verses.length,
+        databaseWrites: 0,
+      }, 502);
+    }
+
+    const invalidVerse = verses.some(verse =>
+      Number(verse.chapter_id) !== 1 ||
+      !Number.isInteger(Number(verse.verse_number)) ||
+      typeof verse.text_uthmani !== "string" ||
+      verse.text_uthmani.trim().length === 0
     );
-    if (parsed.kind !== "items" || parsed.items.length === 0) {
-      return json({ ok: false, error: "quran_foundation_parser_returned_no_chapters" }, 502);
+    if (invalidVerse) {
+      return json({ ok: false, error: "quran_verse_payload_validation_failed", databaseWrites: 0 }, 502);
+    }
+
+    const muyassar = findMuyassarResource(tafsirResources);
+    let tafsirSample: Record<string, unknown> = { matched: false };
+    if (muyassar && typeof muyassar.id === "number") {
+      const tafsirPayload = await client.fetchTafsirsByChapter(muyassar.id, 1, 1, 50);
+      const tafsirRows = extractArray(tafsirPayload, "tafsirs");
+      const firstTafsir = tafsirRows.find(row =>
+        Number(row.chapter_id) === 1 &&
+        Number.isInteger(Number(row.verse_number)) &&
+        typeof row.text === "string" &&
+        row.text.trim().length > 0
+      );
+      tafsirSample = {
+        matched: true,
+        resourceId: muyassar.id,
+        resourceName: typeof muyassar.name === "string" ? muyassar.name : null,
+        authorName: typeof muyassar.author_name === "string" ? muyassar.author_name : null,
+        rowCount: tafsirRows.length,
+        sampleVerseKey: firstTafsir?.verse_key ?? null,
+        sampleTextAvailable: Boolean(firstTafsir),
+      };
+      if (!firstTafsir) {
+        return json({ ok: false, error: "muyassar_tafsir_payload_validation_failed", tafsirSample, databaseWrites: 0 }, 502);
+      }
     }
 
     return json({
       ok: true,
-      environment: expectedEnvironment,
-      chapterCount: parsed.items.length,
-      sampleChapters: parsed.items.slice(0, 3).map(({ externalId, title }) => ({
-        externalId,
-        title,
+      environment,
+      chapterCount: chapters.length,
+      verseCount: verses.length,
+      verseSample: verses.slice(0, 2).map(verse => ({
+        verseKey: verse.verse_key ?? null,
+        verseNumber: verse.verse_number ?? null,
+        hasUthmaniText: typeof verse.text_uthmani === "string" && verse.text_uthmani.length > 0,
       })),
+      arabicTafsirResourceCount: tafsirResources.length,
+      muyassarResource: muyassar ? {
+        id: muyassar.id ?? null,
+        name: muyassar.name ?? null,
+        authorName: muyassar.author_name ?? null,
+        slug: muyassar.slug ?? null,
+      } : null,
+      tafsirSample,
       databaseWrites: 0,
     });
   } catch (error) {
-    // Do not return provider response bodies, access tokens, or credentials.
     return json({
       ok: false,
-      error: error instanceof Error ? error.message : "quran_foundation_preflight_failed",
+      error: error instanceof Error ? error.message : "quran_foundation_content_preflight_failed",
+      databaseWrites: 0,
     }, 502);
+  }
+}
+
+async function insertPendingQueueRows(sourceId: string, rows: QueueInsert[], retrievedAt: string) {
+  let inserted = 0;
+  for (const row of rows) {
+    const { data, error } = await supabase
+      .from("content_agent_queue")
+      .upsert({
+        source_id: sourceId,
+        external_id: row.external_id,
+        content_type: row.content_type,
+        title: row.title,
+        body: row.body,
+        source_url: row.source_url,
+        source_retrieved_at: retrievedAt,
+        content_hash: row.content_hash,
+        status: "pending",
+        is_machine_generated: false,
+        metadata: row.metadata,
+        updated_at: retrievedAt,
+      }, { onConflict: "source_id,external_id", ignoreDuplicates: true })
+      .select("id");
+    if (error) throw error;
+    inserted += data?.length ?? 0;
+  }
+  return inserted;
+}
+
+async function handleQuranFoundationPilotIngest(request: Request): Promise<Response | null> {
+  const body = await requestBody(request);
+  if (body.mode !== "qf_ingest_fatiha_pilot") return null;
+
+  const environment = Deno.env.get("QF_ENV") ?? "prelive";
+  if (environment !== "production") {
+    return json({ ok: false, error: "environment_mode_mismatch", expectedEnvironment: "production" }, 409);
+  }
+  const client = getQuranFoundationClient();
+  if (!client) return json({ ok: false, error: "missing_quran_foundation_credentials" }, 503);
+
+  const { data: source, error: sourceError } = await supabase
+    .from("content_agent_sources")
+    .select("id,enabled")
+    .eq("parser_key", "quran_foundation_v4")
+    .single();
+  if (sourceError || !source || source.enabled !== false) {
+    return json({ ok: false, error: "quran_source_missing_or_not_disabled" }, 409);
+  }
+
+  let verses: Record<string, unknown>[];
+  let tafsirRows: Record<string, unknown>[];
+  let tafsirResource: Record<string, unknown>;
+  try {
+    const [versesPayload, resourcesPayload] = await Promise.all([
+      client.fetchVersesByChapter(1, 1, 50),
+      client.fetchTafsirResources("ar"),
+    ]);
+    verses = extractArray(versesPayload, "verses");
+    const resources = extractArray(resourcesPayload, "tafsirs");
+    const matched = findMuyassarResource(resources);
+    if (!matched || typeof matched.id !== "number") {
+      return json({ ok: false, error: "verified_muyassar_resource_not_found", databaseWrites: 0 }, 409);
+    }
+    tafsirResource = matched;
+    const tafsirPayload = await client.fetchTafsirsByChapter(matched.id, 1, 1, 50);
+    tafsirRows = extractArray(tafsirPayload, "tafsirs");
+  } catch (error) {
+    return json({
+      ok: false,
+      error: error instanceof Error ? error.message : "quran_foundation_pilot_fetch_failed",
+      databaseWrites: 0,
+    }, 502);
+  }
+
+  if (verses.length !== 7 ||
+      verses.some(verse => Number(verse.chapter_id) !== 1 ||
+        !Number.isInteger(Number(verse.verse_number)) ||
+        typeof verse.verse_key !== "string" ||
+        typeof verse.text_uthmani !== "string" || !verse.text_uthmani.trim())) {
+    return json({ ok: false, error: "fatiha_verse_batch_validation_failed", databaseWrites: 0 }, 502);
+  }
+
+  const tafsirByKey = new Map<string, Record<string, unknown>>();
+  for (const row of tafsirRows) {
+    const key = typeof row.verse_key === "string"
+      ? row.verse_key
+      : Number(row.chapter_id) === 1 && Number.isInteger(Number(row.verse_number))
+        ? `1:${Number(row.verse_number)}`
+        : "";
+    if (key && typeof row.text === "string" && row.text.trim()) tafsirByKey.set(key, row);
+  }
+  const expectedKeys = verses.map(verse => String(verse.verse_key));
+  const missingTafsir = expectedKeys.filter(key => !tafsirByKey.has(key));
+  if (missingTafsir.length > 0) {
+    return json({
+      ok: false,
+      error: "fatiha_tafsir_incomplete",
+      missingTafsirCount: missingTafsir.length,
+      databaseWrites: 0,
+    }, 409);
+  }
+
+  const retrievedAt = new Date().toISOString();
+  const tafsirName = typeof tafsirResource.name === "string" ? tafsirResource.name : "Tafsir Muyassar";
+  const rows: QueueInsert[] = [];
+  for (const verse of verses) {
+    const verseKey = String(verse.verse_key);
+    const verseNumber = Number(verse.verse_number);
+    const verseUrl = `https://quran.com/1/${verseNumber}`;
+    rows.push({
+      external_id: `qf:verse:${verseKey}`,
+      content_type: "quran",
+      title: `الفاتحة — الآية ${verseNumber}`,
+      body: String(verse.text_uthmani),
+      source_url: verseUrl,
+      content_hash: await sha256(`qf:verse:${verseKey}:${verseUrl}`),
+      metadata: {
+        provider: "quran_foundation",
+        kind: "verse",
+        chapterId: 1,
+        verseNumber,
+        verseKey,
+        retrievedAt,
+        originalMetadata: {
+          verseId: verse.id ?? null,
+          juzNumber: verse.juz_number ?? null,
+          pageNumber: verse.page_number ?? null,
+        },
+      },
+    });
+    const tafsir = tafsirByKey.get(verseKey)!;
+    rows.push({
+      external_id: `qf:tafsir:${String(tafsirResource.id)}:${verseKey}`,
+      content_type: "tafsir",
+      title: `التفسير — الفاتحة، الآية ${verseNumber} — ${tafsirName}`,
+      body: String(tafsir.text),
+      source_url: verseUrl,
+      content_hash: await sha256(`qf:tafsir:${String(tafsirResource.id)}:${verseKey}:${verseUrl}`),
+      metadata: {
+        provider: "quran_foundation",
+        kind: "tafsir",
+        resourceId: tafsirResource.id,
+        resourceName: tafsirName,
+        authorName: tafsirResource.author_name ?? null,
+        languageName: tafsir.language_name ?? tafsirResource.language_name ?? "arabic",
+        chapterId: 1,
+        verseNumber,
+        verseKey,
+        retrievedAt,
+        providerTafsirId: tafsir.id ?? null,
+      },
+    });
+  }
+
+  const { data: run, error: runError } = await supabase
+    .from("content_agent_runs")
+    .insert({ started_at: retrievedAt, status: "running" })
+    .select("id")
+    .single();
+  if (runError || !run) return json({ ok: false, error: "unable_to_create_ingestion_run" }, 500);
+
+  try {
+    const queued = await insertPendingQueueRows(source.id, rows, retrievedAt);
+    const finishedAt = new Date().toISOString();
+    await supabase.from("content_agent_runs").update({
+      finished_at: finishedAt,
+      status: "succeeded",
+      fetched_count: rows.length,
+      queued_count: queued,
+      details: {
+        mode: "qf_ingest_fatiha_pilot",
+        chapterNumber: 1,
+        versesFetched: verses.length,
+        tafsirRowsFetched: tafsirRows.length,
+        queuedRows: queued,
+        pendingOnly: true,
+        publishingPerformed: false,
+        sourceEnabled: false,
+      },
+    }).eq("id", run.id);
+
+    return json({
+      ok: true,
+      environment,
+      chapterNumber: 1,
+      versesFetched: verses.length,
+      tafsirRowsFetched: tafsirRows.length,
+      queuedRows: queued,
+      pendingOnly: true,
+      publishingPerformed: false,
+      sourceEnabled: false,
+      runId: run.id,
+    });
+  } catch (error) {
+    await supabase.from("content_agent_runs").update({
+      finished_at: new Date().toISOString(),
+      status: "failed",
+      failed_count: 1,
+      details: { mode: "qf_ingest_fatiha_pilot", error: "queue_insert_failed" },
+    }).eq("id", run.id);
+    return json({ ok: false, error: error instanceof Error ? error.message : "queue_insert_failed" }, 500);
   }
 }
 
@@ -150,68 +427,41 @@ function readNextPage(parserKey: string, payload: unknown): number | undefined {
 async function processSource(source: Source, now: string): Promise<ProcessResult> {
   const parserSkipReason = getSourceParserSkipReason(source);
   if (parserSkipReason) {
-    return {
-      fetched: 0,
-      queued: 0,
-      skipped: 1,
-      failed: 0,
-      reason: parserSkipReason,
-    };
+    return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: parserSkipReason };
   }
-  if (!source.fetch_url)
-    return {
-      fetched: 0,
-      queued: 0,
-      skipped: 1,
-      failed: 0,
-      reason: "missing_fetch_url",
-    };
+  if (!source.fetch_url) {
+    return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: "missing_fetch_url" };
+  }
 
   let payload: unknown;
   let nextPage: number | undefined;
   if (source.parser_key === "quran_foundation_v4") {
     const client = getQuranFoundationClient();
     if (!client) {
-      return {
-        fetched: 0,
-        queued: 0,
-        skipped: 1,
-        failed: 0,
-        reason: "missing_quran_foundation_credentials",
-      };
+      return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: "missing_quran_foundation_credentials" };
     }
     payload = await client.fetchChapters();
   } else {
     const headers = new Headers({ Accept: "application/json" });
     if (source.api_key_secret_name) {
       const key = Deno.env.get(source.api_key_secret_name);
-      if (!key) {
-        return {
-          fetched: 0,
-          queued: 0,
-          skipped: 1,
-          failed: 0,
-          reason: "missing_source_secret",
-        };
-      }
+      if (!key) return { fetched: 0, queued: 0, skipped: 1, failed: 0, reason: "missing_source_secret" };
       if (source.parser_key === "sunnah_api") {
         headers.set("X-API-Key", key);
       } else {
         headers.set("Authorization", `Bearer ${key}`);
       }
     }
-
     const response = await fetch(resolveFetchUrl(source), {
       headers,
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) {
-      throw new Error(`${source.name} returned HTTP ${response.status}`);
-    }
+    if (!response.ok) throw new Error(`${source.name} returned HTTP ${response.status}`);
     payload = await response.json();
     nextPage = readNextPage(source.parser_key, payload);
   }
+
   const parseResult = parseSourceItems(source, payload, now);
   if (parseResult.kind === "skipped") {
     return {
@@ -223,39 +473,31 @@ async function processSource(source: Source, now: string): Promise<ProcessResult
       ...(nextPage !== undefined ? { nextPage } : {}),
     };
   }
-  const items = parseResult.items;
   let queued = 0;
-
-  for (const item of items) {
-    const contentHash = await sha256(
-      `${source.id}:${item.externalId}:${item.sourceUrl}`
-    );
+  for (const item of parseResult.items) {
+    const contentHash = await sha256(`${source.id}:${item.externalId}:${item.sourceUrl}`);
     const { data: insertedRows, error } = await supabase
       .from("content_agent_queue")
-      .upsert(
-        {
-          source_id: source.id,
-          external_id: item.externalId,
-          content_type: source.source_type,
-          title: item.title,
-          body: item.body,
-          source_url: item.sourceUrl,
-          source_retrieved_at: now,
-          content_hash: contentHash,
-          status: "pending",
-          is_machine_generated: false,
-          metadata: item.metadata,
-          updated_at: now,
-        },
-        { onConflict: "source_id,external_id", ignoreDuplicates: true }
-      )
+      .upsert({
+        source_id: source.id,
+        external_id: item.externalId,
+        content_type: source.source_type,
+        title: item.title,
+        body: item.body,
+        source_url: item.sourceUrl,
+        source_retrieved_at: now,
+        content_hash: contentHash,
+        status: "pending",
+        is_machine_generated: false,
+        metadata: item.metadata,
+        updated_at: now,
+      }, { onConflict: "source_id,external_id", ignoreDuplicates: true })
       .select("id");
     if (error) throw error;
     queued += insertedRows?.length ?? 0;
   }
-
   return {
-    fetched: items.length,
+    fetched: parseResult.items.length,
     queued,
     skipped: 0,
     failed: 0,
@@ -266,30 +508,28 @@ async function processSource(source: Source, now: string): Promise<ProcessResult
 function nextDailyRunAt(startedAt: string): string {
   const next = new Date(startedAt);
   next.setUTCHours(3, 0, 0, 0);
-  if (next.getTime() <= Date.parse(startedAt)) {
-    next.setUTCDate(next.getUTCDate() + 1);
-  }
+  if (next.getTime() <= Date.parse(startedAt)) next.setUTCDate(next.getUTCDate() + 1);
   return next.toISOString();
 }
 
 async function sha256(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value)
-  );
-  return [...new Uint8Array(digest)]
-    .map(byte => byte.toString(16).padStart(2, "0"))
-    .join("");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 Deno.serve(async request => {
-  if (request.method !== "POST")
-    return json({ error: "Method not allowed" }, 405);
-  if (!(await isAuthorized(request)))
-    return json({ error: "Unauthorized" }, 401);
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (!(await isAuthorized(request))) return json({ error: "Unauthorized" }, 401);
 
-  const preflightResponse = await handleQuranFoundationPreflight(request);
-  if (preflightResponse) return preflightResponse;
+  const body = await requestBody(request);
+  if (body.mode === "qf_content_preflight") {
+    const response = await handleQuranFoundationReadiness(request);
+    if (response) return response;
+  }
+  if (body.mode === "qf_ingest_fatiha_pilot") {
+    const response = await handleQuranFoundationPilotIngest(request);
+    if (response) return response;
+  }
 
   const startedAt = new Date().toISOString();
   const { data: run, error: runError } = await supabase
@@ -314,16 +554,14 @@ Deno.serve(async request => {
     .eq("enabled", true)
     .lte("next_run_at", startedAt)
     .limit(10);
+
   if (sourceError) {
-    await supabase
-      .from("content_agent_runs")
-      .update({
-        finished_at: new Date().toISOString(),
-        status: "failed",
-        failed_count: 1,
-        details: { error: sourceError.message },
-      })
-      .eq("id", run.id);
+    await supabase.from("content_agent_runs").update({
+      finished_at: new Date().toISOString(),
+      status: "failed",
+      failed_count: 1,
+      details: { error: sourceError.message },
+    }).eq("id", run.id);
     return json({ error: "Unable to load sources" }, 500);
   }
 
@@ -334,14 +572,11 @@ Deno.serve(async request => {
       summary.queued += result.queued;
       summary.skipped += result.skipped;
       summary.sources.push({ name: source.name, ...result });
-      await supabase
-        .from("content_agent_sources")
-        .update({
-          last_checked_at: startedAt,
-          next_run_at: nextDailyRunAt(startedAt),
-          ...(result.nextPage !== undefined ? { pagination_page: result.nextPage } : {}),
-        })
-        .eq("id", source.id);
+      await supabase.from("content_agent_sources").update({
+        last_checked_at: startedAt,
+        next_run_at: nextDailyRunAt(startedAt),
+        ...(result.nextPage !== undefined ? { pagination_page: result.nextPage } : {}),
+      }).eq("id", source.id);
     } catch (error) {
       summary.failed += 1;
       summary.sources.push({
@@ -349,25 +584,21 @@ Deno.serve(async request => {
         failed: 1,
         error: error instanceof Error ? error.message : "unknown error",
       });
-      await supabase
-        .from("content_agent_sources")
-        .update({ last_checked_at: startedAt })
-        .eq("id", source.id);
+      await supabase.from("content_agent_sources")
+        .update({ last_checked_at: startedAt }).eq("id", source.id);
     }
   }
 
   const finalStatus = getSourceAgentRunStatus(summary);
-  await supabase
-    .from("content_agent_runs")
-    .update({
-      finished_at: new Date().toISOString(),
-      status: finalStatus,
-      fetched_count: summary.fetched,
-      queued_count: summary.queued,
-      skipped_count: summary.skipped,
-      failed_count: summary.failed,
-      details: summary,
-    })
-    .eq("id", run.id);
+  await supabase.from("content_agent_runs").update({
+    finished_at: new Date().toISOString(),
+    status: finalStatus,
+    fetched_count: summary.fetched,
+    queued_count: summary.queued,
+    skipped_count: summary.skipped,
+    failed_count: summary.failed,
+    details: summary,
+  }).eq("id", run.id);
+
   return json({ ok: summary.failed === 0 && summary.skipped === 0, runId: run.id, ...summary });
 });
