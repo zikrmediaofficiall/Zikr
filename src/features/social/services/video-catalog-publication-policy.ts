@@ -51,6 +51,31 @@ function isTrustedCloudinaryVideoUrl(value: string): boolean {
 
 
 
+/** The public catalog slug for an internal video generation request. */
+export function generatedVideoCatalogSlug(requestId: string): string {
+  return "zikr-" + requestId.trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
+}
+
+/**
+ * Social must publish the same media the public catalog shows.
+ *
+ * A request that is rendered twice (a retry, or the duplicate/purge recovery
+ * path) gets a new Cloudinary master, while the already-published catalog row
+ * keeps the first one. The queue then carried the new master and the
+ * publication gate blocked the row forever on a URL mismatch (hadith 20788,
+ * 2026-12-02). Resolve to the catalog master whenever it is a trusted
+ * Cloudinary video, so the queued item and the catalog always agree.
+ */
+export function resolveSocialVideoMediaUrl(input: {
+  queuedVideoUrl: string | null | undefined;
+  catalogVideoUrl: string | null | undefined;
+}): string {
+  const queued = input.queuedVideoUrl?.trim() ?? "";
+  const catalog = input.catalogVideoUrl?.trim() ?? "";
+  if (catalog && isTrustedCloudinaryVideoUrl(catalog) && catalog !== queued) return catalog;
+  return queued;
+}
+
 /**
  * Social publishing must not race the site's content-publishing queue. A
  * generated video is eligible only after its catalog row is public and its
