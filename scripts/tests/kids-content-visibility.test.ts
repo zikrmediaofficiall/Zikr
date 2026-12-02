@@ -90,20 +90,20 @@ assert.equal(
   2,
   "both Kids list and detail services must surface complete backend lookup failure instead of converting it to an empty result or 404",
 );
-const kidsListOfflineFallbackSource = readFileSync("src/app/kids/page.tsx", "utf8");
+const kidsListOfflineFallbackSource = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
 assert.match(
   kidsListOfflineFallbackSource,
   /shouldUseOfflineKidsContentForStatus\(response\.status\)[\s\S]*?loadOfflineContent/,
   "Kids list pages must use the validated offline snapshot after transient HTTP failures",
 );
 
-const kidsAdminActionsSource = readFileSync("src/app/admin/kids/actions.ts", "utf8");
+const kidsAdminActionsSource = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
 assert.match(
   kidsAdminActionsSource,
   /revalidatePath\("\/api\/kids\/content"\)/,
   "publishing Kids content must invalidate the cached public list API as well as the page route",
 );
-const kidsDetailOfflineFallbackSource = readFileSync("src/app/kids/[slug]/page.tsx", "utf8");
+const kidsDetailOfflineFallbackSource = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
 assert.match(
   kidsDetailOfflineFallbackSource,
   /shouldUseOfflineKidsContentForStatus\(response\.status\)[\s\S]*?getOfflineKidsContentBySlug/,
@@ -275,7 +275,7 @@ assert.deepEqual(getKidsQuizQuestions({ questions: [{ ...localizedQuiz.questions
 assert.deepEqual(getKidsQuizQuestions({ questions: [{ ...localizedQuiz.questions[0], optionsEn: ["Allah", "   "] }] }, true), [], "blank translated answer choices must be rejected");
 assert.deepEqual(getKidsQuizQuestions({ questions: [{ text: "  ", options: ["A", "B"], correctAnswer: 0 }] }, false), [], "blank legacy Arabic questions must not render");
 
-const adminAction = readFileSync("src/app/admin/kids/actions.ts", "utf8");
+const adminAction = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
 const adminManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
 const imageField = readFileSync("src/features/admin/components/cloudinary-image-upload-field.tsx", "utf8");
 const cloudinaryUploadRoute = readFileSync("src/app/api/admin/cloudinary/image/route.ts", "utf8");
@@ -297,15 +297,15 @@ assert.match(adminManager, /<Field name="content_en" label="المحتوى با�
 assert.ok(adminAction.includes('content_en: value(formData, "content_en")'),
   "the Kids admin action must persist the English body supplied by the form");
 
-const kidsDetailPage = readFileSync("src/app/kids/[slug]/page.tsx", "utf8");
+const kidsDetailPage = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
 const kidsQuizValidation = readFileSync("src/features/kids/services/kids-content-validation.ts", "utf8");
-const kidsDetailLayout = readFileSync("src/app/kids/[slug]/layout.tsx", "utf8");
+const kidsDetailLayout = readFileSync("src/app/(ar)/kids/[slug]/layout.tsx", "utf8");
 const kidsSitemap = readFileSync("src/app/sitemap.ts", "utf8");
 const kidsDetailApi = readFileSync("src/app/api/kids/content/[slug]/route.ts", "utf8");
 const kidsContentApi = readFileSync("src/app/api/kids/content/route.ts", "utf8");
 const kidsVideosApi = readFileSync("src/app/api/kids/videos/route.ts", "utf8");
-const kidsVideoListPage = readFileSync("src/app/kids/videos/page.tsx", "utf8");
-const kidsVideoDetailPage = readFileSync("src/app/kids/videos/[slug]/page.tsx", "utf8");
+const kidsVideoListPage = readFileSync("src/app/(ar)/kids/videos/page.tsx", "utf8");
+const kidsVideoDetailPage = readFileSync("src/app/(ar)/kids/videos/[slug]/page.tsx", "utf8");
 assert.ok(kidsVideoListPage.includes("getKidsGeneratedVideos(60)") && kidsVideoListPage.includes(".catch((error) => {"), "the public Kids video list must recover from Supabase read failures instead of returning HTTP 500");
 assert.ok(kidsVideoListPage.includes("videosUnavailable") && kidsVideoListPage.includes("مكتبة الفيديوهات غير متاحة مؤقتًا"), "the Kids video list must distinguish an unavailable backend from a genuinely empty library");
 assert.ok(kidsVideoDetailPage.includes("type KidsVideoLookup =") && kidsVideoDetailPage.includes("status: \"loaded\"") && kidsVideoDetailPage.includes("status: \"error\""), "the Kids detail loader must distinguish a database miss from a backend failure");
@@ -779,7 +779,7 @@ assert.equal(
   2,
   "Kids social queue and source lookups must reject malformed/empty HTTP bodies instead of returning a false empty feed",
 );
-const kidsHomePage = readFileSync("src/app/kids/page.tsx", "utf8");
+const kidsHomePage = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
 const kidsVideoService = readFileSync("src/features/videos/services/videos.ts", "utf8");
 const kidsVideoSocialDetailService = readFileSync("src/features/social/services/kids-video-social-detail.ts", "utf8");
 const kidsSocialQueryService = readFileSync("src/features/social/services/kids-video-social-query.ts", "utf8");
@@ -794,8 +794,8 @@ assert.match(kidsVideoService, /socialPublication:\s*socialPublicationResolution
 assert.match(kidsVideoDetailPage, /نص منشور مُجهّز/, "unpublished generated copy must be labelled as prepared copy, not a published post");
 assert.match(kidsVideoDetailPage, /لم يتم نشره بعد/, "the Kids video detail page must state when a generated caption has no confirmed platform delivery");
 assert.match(kidsVideoDetailPage, /تعذر التحقق من حالة النشر/, "the Kids video detail page must not label an unavailable social queue as unpublished");
-const kidsGamesAdminPage = readFileSync("src/app/admin/kids/games/page.tsx", "utf8");
-const kidsLevelsAdminPage = readFileSync("src/app/admin/kids/levels/page.tsx", "utf8");
+const kidsGamesAdminPage = readFileSync("src/app/(ar)/admin/kids/games/page.tsx", "utf8");
+const kidsLevelsAdminPage = readFileSync("src/app/(ar)/admin/kids/levels/page.tsx", "utf8");
 const kidsContentData = readFileSync("src/features/kids/data/content.ts", "utf8");
 
 assert.match(adminAction, /age_appropriate: ageAppropriate/);
@@ -1017,8 +1017,8 @@ assert.deepEqual(
   [],
   "English offline Kids content must require both an English title and body",
 );
-const kidsHomeOfflineSource = readFileSync("src/app/kids/page.tsx", "utf8");
-const kidsDetailOfflineSource = readFileSync("src/app/kids/[slug]/page.tsx", "utf8");
+const kidsHomeOfflineSource = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
+const kidsDetailOfflineSource = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
 assert.match(kidsHomeOfflineSource, /if \(!response\.ok\) \{[\s\S]*?setContentStatus\("error"\)[\s\S]*?return;/,
   "authoritative HTTP errors must remain unavailable rather than restoring stale Kids content");
 assert.match(kidsHomeOfflineSource, /getOfflineKidsContent\(isEnglish \? "en" : "ar"\)/,

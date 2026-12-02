@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
-import { createAdminNotificationAction, markAdminNotificationsReadAction } from "@/app/admin/system-actions";
+import { createAdminNotificationAction, markAdminNotificationsReadAction } from "@/app/(ar)/admin/system-actions";
 
 export const metadata: Metadata = { title: "تنبيهات الإدارة | الأدمن" };
 

@@ -24,10 +24,10 @@ for (const token of ["loadLocalQuranCorpus", "getSurahFromDb", "getAyahFromDb", 
 const catalog = read("src/features/quran/components/quran-catalog-page.tsx");
 if (!catalog.includes("getAllSurahsFromDb")) failures.push("public Quran catalog must use quran-server");
 
-const surahPage = read("src/app/quran/[surah]/page.tsx");
+const surahPage = read("src/app/(ar)/quran/[surah]/page.tsx");
 if (!surahPage.includes("getSurahFromDb")) failures.push("public surah page must use quran-server");
 
-const ayahPage = read("src/app/quran/[surah]/[ayah]/page.tsx");
+const ayahPage = read("src/app/(ar)/quran/[surah]/[ayah]/page.tsx");
 if (!ayahPage.includes("getAyahFromDb")) failures.push("public ayah page must use quran-server");
 
 const audioApi = read("src/app/api/quran/audio/route.ts");
@@ -42,8 +42,8 @@ if (!client.includes("/api/quran/reciters")) failures.push("client reciter servi
 
 for (const path of [
   "src/features/quran/components/audio-player.tsx",
-  "src/app/reciters/page.tsx",
-  "src/app/reciters/[slug]/page.tsx",
+  "src/app/(ar)/reciters/page.tsx",
+  "src/app/(ar)/reciters/[slug]/page.tsx",
 ]) {
   const content = read(path);
   if (!content.includes("quran-client")) {
@@ -84,8 +84,8 @@ if (!retriever.includes("searchLocalQuran")) {
 }
 
 const legacyConsumers = [
-  "src/app/reciters/page.tsx",
-  "src/app/reciters/[slug]/page.tsx",
+  "src/app/(ar)/reciters/page.tsx",
+  "src/app/(ar)/reciters/[slug]/page.tsx",
   "src/features/quran/components/audio-player.tsx",
   "src/features/spiritual-ai/services/retriever.ts",
 ];

@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { adsenseAccountMetaForDeployment } from "@/lib/ads/adsense-meta";
 import { serializeJsonLd } from "@/lib/json-ld";
-import "./globals.css";
 import { SiteShell } from "@/components/layout/site-shell";
 
 import { defaultOgImage, siteConfig } from "@/lib/site";
@@ -12,7 +11,7 @@ import { BehaviorAnalytics } from "@/components/layout/behavior-analytics";
 import { OfflineNavigationGuard } from "@/components/layout/offline-navigation-guard";
 import { NativeCapacitorBridgeLoader } from "@/components/layout/native-capacitor-bridge-loader";
 import { WebAdvertisingRuntime } from "@/components/layout/web-advertising-runtime";
-import { getRequestLocaleContext } from "@/lib/i18n/server";
+import { localeMeta, type Locale } from "@/lib/i18n";
 import { getSiteSetting } from "@/features/site-content/services/site-content";
 import { SITE_EXPERIENCE_KEY, buildThemeCss, parseSiteExperience } from "@/lib/omnis/site-experience";
 import { Noto_Naskh_Arabic, Noto_Sans_Arabic } from "next/font/google";
@@ -35,16 +34,16 @@ const notoSansArabic = Noto_Sans_Arabic({
 });
 
 
-export const viewport: Viewport = {
+export const rootViewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 };
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { locale, htmlLocale } = await getRequestLocaleContext();
-  // Build-time deployment facts only: reading request headers here would opt every route
-  // into dynamic rendering and stop the whole site from being cached at the edge.
+export async function buildRootMetadata(locale: Locale): Promise<Metadata> {
+  // Locale is fixed per route tree, so nothing here reads the request: that is what
+  // lets public content routes render statically and cache at the edge.
+  const htmlLocale = localeMeta[locale].htmlLocale;
   const adsenseOther = adsenseAccountMetaForDeployment({
     vercelEnv: process.env.VERCEL_ENV,
     client: process.env.NEXT_PUBLIC_ADSENSE_CLIENT,
@@ -150,12 +149,14 @@ function buildJsonLd(locale: "ar" | "en") {
   };
 }
 
-export default async function RootLayout({
+export async function RootDocument({
+  locale,
   children,
 }: {
+  locale: Locale;
   children: React.ReactNode;
 }) {
-  const { locale, dir, lang } = await getRequestLocaleContext();
+  const { dir, lang } = localeMeta[locale];
   const jsonLd = buildJsonLd(locale);
   const themeCss = buildThemeCss(parseSiteExperience(await getSiteSetting(SITE_EXPERIENCE_KEY)).colors);
 
@@ -190,7 +191,7 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
         <OfflineNavigationGuard />
-        <SiteShell>{children}</SiteShell>
+        <SiteShell locale={locale}>{children}</SiteShell>
         <NativeCapacitorBridgeLoader />
         <Analytics />
         <DeferredRuntime />

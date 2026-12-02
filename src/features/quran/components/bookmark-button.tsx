@@ -6,7 +6,7 @@ import {
   isFavorite,
   removeFavorite,
   type FavoriteItemType,
-} from "@/app/favorites/actions";
+} from "@/app/(ar)/favorites/actions";
 import { toast } from "sonner";
 
 type BookmarkButtonProps = {

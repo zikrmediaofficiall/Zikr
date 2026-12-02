@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(path, "utf8");
 
-const page = read("src/app/videos/[slug]/page.tsx");
+const page = read("src/app/(ar)/videos/[slug]/page.tsx");
 const disclosure = read("src/components/video/video-rights-disclosure.tsx");
 
 // The disclosure must render on every public video page.

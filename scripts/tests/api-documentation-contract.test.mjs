@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 const read = (path) => readFileSync(resolve(process.cwd(), path), "utf8");
 const docs = read("docs/api/README.md");
 const authActions = read("src/features/auth/actions.ts");
-const authCallback = read("src/app/auth/callback/route.ts");
+const authCallback = read("src/app/(ar)/auth/callback/route.ts");
 const supabaseServer = read("src/lib/supabase/server.ts");
 const middleware = read("src/lib/supabase/middleware.ts");
 const poetryRoute = read("src/app/api/poetry-insight/route.ts");

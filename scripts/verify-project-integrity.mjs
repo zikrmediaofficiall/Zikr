@@ -31,7 +31,7 @@ const requiredFiles = [
   'pnpm-lock.yaml',
   'next.config.ts',
   'src/proxy.ts',
-  'src/app/layout.tsx',
+  'src/app/(ar)/layout.tsx',
   'src/app/manifest.ts',
   'public/sw.js',
   'public/offline.html',
@@ -44,7 +44,7 @@ const requiredFiles = [
   'src/components/layout/service-worker-register.tsx',
   'src/components/layout/offline-navigation-guard.tsx',
   'src/components/layout/native-capacitor-bridge.tsx',
-  'src/app/settings/page.tsx',
+  'src/app/(ar)/settings/page.tsx',
   'src/lib/types/supabase.ts',
   'scripts/verify-platform-routes.mjs',
   'scripts/verify-mobile-readiness.mjs',
@@ -280,7 +280,7 @@ requireText('public/sw.js', [
   'searchParams.get("native") === "1"',
   'serviceWorkerLocation.origin === "https://zikrmediaofficial.vercel.app"',
 ]);
-requireText('src/app/layout.tsx', ['OfflineNavigationGuard']);
+requireText('src/components/layout/root-document.tsx', ['OfflineNavigationGuard']);
 requireText('src/app/manifest.ts', ['short_name', 'icons']);
 
 const mobileBridge = read('src/components/layout/native-capacitor-bridge.tsx');

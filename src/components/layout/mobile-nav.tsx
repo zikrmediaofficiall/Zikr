@@ -6,7 +6,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { usePathname } from "next/navigation";
 import * as Icons from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { logoutAction } from "@/app/auth/actions";
+import { logoutAction } from "@/app/(ar)/auth/actions";
 import { createClient } from "@/lib/supabase/client";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";

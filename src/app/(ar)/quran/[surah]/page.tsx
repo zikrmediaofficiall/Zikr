@@ -11,7 +11,7 @@ import {
   getSurahMetaFromDb,
   getSurahFromDb,
 } from "@/features/quran/services/quran-server";
-import { getFavoritedRefs } from "@/app/favorites/actions";
+import { getFavoritedRefs } from "@/app/(ar)/favorites/actions";
 import { getReadingProgress } from "@/features/quran/actions";
 import { Badge } from "@/components/ui/badge";
 import { pageMetadata } from "@/lib/site";

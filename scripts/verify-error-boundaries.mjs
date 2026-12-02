@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const rootError = readFileSync("src/app/error.tsx", "utf8");
+const rootError = readFileSync("src/app/(ar)/error.tsx", "utf8");
 const globalError = readFileSync("src/app/global-error.tsx", "utf8");
 
 assert.match(rootError, /export default function ErrorBoundary/);

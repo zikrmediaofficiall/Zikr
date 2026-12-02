@@ -10,7 +10,7 @@ import {
   fromAbsoluteAyah,
   percentComplete,
 } from '@/features/quran/utils/quran-progress';
-import { getWirdProgress, saveWirdProgress } from '@/app/wird/actions';
+import { getWirdProgress, saveWirdProgress } from '@/app/(ar)/wird/actions';
 import {
   DEFAULT_WIRD_PROGRESS_STATE,
   advanceWirdProgressByAyahs,

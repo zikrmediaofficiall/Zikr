@@ -26,7 +26,7 @@ assert.ok(deployEnvValidator.includes("getIosAssociatedDomainAppIdStatus"), "dep
 assert.ok(deployEnvValidator.includes(String.raw`/^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i`), "Google client ID validator must escape literal domain dots");
 assert.ok(iosAssociationContract.includes(String.raw`/^[A-Z0-9]{10}\.com\.zikr\.app$/`), "iOS app ID contract must escape literal bundle-ID dots");
 
-const authCallback = read("src/app/auth/callback/route.ts");
+const authCallback = read("src/app/(ar)/auth/callback/route.ts");
 const appleAssociationRoute = read("src/app/.well-known/apple-app-site-association/route.ts");
 const projectIntegrity = read("scripts/verify-project-integrity.mjs");
 assert.ok(

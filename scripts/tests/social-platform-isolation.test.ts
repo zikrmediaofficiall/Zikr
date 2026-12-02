@@ -544,7 +544,7 @@ const adminSocialRoute = readFileSync(
 assert.match(adminSocialRoute, /normalizeSocialPlatformResults\(item\.metadata\?\.platformResults\)/);
 assert.match(adminSocialRoute, /parseRequestedSocialPlatforms\(body\.platforms\)/, "admin social actions must reject invalid platform filters instead of silently broadening scope");
 const adminSocialClient = readFileSync(
-  resolve(process.cwd(), "src/app/admin/social/social-client.tsx"),
+  resolve(process.cwd(), "src/app/(ar)/admin/social/social-client.tsx"),
   "utf8",
 );
 assert.match(adminSocialRoute, /deleteLocalMemory === true[\s\S]*?status: 400/, "the API must reject the unimplemented destructive local-memory flag");
@@ -995,7 +995,7 @@ assert.match(
   "worker dispatch responses must report whether their audit record was saved",
 );
 const socialClientAuditSource = readFileSync(
-  resolve(process.cwd(), "src/app/admin/social/social-client.tsx"),
+  resolve(process.cwd(), "src/app/(ar)/admin/social/social-client.tsx"),
   "utf8",
 );
 assert.ok(

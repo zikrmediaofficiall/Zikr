@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const radio = readFileSync("src/features/audio/services/radio.ts", "utf8");
-const page = readFileSync("src/app/radio/page.tsx", "utf8");
+const page = readFileSync("src/app/(ar)/radio/page.tsx", "utf8");
 
 assert.match(radio, /export type RadioCategory = "quran" \| "reciter"/);
 assert.match(radio, /id: "quran-shatri"/);

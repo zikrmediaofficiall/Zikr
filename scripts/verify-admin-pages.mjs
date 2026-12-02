@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const failures = [];
-const appRoot = "src/app/admin";
+const appRoot = "src/app/(ar)/admin";
 
 function walk(dir) {
   const entries = readdirSync(dir, { withFileTypes: true });
@@ -22,24 +22,24 @@ const pages = existsSync(appRoot)
 
 if (!pages.length) failures.push("no admin page files discovered");
 const retiredAdminRoutes = [
-  "src/app/admin/videos/page.tsx",
-  "src/app/admin/video-factory/page.tsx",
-  "src/app/admin/video-factory/sources/page.tsx",
-  "src/app/admin/video-factory/scripts/page.tsx",
-  "src/app/admin/video-factory/voices/page.tsx",
-  "src/app/admin/video-factory/visuals/page.tsx",
-  "src/app/admin/video-factory/templates/page.tsx",
-  "src/app/admin/video-factory/qa/page.tsx",
-  "src/app/admin/video-factory/queue/page.tsx",
-  "src/app/admin/video-factory/scheduler/page.tsx",
-  "src/app/admin/video-factory/publishing/page.tsx",
-  "src/app/admin/ai-video/page.tsx",
-  "src/app/admin/ai-video/curated/page.tsx",
-  "src/app/admin/social/youtube-import/page.tsx",
-  "src/app/admin/alerts/page.tsx",
-  "src/app/admin/control/page.tsx",
-  "src/app/admin/media/page.tsx",
-  "src/app/admin/audio/site-audio/page.tsx",
+  "src/app/(ar)/admin/videos/page.tsx",
+  "src/app/(ar)/admin/video-factory/page.tsx",
+  "src/app/(ar)/admin/video-factory/sources/page.tsx",
+  "src/app/(ar)/admin/video-factory/scripts/page.tsx",
+  "src/app/(ar)/admin/video-factory/voices/page.tsx",
+  "src/app/(ar)/admin/video-factory/visuals/page.tsx",
+  "src/app/(ar)/admin/video-factory/templates/page.tsx",
+  "src/app/(ar)/admin/video-factory/qa/page.tsx",
+  "src/app/(ar)/admin/video-factory/queue/page.tsx",
+  "src/app/(ar)/admin/video-factory/scheduler/page.tsx",
+  "src/app/(ar)/admin/video-factory/publishing/page.tsx",
+  "src/app/(ar)/admin/ai-video/page.tsx",
+  "src/app/(ar)/admin/ai-video/curated/page.tsx",
+  "src/app/(ar)/admin/social/youtube-import/page.tsx",
+  "src/app/(ar)/admin/alerts/page.tsx",
+  "src/app/(ar)/admin/control/page.tsx",
+  "src/app/(ar)/admin/media/page.tsx",
+  "src/app/(ar)/admin/audio/site-audio/page.tsx",
 ];
 for (const retiredPath of retiredAdminRoutes) {
   if (existsSync(retiredPath)) failures.push(`retired admin route must be deleted: ${retiredPath}`);
@@ -59,7 +59,7 @@ for (const page of pages) {
   }
 }
 
-const layout = readFileSync("src/app/admin/layout.tsx", "utf8");
+const layout = readFileSync("src/app/(ar)/admin/layout.tsx", "utf8");
 for (const token of ["requireAdmin()", "ADMIN_NAVIGATION", "hasAdminPermission", "robots: { index: false, follow: false }"]) {
   if (!layout.includes(token)) failures.push(`admin layout missing security/navigation contract: ${token}`);
 }
@@ -75,11 +75,11 @@ if (new Set(hrefs).size !== hrefs.length) failures.push("admin navigation contai
 const redirectOnly = new Set();
 for (const page of pages) {
   const source = readFileSync(page, "utf8");
-  if (/\bredirect\(/.test(source)) redirectOnly.add("/" + page.replace(/^src\/app\//, "").replace(/\/page\.tsx$/, ""));
+  if (/\bredirect\(/.test(source)) redirectOnly.add("/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, ""));
 }
 redirectOnly.add("/admin/security/step-up");
 for (const page of pages) {
-  const href = "/" + page.replace(/^src\/app\//, "").replace(/\/page\.tsx$/, "");
+  const href = "/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, "");
   if (!redirectOnly.has(href) && !hrefs.includes(href)) {
     failures.push(`${href}: canonical admin page is missing from ADMIN_NAVIGATION`);
   }
@@ -88,8 +88,8 @@ for (const page of pages) {
 
 // Guard the high-impact controls shown in the production Admin screenshots so
 // a visually rendered form cannot silently ship without its server action/data wiring.
-const seoPage = readFileSync("src/app/admin/seo/page.tsx", "utf8");
-const seoActions = readFileSync("src/app/admin/seo/actions.ts", "utf8");
+const seoPage = readFileSync("src/app/(ar)/admin/seo/page.tsx", "utf8");
+const seoActions = readFileSync("src/app/(ar)/admin/seo/actions.ts", "utf8");
 for (const token of [
   "savePublicSiteSettingAction",
   'name="section" value="homepage"',
@@ -109,8 +109,8 @@ for (const token of [
   if (!seoActions.includes(token)) failures.push(`SEO/Admin save action is missing safety/data wiring: ${token}`);
 }
 
-const kidsEntryPage = readFileSync("src/app/admin/kids/page.tsx", "utf8");
-const kidsContentPage = readFileSync("src/app/admin/kids/content/page.tsx", "utf8");
+const kidsEntryPage = readFileSync("src/app/(ar)/admin/kids/page.tsx", "utf8");
+const kidsContentPage = readFileSync("src/app/(ar)/admin/kids/content/page.tsx", "utf8");
 const kidsContentManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
 for (const [label, source] of [["Kids dashboard", kidsEntryPage], ["Kids content route", kidsContentPage]]) {
   if (!source.includes("@/features/admin/components/kids-content-manager")) {
@@ -121,7 +121,7 @@ for (const [label, source] of [["Kids dashboard", kidsEntryPage], ["Kids content
   }
 }
 if (
-  !kidsContentManager.includes('from "@/app/admin/kids/actions"') ||
+  !kidsContentManager.includes('from "@/app/(ar)/admin/kids/actions"') ||
   !kidsContentManager.includes("saveKidsContentAction") ||
   !kidsContentManager.includes("reviewKidsStoryAgeSuitabilityAction")
 ) {
@@ -145,12 +145,12 @@ if (kidsContentManager.includes('from "./actions"')) {
   failures.push("Shared Kids content manager must not use the stale page-relative actions import.");
 }
 
-const rootLayout = readFileSync("src/app/layout.tsx", "utf8");
+const rootLayout = readFileSync("src/components/layout/root-document.tsx", "utf8");
 for (const token of ['getSiteSetting("seo")', 'getSiteSetting("social")', "openGraph:", "twitter:"]) {
   if (!rootLayout.includes(token)) failures.push(`Root SEO/social metadata contract missing: ${token}`);
 }
 
-const homepage = readFileSync("src/app/page.tsx", "utf8");
+const homepage = readFileSync("src/app/(ar)/page.tsx", "utf8");
 for (const token of [
   "showQuickStart", "showJourneys", "showGuidedPaths",
   "showEditorialLibrary", "showDailyTools", "showDailyVerse",
@@ -186,7 +186,7 @@ for (const token of ["safeExternalUrl", "facebookUrl", "youtubeUrl", 'href="/qur
 }
 if (footer.includes("cursor-pointer")) failures.push("Footer must not render decorative, non-functional icon controls");
 
-const videoPage = readFileSync("src/app/videos/page.tsx", "utf8");
+const videoPage = readFileSync("src/app/(ar)/videos/page.tsx", "utf8");
 if (
   !videoPage.includes("video.thumbnailUrl ?") ||
   !videoPage.includes("text-4xl text-brand-gold/40")
@@ -197,12 +197,12 @@ if (videoPage.includes("ResilientProfileImage")) {
   failures.push("Internal Videos page must not depend on retired external channel avatars");
 }
 
-const runNowAction = readFileSync("src/app/admin/system-actions.ts", "utf8");
+const runNowAction = readFileSync("src/app/(ar)/admin/system-actions.ts", "utf8");
 if (!runNowAction.includes("queuedForScheduledWorker")) failures.push("Run Now must save a truthful scheduled-worker fallback when GitHub dispatch is not configured");
 if (!runNowAction.includes("أتمتة الفيديو متوقفة")) failures.push("Run Now must reject requests when video automation is disabled");
 
-const battlesPage = readFileSync("src/app/admin/battles/page.tsx", "utf8");
-const prophetsPage = readFileSync("src/app/admin/prophets/page.tsx", "utf8");
+const battlesPage = readFileSync("src/app/(ar)/admin/battles/page.tsx", "utf8");
+const prophetsPage = readFileSync("src/app/(ar)/admin/prophets/page.tsx", "utf8");
 const battlesService = readFileSync("src/features/admin/services/battles.ts", "utf8");
 const prophetsService = readFileSync("src/features/admin/services/prophets.ts", "utf8");
 for (const [label, page, service] of [
@@ -228,7 +228,7 @@ for (const [label, page] of [["battles", battlesPage], ["prophets", prophetsPage
   }
 }
 
-const knowledgePage = readFileSync("src/app/admin/knowledge/page.tsx", "utf8");
+const knowledgePage = readFileSync("src/app/(ar)/admin/knowledge/page.tsx", "utf8");
 const knowledgeService = readFileSync("src/features/admin/services/knowledge.ts", "utf8");
 for (const token of [
   "data.availability.companions",
@@ -250,7 +250,7 @@ if (
   failures.push("Knowledge service must preserve Supabase query errors instead of silently converting them to empty arrays.");
 }
 
-const libraryPage = readFileSync("src/app/admin/library/page.tsx", "utf8");
+const libraryPage = readFileSync("src/app/(ar)/admin/library/page.tsx", "utf8");
 for (const token of [
   "const itemsAvailable = !itemsResult.error",
   "const sourcesAvailable = !sourcesResult.error",
@@ -264,8 +264,8 @@ for (const token of [
   if (!libraryPage.includes(token)) failures.push(`Admin library must distinguish unavailable reads from true empty data: ${token}`);
 }
 
-const androidReleasePage = readFileSync("src/app/admin/android/page.tsx", "utf8");
-const androidReleaseAction = readFileSync("src/app/admin/android/actions.ts", "utf8");
+const androidReleasePage = readFileSync("src/app/(ar)/admin/android/page.tsx", "utf8");
+const androidReleaseAction = readFileSync("src/app/(ar)/admin/android/actions.ts", "utf8");
 for (const token of [
   "readAdminRows",
   "const settingAvailable = settingResult.ok",
@@ -282,8 +282,8 @@ if (!androidReleaseAction.includes("releaseTag))") || !androidReleaseAction.incl
   failures.push("Android release action must validate manually submitted release tags before saving.");
 }
 
-const contentPage = readFileSync("src/app/admin/content/page.tsx", "utf8");
-const contentConsole = readFileSync("src/app/admin/content/content-console.tsx", "utf8");
+const contentPage = readFileSync("src/app/(ar)/admin/content/page.tsx", "utf8");
+const contentConsole = readFileSync("src/app/(ar)/admin/content/content-console.tsx", "utf8");
 for (const token of [
   "Promise.allSettled",
   "contentAvailable",
@@ -303,7 +303,7 @@ for (const token of [
   if (!contentConsole.includes(token)) failures.push(`Admin content console must disable schedule operations when the queue is unavailable: ${token}`);
 }
 
-const searchPage = readFileSync("src/app/admin/search/page.tsx", "utf8");
+const searchPage = readFileSync("src/app/(ar)/admin/search/page.tsx", "utf8");
 const platformService = readFileSync("src/features/admin/services/platform.ts", "utf8");
 for (const token of [
   "unavailableSources",

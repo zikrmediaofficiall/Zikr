@@ -53,16 +53,16 @@ assert.doesNotMatch(bookmarkComponent, /itemType\s*=\s*["']quran["']/);
 const favoritesRouteSource = readFileSync("src/app/api/user/favorites/route.ts", "utf8");
 assert.match(favoritesRouteSource, /result\.error === "Invalid"[\s\S]*?status: 400/, "malformed favorite IDs must map to HTTP 400");
 
-const favoritesPage = readFileSync("src/app/favorites/page.tsx", "utf8");
+const favoritesPage = readFileSync("src/app/(ar)/favorites/page.tsx", "utf8");
 assert.ok(favoritesPage.includes("getFavoriteHref"), "the favorites page must use the tested route resolver");
 assert.match(favoritesPage, /typeLabels:\s*Record<FavoriteItemType,\s*string>/);
 assert.match(favoritesPage, /type FavoriteItemType/);
 assert.doesNotMatch(favoritesPage, /\b(?:article|video):\s*['"]/);
 
 for (const [path, expectedType] of [
-  ["src/app/quran/[surah]/page.tsx", 'itemType="quran"'],
-  ["src/app/quran/[surah]/[ayah]/page.tsx", 'itemType="quran"'],
-  ["src/app/hadith/[book]/[id]/page.tsx", 'itemType="hadith"'],
+  ["src/app/(ar)/quran/[surah]/page.tsx", 'itemType="quran"'],
+  ["src/app/(ar)/quran/[surah]/[ayah]/page.tsx", 'itemType="quran"'],
+  ["src/app/(ar)/hadith/[book]/[id]/page.tsx", 'itemType="hadith"'],
 ] as const) {
   const source = readFileSync(path, "utf8");
   assert.ok(source.includes(expectedType), path + " must pass its explicit favorite item type");

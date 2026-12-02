@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { uploadAvatarAction } from '@/app/profile/avatar-actions';
+import { uploadAvatarAction } from '@/app/(ar)/profile/avatar-actions';
 
 const ALLOWED_AVATAR_TYPES = new Set([
   'image/jpeg',

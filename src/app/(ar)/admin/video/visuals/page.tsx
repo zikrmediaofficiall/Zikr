@@ -4,7 +4,7 @@ import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { getAdminSettings } from "@/features/admin/services/platform";
-import { saveCustomVideoSpacesAction } from "@/app/admin/system-actions";
+import { saveCustomVideoSpacesAction } from "@/app/(ar)/admin/system-actions";
 import { AI_VISUAL_POLICY_TEXT, AI_VISUAL_POLICY_VERSION } from "@/features/videos/providers/ai-visual-policy";
 import { getVideoEngineConfig, type VideoProviderName } from "@/features/videos/providers/types";
 import { WORKER_VIDEO_FLAGS } from "@/features/videos/providers/worker-flags";

@@ -275,7 +275,7 @@ test("purged internal Kids videos never fall back to stale Cloudinary source URL
   };
   assert.equal(resolveVideoMediaUrl(purgedVideo), null);
 
-  const kidsDetailPage = readFileSync("src/app/kids/videos/[slug]/page.tsx", "utf8");
+  const kidsDetailPage = readFileSync("src/app/(ar)/kids/videos/[slug]/page.tsx", "utf8");
   assert.match(kidsDetailPage, /resolveVideoMediaUrl\(/);
   assert.doesNotMatch(
     kidsDetailPage,

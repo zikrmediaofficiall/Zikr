@@ -102,10 +102,10 @@ for (const token of [
 ]) {
   if (!videoService.includes(token)) failures.push("Dedicated Kids video library service is missing QA isolation: " + token);
 }
-const kidsHome = read("src/app/kids/page.tsx");
+const kidsHome = read("src/app/(ar)/kids/page.tsx");
 if (!kidsHome.includes('href="/kids/videos"')) failures.push("Kids homepage must link to its separate story-video library");
-read("src/app/kids/videos/page.tsx");
-read("src/app/kids/videos/[slug]/page.tsx");
+read("src/app/(ar)/kids/videos/page.tsx");
+read("src/app/(ar)/kids/videos/[slug]/page.tsx");
 
 const dynamicWorker = read("scripts/jobs/template-video-automation.ts");
 for (const token of [
@@ -143,7 +143,7 @@ if (!dynamicWorker.includes('isKidsVideo ? "kids-stories"') ||
 }
 const publicVideoService = read("src/features/videos/services/videos.ts");
 if (!publicVideoService.includes("Boolean(video.youtubeId)")) failures.push("YouTube-recovered generated videos must remain visible in the public video library");
-const runtimeSettings = read("src/app/admin/automation/page.tsx");
+const runtimeSettings = read("src/app/(ar)/admin/automation/page.tsx");
 const adminSettingsRegistry = read("src/features/admin/config/settings-registry.ts");
 function getSettingRegistryBlock(key) {
   const start = adminSettingsRegistry.indexOf(`key: "${key}"`);

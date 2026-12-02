@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const actions = readFileSync("src/app/admin/content-actions.ts", "utf8");
+const actions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
 const content = readFileSync("src/features/admin/services/content.ts", "utf8");
 const stories = readFileSync("src/features/stories/services/stories.ts", "utf8");
 const hardening = readFileSync("supabase/migrations/20261113190000_harden_admin_managed_content_write_permissions.sql", "utf8");
-const kidsActions = readFileSync("src/app/admin/kids/actions.ts", "utf8");
+const kidsActions = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
 const kidsManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
 
 assert.match(actions, /if \(!updatedAt\).*Refresh before publishing/s, "publish must require the client row version");
@@ -76,9 +76,9 @@ assert.doesNotMatch(kidsManager, /لا يغيّر حالة الظهور العا
   "age-review copy must disclose that rejection unpublishes a previously published story");
 assert.match(kidsManager, /content_ar,content_en,updated_at/);
 
-const libraryAdmin = readFileSync("src/app/admin/library/page.tsx", "utf8");
+const libraryAdmin = readFileSync("src/app/(ar)/admin/library/page.tsx", "utf8");
 const publicLibrary = readFileSync("src/features/content-library/services/content-library.ts", "utf8");
-const contentDetailPage = readFileSync("src/app/content/[slug]/page.tsx", "utf8");
+const contentDetailPage = readFileSync("src/app/(ar)/content/[slug]/page.tsx", "utf8");
 assert.match(publicLibrary, /cache: "force-cache"[\s\S]*revalidate: 1800/, "public library detail reads are cached and require explicit invalidation");
 assert.match(contentDetailPage, /getPublicContentBySlug/, "content detail route must use the cached public content contract");
 assert.match(libraryAdmin, /revalidatePath\(['"]\/content\/\[slug\]['"],\s*['"]page['"]\)/, "library moderation and publication changes must invalidate cached public detail pages");

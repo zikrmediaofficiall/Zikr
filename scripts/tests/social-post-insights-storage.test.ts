@@ -15,8 +15,8 @@ const runner = read("scripts/run-background-jobs.ts");
 const adminApi = read("src/app/api/admin/social/route.ts");
 const migration = read("supabase/migrations/20261106090800_production_blockers_and_social_insights.sql");
 const integration = read("src/features/videos/integrations/youtube.ts");
-const stories = read("src/app/stories/page.tsx");
-const videos = read("src/app/videos/page.tsx");
+const stories = read("src/app/(ar)/stories/page.tsx");
+const videos = read("src/app/(ar)/videos/page.tsx");
 const insightsWorkflow = read(".github/workflows/sync-social-insights.yml");
 
 assert.match(youtube, /social_post_insights/);

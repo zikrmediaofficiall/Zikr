@@ -1,9 +1,9 @@
 import dynamic from 'next/dynamic';
-import { cookies, headers } from 'next/headers';
+import { headers } from 'next/headers';
 import { Footer } from './footer';
 import { Navbar } from './navbar';
 import { LanguageProvider } from './language-provider';
-import { DEFAULT_LOCALE, isLocale, type Locale } from '@/lib/i18n';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
 import { EditorialDepth } from '@/components/content/editorial-depth';
 import { EditorialUtilityDepth } from '@/components/content/editorial-utility-depth';
 import { ContentExpansion } from '@/components/content/content-expansion';
@@ -25,11 +25,17 @@ const NotificationPermissionBanner = dynamic(
     ),
 );
 
-export async function SiteShell({ children }: { children: React.ReactNode }) {
-  const cookieStore = await cookies();
+export async function SiteShell({
+  children,
+  locale,
+}: {
+  children: React.ReactNode;
+  /** Locale of the route tree this shell renders in. The URL owns the locale, so
+   * the shell no longer needs the cookie for it; the cookie stays a preference. */
+  locale?: Locale;
+}) {
   const requestHeaders = await headers();
-  const cookieLocale = cookieStore.get('zikr-locale')?.value ?? null;
-  const initialLocale: Locale = isLocale(cookieLocale) ? cookieLocale : DEFAULT_LOCALE;
+  const initialLocale: Locale = locale ?? DEFAULT_LOCALE;
   const pathname = requestHeaders.get('x-zikr-pathname') ?? '';
   const inApp = isInAppUserAgent(requestHeaders.get('user-agent'));
   const [socialSettings, sectionVisibility, sectionOrder, experienceSetting] = await Promise.all([

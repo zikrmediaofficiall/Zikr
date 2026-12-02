@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const appDir = join(root, "src", "app");
+// Arabic-tree pages live in the (ar) route group; English mirrors stay under /en.
+const arDir = join(appDir, "(ar)");
 
 // The generated English tree must match its source routes exactly.
 const check = spawnSync(process.execPath, ["scripts/generate-en-routes.mjs", "--check"], {
@@ -28,9 +30,9 @@ function walk(dir, out = []) {
   return out;
 }
 
-const EXCLUDED = new Set(["admin", "api", "auth", "en"]);
-const publicPages = walk(appDir)
-  .map((file) => relative(appDir, file).split(sep).join("/"))
+const EXCLUDED = new Set(["admin", "api", "auth"]);
+const publicPages = walk(arDir)
+  .map((file) => relative(arDir, file).split(sep).join("/"))
   .filter((rel) => !EXCLUDED.has(rel.split("/")[0]));
 
 assert.ok(publicPages.length > 50, "expected a substantial public route surface");

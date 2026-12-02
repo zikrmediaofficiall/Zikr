@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const layout = readFileSync("src/app/layout.tsx", "utf8");
+const layout = readFileSync("src/components/layout/root-document.tsx", "utf8");
 const meta = readFileSync("src/lib/ads/adsense-meta.ts", "utf8");
 
 // The root layout must not read request state: that is what kept every route dynamic.

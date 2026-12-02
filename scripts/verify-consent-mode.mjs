@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-const layout = readFileSync("src/app/layout.tsx", "utf8");
+const layout = readFileSync("src/components/layout/root-document.tsx", "utf8");
 const advertisingRuntime = readFileSync(
   "src/components/layout/web-advertising-runtime.tsx",
   "utf8",

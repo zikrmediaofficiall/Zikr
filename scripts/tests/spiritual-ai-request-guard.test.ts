@@ -103,7 +103,7 @@ assert.equal(isCrisisMessage('أنا أموت'), true,
 assert.equal(isCrisisMessage('عايز أنتحر'), true,
   'an explicit colloquial suicide statement must trigger the crisis safety response');
 
-const action = readFileSync('src/app/spiritual-ai/actions.ts', 'utf8');
+const action = readFileSync('src/app/(ar)/spiritual-ai/actions.ts', 'utf8');
 const rateLimitIndex = action.indexOf('consumeSpiritualAiRateLimit(clientAddress)');
 const retrievalIndex = action.indexOf('retrieveSpiritualSources(normalizedMessage)');
 const geminiIndex = action.indexOf('generateGeminiText(prompt, 1500, systemInstruction)');
@@ -139,8 +139,8 @@ assert.equal(
 );
 
 
-const memorizationActionSource = readFileSync("src/app/memorization/actions.ts", "utf8");
-const memorizationRecorderSource = readFileSync("src/app/memorization/voice-recorder.tsx", "utf8");
+const memorizationActionSource = readFileSync("src/app/(ar)/memorization/actions.ts", "utf8");
+const memorizationRecorderSource = readFileSync("src/app/(ar)/memorization/voice-recorder.tsx", "utf8");
 const memorizationConstantsSource = readFileSync("src/features/memorization/constants.ts", "utf8");
 const nextConfigSource = readFileSync("next.config.ts", "utf8");
 assert.match(memorizationActionSource, /if \(!hasAudio && !hasTarget && !hasExpected\)/,

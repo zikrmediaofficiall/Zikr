@@ -7,7 +7,7 @@ function requireCondition(condition, message) {
   if (!condition) failures.push(message);
 }
 
-const layout = read("src/app/layout.tsx");
+const layout = read("src/components/layout/root-document.tsx");
 const advertisingRuntime = read(
   "src/components/layout/web-advertising-runtime.tsx",
 );

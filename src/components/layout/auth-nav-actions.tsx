@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { Button } from '@/components/ui/button';
-import { logoutAction } from '@/app/auth/actions';
+import { logoutAction } from '@/app/(ar)/auth/actions';
 import { createClient } from '@/lib/supabase/client';
 import { useLanguage } from './language-provider';
 

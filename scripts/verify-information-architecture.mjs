@@ -18,11 +18,11 @@ function extractQuoted(text, pattern) {
 
 const catalog = await read('src/lib/navigation/catalog.ts');
 const sitemap = await read('src/app/sitemap.ts');
-const rootLayout = await read('src/app/layout.tsx');
-const videosPage = await read('src/app/videos/page.tsx');
-const audioPage = await read('src/app/audio/page.tsx');
-const kidsLayout = await read('src/app/kids/layout.tsx');
-const kidsDetailLayout = await read('src/app/kids/[slug]/layout.tsx');
+const rootLayout = await read('src/components/layout/root-document.tsx');
+const videosPage = await read('src/app/(ar)/videos/page.tsx');
+const audioPage = await read('src/app/(ar)/audio/page.tsx');
+const kidsLayout = await read('src/app/(ar)/kids/layout.tsx');
+const kidsDetailLayout = await read('src/app/(ar)/kids/[slug]/layout.tsx');
 const kidsContentService = await read('src/features/kids/services/kids-content.ts');
 const kidsContentData = await read('src/features/kids/data/content.ts');
 const searchService = await read('src/features/search/services/search.ts');
@@ -95,7 +95,7 @@ if (duplicateCatalogHrefs.length) failures.push(`تكرار روابط في كت
 for (const href of unique(catalogHrefs)) {
   const clean = href.split('#')[0].split('?')[0].replace(/^\//, '');
   if (!clean || clean.includes('[') || clean.includes(']')) continue;
-  const pageFile = path.join('src', 'app', clean, 'page.tsx');
+  const pageFile = path.join('src', 'app', '(ar)', clean, 'page.tsx');
   if (!(await exists(pageFile))) failures.push(`قسم بلا صفحة: ${href}`);
 }
 
@@ -111,7 +111,7 @@ if (duplicateIds.length) failures.push(`تكرار معرفات المقالات
 if (duplicateSlugs.length) failures.push(`تكرار slugs المقالات: ${unique(duplicateSlugs).join(', ')}`);
 if (unique(slugs).length < 12) failures.push('حزمة المحتوى التحريري الموسعة يجب أن تحتوي على 12 مقالًا على الأقل.');
 
-const home = await read('src/app/page.tsx');
+const home = await read('src/app/(ar)/page.tsx');
 const homeInteractive = await read('src/features/home/components/home-interactive.tsx');
 const prayerPage = await read('src/features/prayer/components/prayer-times-page.tsx');
 const prayerLocationRoute = await read('src/app/api/prayer-location/route.ts');

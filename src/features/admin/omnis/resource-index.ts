@@ -25,7 +25,15 @@ export function normalizeOmnisResourcePath(value: unknown): string | null {
   if (!path || path.startsWith("/") || path.length > 500 || path.includes(String.fromCharCode(92))) return null;
   const segments = path.split("/");
   if (segments.some((segment) => !segment || segment === "." || segment === "..")) return null;
-  if (segments.some((segment) => !/^[a-zA-Z0-9._@+-]+$/.test(segment) && !/^\[[a-zA-Z0-9._@-]+\]$/.test(segment))) return null;
+  if (
+    segments.some(
+      (segment) =>
+        !/^[a-zA-Z0-9._@+-]+$/.test(segment) &&
+        !/^\[[a-zA-Z0-9._@-]+\]$/.test(segment) &&
+        // Route groups such as (ar) are real path segments under src/app.
+        !/^\([a-zA-Z0-9._@-]+\)$/.test(segment),
+    )
+  ) return null;
   return path;
 }
 

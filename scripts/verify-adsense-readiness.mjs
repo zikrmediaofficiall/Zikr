@@ -2,17 +2,17 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const requiredFiles = [
-  'src/app/layout.tsx',
+  'src/components/layout/root-document.tsx',
   'src/lib/site.ts',
   'src/app/robots.ts',
   'src/app/sitemap.ts',
-  'src/app/sitemap-index.xml/route.ts',
+  'src/app/(ar)/sitemap-index.xml/route.ts',
   'src/app/sitemap-content/[id]/route.ts',
-  'src/app/about/page.tsx',
-  'src/app/contact/page.tsx',
-  'src/app/privacy/page.tsx',
-  'src/app/editorial-policy/page.tsx',
-  'src/app/terms/page.tsx',
+  'src/app/(ar)/about/page.tsx',
+  'src/app/(ar)/contact/page.tsx',
+  'src/app/(ar)/privacy/page.tsx',
+  'src/app/(ar)/editorial-policy/page.tsx',
+  'src/app/(ar)/terms/page.tsx',
   'public/ads.txt',
 ];
 
@@ -63,7 +63,7 @@ for (const file of appCode) {
   }
 }
 
-const layout = read('src/app/layout.tsx');
+const layout = read('src/components/layout/root-document.tsx');
 const site = read('src/lib/site.ts');
 const adsTxt = read('public/ads.txt');
 const nextConfig = read('next.config.ts');
@@ -71,7 +71,7 @@ const analytics = read('src/components/layout/analytics.tsx');
 const adsense = read('src/components/layout/adsense.tsx');
 const webAdvertisingRuntime = read('src/components/layout/web-advertising-runtime.tsx');
 const adsenseSlot = read('src/components/layout/adsense-slot.tsx');
-const articlePage = read('src/app/articles/[slug]/page.tsx');
+const articlePage = read('src/app/(ar)/articles/[slug]/page.tsx');
 const envExample = read('.env.example');
 
 if (!/google-adsense-account/.test(webAdvertisingRuntime)) fail('AdSense publisher meta tag is missing from the web-only advertising runtime.');
@@ -133,7 +133,7 @@ if (
 }
 
 const robotsSource = read('src/app/robots.ts');
-const sitemapIndexRoute = read('src/app/sitemap-index.xml/route.ts');
+const sitemapIndexRoute = read('src/app/(ar)/sitemap-index.xml/route.ts');
 if (!robotsSource.includes('sitemap: `${baseUrl}/sitemap-index.xml`')) {
   fail('robots.ts must advertise the sitemap index so every generated content shard is discoverable.');
 }
@@ -157,11 +157,11 @@ const noindexPaths = [...site.matchAll(/"\/(?:search|qibla|prayer-times|tasbeeh|
 if (noindexPaths < 10) warn('Expected utility/account noindex coverage was not found in lib/site.ts.');
 
 const publicEditorial = [
-  'src/app/about/page.tsx',
-  'src/app/contact/page.tsx',
-  'src/app/privacy/page.tsx',
-  'src/app/editorial-policy/page.tsx',
-  'src/app/terms/page.tsx',
+  'src/app/(ar)/about/page.tsx',
+  'src/app/(ar)/contact/page.tsx',
+  'src/app/(ar)/privacy/page.tsx',
+  'src/app/(ar)/editorial-policy/page.tsx',
+  'src/app/(ar)/terms/page.tsx',
 ];
 for (const file of publicEditorial) {
   if (read(file).trim().length < 600) warn(`Public trust/legal page is unusually short: ${file}`);

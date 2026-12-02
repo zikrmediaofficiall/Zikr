@@ -8,7 +8,7 @@ const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : "");
 const config = read("supabase/config.toml");
 const env = read(".env.example");
 const enhanced = read("src/lib/auth-enhanced.ts");
-const callback = read("src/app/auth/callback/route.ts");
+const callback = read("src/app/(ar)/auth/callback/route.ts");
 const googleRoute = read("src/features/auth/integrations/google-oauth.ts");
 const proxy = read("src/proxy.ts");
 const authActions = read("src/features/auth/actions.ts");

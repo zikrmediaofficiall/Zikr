@@ -136,7 +136,7 @@ assert.ok(webAdsRuntime.includes("window.location.origin === new URL(PRODUCTION_
 assert.ok(adsenseSlot.includes("window.location.origin === new URL(PRODUCTION_URL).origin"));
 
 
-const rootLayout = readFileSync("src/app/layout.tsx", "utf8");
+const rootLayout = readFileSync("src/components/layout/root-document.tsx", "utf8");
 assert.ok(
   !rootLayout.includes('name="google-adsense-account"') &&
     !rootLayout.includes("google-consent-mode-default") &&
