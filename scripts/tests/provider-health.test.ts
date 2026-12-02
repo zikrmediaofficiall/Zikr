@@ -34,5 +34,7 @@ for (const provider of ["hf_wan", "hf_ltx_fast", "comfyui", "free_api"]) {
 }
 assert.match(section, /clip_library: WORKER_VIDEO_FLAGS\.clipLibraryEnabled/);
 assert.ok(!/clip_library: engine\.clipLibraryEnabled/.test(section), "the site environment must not decide clip-library availability");
+assert.match(section, /الهدف اليومي الحالي للعامل: \{WORKER_VIDEO_FLAGS\.dailyLimit\}/);
+assert.ok(!/engine\.dailyLimit/.test(section), "the admin dashboard must not show the Vercel daily limit as the worker limit");
 assert.ok(!/hf_wan: engine\.hfWanEnabled/.test(section), "the site environment must not decide provider availability");
 console.log("provider-health tests passed");
