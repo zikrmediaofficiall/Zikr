@@ -804,3 +804,34 @@ assert.ok(
   client.indexOf('action === "delete_failed" && localDeletable.length === 0') < client.indexOf("let confirmedNoRemotePublication = false;"),
   "the empty-state message must run before any confirmation dialog",
 );
+// Owner 47278369/47290609: nothing stuck. Safe failed rows are removed by the worker
+// after a day, with the same safety policy as the button and an audit entry.
+import { AUTO_DELETE_SAFE_FAILED_AFTER_HOURS, AUTO_DELETE_SAFE_FAILED_BATCH_LIMIT, selectAutoDeletableSafeFailedRows } from "../../src/features/social/services/social-queue-auto-deletion";
+const autoNow = new Date("2026-12-02T03:00:00Z");
+const oldStamp = new Date(autoNow.getTime() - 30 * 60 * 60 * 1000).toISOString();
+const freshStamp = new Date(autoNow.getTime() - 2 * 60 * 60 * 1000).toISOString();
+const failedResult = { platformResults: { youtube: { ok: false, error: "Upload rejected by the platform: invalid request payload", remoteId: null } } };
+const safeRow = { id: "safe", status: "failed", target_platforms: ["youtube"], metadata: failedResult, updated_at: oldStamp };
+const candidates = [
+  safeRow,
+  { ...safeRow, id: "recent", updated_at: freshStamp },
+  { ...safeRow, id: "partial", status: "partial" },
+  { ...safeRow, id: "remote", metadata: { platformResults: { youtube: { ok: false, error: "Upload rejected by the platform: invalid request payload", remoteId: "yt-123" } } } },
+  { ...safeRow, id: "noresult", metadata: { platformResults: {} } },
+  { ...safeRow, id: "nostamp", updated_at: null },
+];
+assert.deepEqual(
+  selectAutoDeletableSafeFailedRows(candidates, { now: autoNow }).map((row) => row.id),
+  ["safe"],
+  "only an old, fully failed row with a definite platform failure is auto-deletable",
+);
+assert.equal(AUTO_DELETE_SAFE_FAILED_AFTER_HOURS, 24);
+assert.equal(
+  selectAutoDeletableSafeFailedRows(Array.from({ length: 60 }, (_, index) => ({ ...safeRow, id: "s" + index })), { now: autoNow }).length,
+  AUTO_DELETE_SAFE_FAILED_BATCH_LIMIT,
+  "a single run must never delete more than the batch limit",
+);
+const socialWorker = readFileSync("scripts/jobs/social-publishing.ts", "utf8");
+assert.match(socialWorker, /await autoDeleteSafeFailedQueueRows\(\)/, "the social worker must run automatic safe deletion each pass");
+assert.match(socialWorker, /action: "social\.queue\.auto_delete_failed"/, "automatic deletion must write its audit event");
+assert.match(socialWorker, /&status=eq\.failed&updated_at=eq\./, "automatic deletion must use the same optimistic version check as the button");
