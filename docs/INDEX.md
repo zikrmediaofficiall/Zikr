@@ -11,6 +11,7 @@ Nothing was moved or deleted. Several scripts and tests read files under docs/, 
 - OFFLINE_CONTENT_OPERATIONS.md: offline pack.
 - google-search-console-verification.md, ADSENSE_SETUP.md: SEO and ads.
 - YOUTUBE_WEEKLY_LONG_FORM_PLAN_2026-12-02.md: weekly long-form slate built from our own content.
+- FACEBOOK_PAGE_CONTENT_PACK_2026-12-02.md: page settings, About, pinned post and first four posts.
 
 ## Historical (kept for reference, not current instructions)
 - archive/: older deliveries and audits.
