@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isGeneralAudienceVideoMetadata } from "../../src/features/videos/services/video-audience-visibility";
-import { evaluateVideoCatalogPublication } from "../../src/features/social/services/video-catalog-publication-policy";
+import { evaluateVideoCatalogPublication, generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 import { clearRevalidatedSocialApprovalDeferrals, shouldScheduleSocialPublishRetry } from "../../src/features/social/services/social-publish-recovery-policy";
 
 const videoUrl = "https://res.cloudinary.com/zikr/video/upload/v123/auto-kids-episode.mp4";
@@ -265,3 +265,39 @@ assert.match(generalVideoServiceSource, /isGeneralAudienceVideoMetadata\(row\.me
 assert.match(generalVideoServiceSource, /if \(!isGeneralAudienceVideoMetadata\(rows\[0\]\.metadata\)\) return null;/);
 
 console.log("Social video catalog publication and Kids QA gates passed.");
+
+// A re-render mints a new Cloudinary master while the published catalog row
+// keeps the first one (hadith 20788, 2026-12-02: the social row carried the
+// second master and the gate blocked it forever on a URL mismatch).
+const firstMaster = "https://res.cloudinary.com/zikr/video/upload/v1796143404/auto-hadith-1-ee45ec8b.mp4";
+const secondMaster = "https://res.cloudinary.com/zikr/video/upload/v1796160856/auto-hadith-1-fe82a7b9.mp4";
+assert.equal(
+  resolveSocialVideoMediaUrl({ queuedVideoUrl: secondMaster, catalogVideoUrl: firstMaster }),
+  firstMaster,
+  "the published catalog master wins over a newer render",
+);
+assert.equal(
+  resolveSocialVideoMediaUrl({ queuedVideoUrl: firstMaster, catalogVideoUrl: firstMaster }),
+  firstMaster,
+  "a matching pair is left alone",
+);
+assert.equal(
+  resolveSocialVideoMediaUrl({ queuedVideoUrl: secondMaster, catalogVideoUrl: null }),
+  secondMaster,
+  "without a published catalog master the queued media is kept",
+);
+assert.equal(
+  resolveSocialVideoMediaUrl({ queuedVideoUrl: secondMaster, catalogVideoUrl: "https://example.com/video.mp4" }),
+  secondMaster,
+  "an untrusted catalog URL never replaces the queued media",
+);
+assert.equal(generatedVideoCatalogSlug("7F1AC35E-09AF-4149-87B1-885313CD68B2"), "zikr-7f1ac35e-09af-4149-87b1-885313cd68b2");
+
+const workerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.match(workerSource, /import \{ generatedVideoCatalogSlug, resolveSocialVideoMediaUrl \} from "\.\.\/\.\.\/src\/features\/social\/services\/video-catalog-publication-policy";/);
+const queueFunction = workerSource.slice(workerSource.indexOf("async function queueSocialItems("));
+assert.match(queueFunction, /resolveSocialVideoMediaUrl\(\{ queuedVideoUrl: videoUrl, catalogVideoUrl: catalogMasterUrl \}\)/,
+  "the worker must resolve the queued media against the published catalog master");
+assert.ok(!/video_url: videoUrl/.test(queueFunction.slice(0, queueFunction.indexOf("export async function recoverPendingVideoSocialQueueEnqueues"))),
+  "the queue payload must carry the resolved media URL, not the raw render URL");
+console.log("video-catalog-publication-policy: social media alignment ok");

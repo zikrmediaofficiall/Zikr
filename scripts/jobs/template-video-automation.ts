@@ -63,6 +63,7 @@ import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../sr
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
 import { bindRenderAssetsToContent, renderAssetKeyFromTemplatePath, resolveRenderAssetBinding } from "../../src/features/videos/services/video-render-asset-binding";
+import { generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
 import { AI_VISUAL_POLICY_VERSION, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
@@ -3619,6 +3620,25 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     console.log(`[template-video] Social publishing skipped for test request ${request.id}`);
     return "not_required";
   }
+  // Social must publish the media the public catalog actually shows. A request
+  // rendered twice (retry or duplicate/purge recovery) mints a new Cloudinary
+  // master while the already-published catalog row keeps the first one, and the
+  // catalog-publication gate then blocks the queue row forever on a URL
+  // mismatch (hadith 20788, 2026-12-02). Prefer the published catalog master.
+  const catalogRows = await adminRequest<Array<{ published: boolean | null; metadata: Record<string, unknown> | null }>>(
+    "/rest/v1/videos?slug=eq." + encodeURIComponent(generatedVideoCatalogSlug(request.id)) + "&select=published,metadata&limit=1",
+  );
+  const catalogRow = catalogRows?.[0] ?? null;
+  const catalogMetadata = catalogRow?.published === true && catalogRow.metadata ? catalogRow.metadata : null;
+  const catalogMasterUrl = catalogMetadata
+    ? (typeof catalogMetadata.generatedVideoUrl === "string"
+        ? catalogMetadata.generatedVideoUrl
+        : typeof catalogMetadata.videoUrl === "string" ? catalogMetadata.videoUrl : null)
+    : null;
+  const mediaUrl = resolveSocialVideoMediaUrl({ queuedVideoUrl: videoUrl, catalogVideoUrl: catalogMasterUrl });
+  if (mediaUrl !== videoUrl) {
+    console.info(`[template-video] Queuing the published catalog master for ${request.id}; the newer render stays in the generation audit.`);
+  }
   const key = request.automation_key || request.id;
   const publicPath =
     typeof content.publicPath === "string" && content.publicPath.startsWith("/")
@@ -3690,7 +3710,7 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
         ? `سلسلة أطفال: ${content.seriesTitle} — الموسم ${Number(content.seasonNumber) || 1}، الحلقة ${Number(content.episodeNumber) || 1}. الهدف: ${String(content.learningObjective || "قيمة تربوية")}`
         : "",
     ].filter(Boolean).join("\n\n"),
-    video_url: videoUrl,
+    video_url: mediaUrl,
     target_platforms: queueTargets,
     status: "queued",
     scheduled_at: scheduledAt,
@@ -3776,7 +3796,7 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=representation" },
         body: JSON.stringify({
-          video_url: videoUrl,
+          video_url: mediaUrl,
           target_platforms: desiredTargets,
           status: "queued",
           scheduled_at: await reserveScheduledAt(desiredTargets, existing.id),
@@ -3832,7 +3852,7 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
             method: "PATCH",
             headers: { "Content-Type": "application/json", Prefer: "return=representation" },
             body: JSON.stringify({
-              video_url: videoUrl,
+              video_url: mediaUrl,
               target_platforms: latestDesiredTargets,
               status: "queued",
               scheduled_at: await reserveScheduledAt(latestDesiredTargets, latest.id),
