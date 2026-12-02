@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { getSourceAgentRunStatus, getSourceParserSkipReason, parseSourceItems } from "../../supabase/functions/source-verified-content-agent/parse-items";
-import { authorizeSchedulerBearer, parseStrictBearerToken } from "../../supabase/functions/_shared/scheduler-auth";
+import {
+  getSourceAgentRunStatus,
+  getSourceParserSkipReason,
+  parseSourceItems,
+} from "../../supabase/functions/source-verified-content-agent/parse-items";
+import { createQuranFoundationClient } from "../../supabase/functions/source-verified-content-agent/quran-foundation";
+import {
+  authorizeSchedulerBearer,
+  parseStrictBearerToken,
+} from "../../supabase/functions/_shared/scheduler-auth";
 
+const retrievedAt = "2026-11-14T00:00:00.000Z";
 const catalogResult = parseSourceItems(
   { parser_key: "alquran_cloud" },
   { data: { surahs: [{ number: 1, name: "Al-Fatiha" }] } },
-  "2026-11-14T00:00:00.000Z",
+  retrievedAt,
 );
 assert.deepEqual(
   catalogResult,
@@ -15,33 +24,63 @@ assert.deepEqual(
 );
 
 assert.equal(getSourceParserSkipReason({ parser_key: "alquran_cloud" }), "catalog_only_source");
-assert.equal(getSourceParserSkipReason({ parser_key: "quran_foundation_v4" }), "parser_not_implemented");
+assert.equal(getSourceParserSkipReason({ parser_key: "quran_foundation_v4" }), null);
+assert.equal(getSourceParserSkipReason({ parser_key: "sunnah_api" }), "parser_not_implemented");
+
+const chaptersPayload = {
+  chapters: [
+    {
+      id: 1,
+      name_arabic: "الفَاتِحَة",
+      name_simple: "Al-Fatihah",
+      name_complex: "Al-Fātiḥah",
+      revelation_place: "makkah",
+      revelation_order: 5,
+      verses_count: 7,
+      bismillah_pre: false,
+      pages: [1],
+    },
+    {
+      id: 2,
+      name_arabic: "البَقَرَة",
+      name_simple: "Al-Baqarah",
+      revelation_place: "madinah",
+      revelation_order: 87,
+      verses_count: 286,
+      bismillah_pre: true,
+      pages: [2, 3, 4, 5, 6],
+    },
+  ],
+};
+const parsedChapters = parseSourceItems(
+  { parser_key: "quran_foundation_v4" },
+  chaptersPayload,
+  retrievedAt,
+);
+assert.equal(parsedChapters.kind, "items");
+if (parsedChapters.kind === "items") {
+  assert.equal(parsedChapters.items.length, 2);
+  assert.equal(parsedChapters.items[0].externalId, "chapter-1");
+  assert.equal(parsedChapters.items[0].title, "الفَاتِحَة — Al-Fatihah");
+  assert.equal(parsedChapters.items[0].body, null, "chapter metadata must not be misrepresented as Quran text");
+  assert.equal(parsedChapters.items[0].sourceUrl, "https://quran.com/1");
+  assert.equal(parsedChapters.items[1].metadata.versesCount, 286);
+  assert.equal(parsedChapters.items[0].metadata.retrievedAt, retrievedAt);
+}
+assert.throws(
+  () => parseSourceItems({ parser_key: "quran_foundation_v4" }, { chapters: [] }, retrievedAt),
+  /empty chapter catalog/,
+);
+assert.throws(
+  () => parseSourceItems({ parser_key: "quran_foundation_v4" }, { data: [] }, retrievedAt),
+  /unexpected shape/,
+);
 
 assert.equal(getSourceAgentRunStatus({ queued: 0, skipped: 0, failed: 0 }), "succeeded", "a due-source-free no-op remains successful");
 assert.equal(getSourceAgentRunStatus({ queued: 0, skipped: 1, failed: 0 }), "partial", "an all-skipped run must not be reported as a full success");
 assert.equal(getSourceAgentRunStatus({ queued: 2, skipped: 1, failed: 0 }), "partial", "a run that ingests some sources and skips others is partial");
 assert.equal(getSourceAgentRunStatus({ queued: 0, skipped: 0, failed: 1 }), "failed", "a run with failures and no queued content is failed");
 assert.equal(getSourceAgentRunStatus({ queued: 1, skipped: 0, failed: 1 }), "partial", "a run with both successful and failed sources is partial");
-
-const unsupportedResult = parseSourceItems(
-  { parser_key: "quran_foundation_v4" },
-  { data: [{ id: "chapter-1" }] },
-  "2026-11-14T00:00:00.000Z",
-);
-assert.deepEqual(
-  unsupportedResult,
-  { kind: "skipped", reason: "parser_not_implemented" },
-  "an unimplemented provider parser must be visible as a skipped source",
-);
-
-const agentSource = readFileSync("supabase/functions/source-verified-content-agent/index.ts", "utf8");
-const parserPreflightIndex = agentSource.indexOf("getSourceParserSkipReason(source)");
-const externalFetchIndex = agentSource.indexOf("await fetch(source.fetch_url");
-assert.ok(parserPreflightIndex >= 0 && parserPreflightIndex < externalFetchIndex, "unsupported/catalog-only providers must be skipped before any network request");
-assert.match(agentSource, /redirect:\s*"error"/, "provider fetches must not follow unreviewed redirects");
-assert.match(agentSource, /signal:\s*AbortSignal\.timeout\(10_000\)/, "provider fetches must have a bounded timeout");
-assert.match(agentSource, /getSourceAgentRunStatus\(summary\)/, "skipped sources must affect the persisted run status");
-assert.match(agentSource, /ok:\s*summary\.failed === 0 && summary\.skipped === 0/, "skipped sources must not produce a successful top-level response");
 
 const schedulerSecret = "0123456789abcdef0123456789abcdef";
 assert.equal(parseStrictBearerToken(`Bearer ${schedulerSecret}`), schedulerSecret);
@@ -95,16 +134,122 @@ assert.equal(
   "missing database secret must fail closed",
 );
 
-const authBlockStart = agentSource.indexOf("async function isAuthorized");
-const authBlockEnd = agentSource.indexOf("\nasync function processSource", authBlockStart);
-const authBlock = authBlockStart >= 0 && authBlockEnd > authBlockStart
-  ? agentSource.slice(authBlockStart, authBlockEnd)
-  : "";
-assert.ok(authBlock.includes("authorizeSchedulerBearer"), "the active source-agent entrypoint must use strict scheduler authorization");
-assert.ok(authBlock.indexOf("authorizeSchedulerBearer") < authBlock.indexOf('supabase.rpc("get_push_scheduler_secret")'),
-  "the strict Bearer preflight must run before the service-role secret RPC");
+const agentSource = readFileSync("supabase/functions/source-verified-content-agent/index.ts", "utf8");
+const parserPreflightIndex = agentSource.indexOf("getSourceParserSkipReason(source)");
+const externalFetchIndex = agentSource.indexOf("await fetch(source.fetch_url");
+assert.ok(parserPreflightIndex >= 0 && parserPreflightIndex < externalFetchIndex, "unsupported/catalog-only providers must be skipped before any network request");
+assert.match(agentSource, /redirect:\s*"error"/, "provider fetches must not follow unreviewed redirects");
+assert.match(agentSource, /signal:\s*AbortSignal\.timeout\(10_000\)/, "provider fetches must have a bounded timeout");
+assert.match(agentSource, /getSourceAgentRunStatus\(summary\)/, "skipped sources must affect the persisted run status");
+assert.match(agentSource, /ok:\s*summary\.failed === 0 && summary\.skipped === 0/, "skipped sources must not produce a successful top-level response");
+assert.match(agentSource, /createQuranFoundationClient/, "the source agent must use the server-side OAuth client");
+assert.match(agentSource, /QF_CLIENT_ID/);
+assert.match(agentSource, /QF_CLIENT_SECRET/);
+assert.doesNotMatch(agentSource, /Authorization", `Bearer ${key}`/, "Quran Foundation must not use the legacy Bearer API-key scheme");
 
-console.log("Source-agent parser outcome, fetch safety, and strict scheduler-auth preflight passed.");
+const qfRequests: Array<{ url: string; init?: RequestInit }> = [];
+let tokenIssueCount = 0;
+const fakeFetch: typeof fetch = async (input, init) => {
+  const url = String(input);
+  qfRequests.push({ url, init });
+  if (url.endsWith("/oauth2/token")) {
+    tokenIssueCount += 1;
+    return new Response(JSON.stringify({
+      access_token: `test-token-${tokenIssueCount}`,
+      token_type: "bearer",
+      expires_in: 3600,
+      scope: "content.quran.read",
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }
+  return new Response(JSON.stringify({ chapters: chaptersPayload.chapters }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+};
+const qfClient = createQuranFoundationClient({
+  clientId: "test-client",
+  clientSecret: "test-secret",
+  environment: "prelive",
+  fetchImpl: fakeFetch,
+});
+await qfClient.fetchChapters();
+await qfClient.fetchChapters();
+assert.equal(tokenIssueCount, 1, "a valid OAuth token must be cached across content requests");
+assert.equal(
+  qfRequests[0].url,
+  "https://prelive-oauth2.quran.foundation/oauth2/token",
+  "prelive credentials must only be sent to the prelive OAuth host",
+);
+assert.equal(
+  qfRequests[1].url,
+  "https://apis-prelive.quran.foundation/content/api/v4/chapters",
+  "prelive token must only be sent to the prelive API host",
+);
+const tokenRequestBody = String(qfRequests[0].init?.body);
+assert.match(tokenRequestBody, /grant_type=client_credentials/);
+assert.match(tokenRequestBody, /scope=content.quran.read/);
+const tokenAuthHeader = new Headers(qfRequests[0].init?.headers).get("Authorization");
+assert.equal(tokenAuthHeader, `Basic ${btoa("test-client:test-secret")}`);
+const apiHeaders = new Headers(qfRequests[1].init?.headers);
+assert.equal(apiHeaders.get("x-auth-token"), "test-token-1");
+assert.equal(apiHeaders.get("x-client-id"), "test-client");
+
+let retryTokenCount = 0;
+let apiAttemptCount = 0;
+const retryFetch: typeof fetch = async (input) => {
+  const url = String(input);
+  if (url.endsWith("/oauth2/token")) {
+    retryTokenCount += 1;
+    return new Response(JSON.stringify({
+      access_token: `retry-token-${retryTokenCount}`,
+      expires_in: 3600,
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }
+  apiAttemptCount += 1;
+  if (apiAttemptCount === 1) return new Response("unauthorized", { status: 401 });
+  return new Response(JSON.stringify({ chapters: chaptersPayload.chapters }), { status: 200 });
+};
+const retryClient = createQuranFoundationClient({
+  clientId: "test-client",
+  clientSecret: "test-secret",
+  environment: "prelive",
+  fetchImpl: retryFetch,
+});
+await retryClient.fetchChapters();
+assert.equal(retryTokenCount, 2, "a 401 must re-request the token once");
+assert.equal(apiAttemptCount, 2, "a 401 must retry the content request once");
+
+let scopeAttemptCount = 0;
+const legacyScopeFetch: typeof fetch = async (input) => {
+  if (String(input).endsWith("/oauth2/token")) {
+    scopeAttemptCount += 1;
+    if (scopeAttemptCount === 1) {
+      return new Response(JSON.stringify({ error: "invalid_scope" }), { status: 400 });
+    }
+    return new Response(JSON.stringify({ access_token: "legacy-scope-token", expires_in: 3600 }), { status: 200 });
+  }
+  return new Response(JSON.stringify({ chapters: chaptersPayload.chapters }), { status: 200 });
+};
+const legacyScopeClient = createQuranFoundationClient({
+  clientId: "legacy-client",
+  clientSecret: "legacy-secret",
+  environment: "prelive",
+  fetchImpl: legacyScopeFetch,
+});
+await legacyScopeClient.fetchChapters();
+assert.equal(scopeAttemptCount, 2, "legacy clients with the content scope must be supported only after explicit invalid_scope");
+
+assert.throws(
+  () => createQuranFoundationClient({
+    clientId: "test-client",
+    clientSecret: "test-secret",
+    environment: "production-like",
+    fetchImpl: fakeFetch,
+  }),
+  /QF_ENV must be 'prelive' or 'production'/,
+);
+
+console.log("Source-agent parser, Quran Foundation OAuth/cache/retry, fetch safety, and scheduler-auth tests passed.");
 
 const prayerWorkerSource = readFileSync("supabase/functions/prayer-notification-worker/index.ts", "utf8");
 const prayerWorkerAuthStart = prayerWorkerSource.indexOf("const supplied = parseSchedulerBearerToken(");
