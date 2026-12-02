@@ -168,17 +168,6 @@ async function processSource(source: Source, now: string): Promise<ProcessResult
     };
 
   let payload: unknown;
-  if (source.parser_key === "quran_foundation_v4") {
-    const client = getQuranFoundationClient();
-    if (!client) {
-      return {
-        fetched: 0,
-        queued: 0,
-        skipped: 1,
-        failed: 0,
-        reason: "missing_quran_foundation_credentials",
-      };
-  let payload: unknown;
   let nextPage: number | undefined;
   if (source.parser_key === "quran_foundation_v4") {
     const client = getQuranFoundationClient();
