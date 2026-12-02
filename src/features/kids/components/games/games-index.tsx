@@ -44,7 +44,9 @@ export default function KidsGamesIndex() {
     allCategories: "All categories", duration: "Play time", allDurations: "Any duration", quick: "Up to 5 min", standard: "6–10 min", deep: "11+ min", clear: "Clear filters", showing: "Showing", games: "games",
     noGames: "No game matches these filters.", tryAnother: "Try another selection", suggested: "Recommended",
     notStarted: "Not started", bestScore: "Best score", startNow: "Start now", viewStart: "View goal and start",
-    newForYou: "New for you", customDesign: "Custom design"
+    newForYou: "New for you", customDesign: "Custom design",
+    progressLoading: "Loading your saved results…",
+    progressUnavailable: "Your saved results could not be loaded right now. You can keep playing; your best scores come back when the connection does."
   } : {
     gameWorld: "عالم ذِكر للأطفال", learnPlay: "تعلّم، العب،", nextStep: "واخطُ خطوتك التالية",
     intro: "ألعاب قصيرة وآمنة تساعد الطفل على التركيز والتذكر والإبداع، مع تقدم محفوظ دون مقارنة مع الآخرين.",
@@ -56,7 +58,9 @@ export default function KidsGamesIndex() {
     allCategories: "كل الفئات", duration: "مدة اللعب", allDurations: "أي مدة", quick: "حتى 5 دقائق", standard: "6–10 دقائق", deep: "11 دقيقة فأكثر", clear: "مسح الفلاتر", showing: "تظهر", games: "لعبة",
     noGames: "لم نجد لعبة بهذه الفلاتر.", tryAnother: "جرّب اختياراً آخر", suggested: "مقترحة",
     notStarted: "لم تبدأ بعد", bestScore: "أفضل نتيجة", startNow: "ابدأ الآن", viewStart: "عرض الهدف وابدأ",
-    newForYou: "جديدة عليك", customDesign: "تصميم خاص"
+    newForYou: "جديدة عليك", customDesign: "تصميم خاص",
+    progressLoading: "جارٍ تحميل نتائجك المحفوظة…",
+    progressUnavailable: "تعذر تحميل نتائجك المحفوظة الآن. يمكنك اللعب كالمعتاد، وتعود أفضل نتائجك عند عودة الاتصال."
   };
   const difficultyCopy = isEnglish ? difficultyLabels.en : difficultyLabels.ar;
   const [query, setQuery] = useState("");
@@ -65,6 +69,7 @@ export default function KidsGamesIndex() {
   const [category, setCategory] = useState("all");
   const [duration, setDuration] = useState<DurationFilter>("all");
   const [bestScores, setBestScores] = useState<Record<string, number>>({});
+  const [progressState, setProgressState] = useState<"loading" | "ready" | "unavailable">("loading");
   const definitions = Object.values(GAME_REGISTRY);
   const categories = [...new Set(definitions.map(game => isEnglish ? game.categoryEn : game.category))];
   const recommended = definitions.filter(game => game.recommended);
@@ -72,9 +77,16 @@ export default function KidsGamesIndex() {
   useEffect(() => {
     let active = true;
     fetch("/api/kids/games/progress", { credentials: "include" })
-      .then(response => response.ok ? response.json() as Promise<ProgressResponse> : null)
-      .then(data => { if (active && data?.games) setBestScores(Object.fromEntries(data.games.map(item => [item.gameId, item.bestScore]))); })
-      .catch(() => undefined);
+      .then(response => {
+        if (!response.ok) throw new Error("progress-unavailable");
+        return response.json() as Promise<ProgressResponse>;
+      })
+      .then(data => {
+        if (!active) return;
+        if (data?.games) setBestScores(Object.fromEntries(data.games.map(item => [item.gameId, item.bestScore])));
+        setProgressState("ready");
+      })
+      .catch(() => { if (active) setProgressState("unavailable"); });
     return () => { active = false; };
   }, []);
 
@@ -110,7 +122,7 @@ export default function KidsGamesIndex() {
 
     <section id="recommended" className="scroll-mt-6 space-y-4" aria-labelledby="recommended-heading"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-semibold text-emerald-300">{labels.path}</p><h2 id="recommended-heading" className="break-words text-xl font-bold text-brand-cream sm:text-2xl">{labels.startGame}</h2></div><span className="text-sm text-brand-cream/50">{labels.oneStep}</span></div><div className="grid gap-3 sm:gap-4 lg:grid-cols-3">{recommended.map(game => <RecommendedCard key={game.id} game={game} bestScore={bestScores[game.id] ?? 0} />)}</div></section>
 
-    <section className="space-y-4" aria-labelledby="all-games-heading"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-semibold text-emerald-300">{labels.allGames}</p><h2 id="all-games-heading" className="break-words text-xl font-bold text-brand-cream sm:text-2xl">{labels.choose}</h2></div><p className="text-sm text-brand-cream/60" aria-live="polite">{labels.showing} {filtered.length} {labels.games} {isEnglish ? "of" : "من أصل"} {definitions.length}</p></div><div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-brand-cream/10 bg-black/15 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-4" aria-label={labels.filter}><label className="space-y-1 text-sm text-brand-cream/70">{labels.search}<input value={query} onChange={event => setQuery(event.target.value)} placeholder={labels.searchPlaceholder} className="min-h-11 w-full min-w-0 rounded-xl border border-brand-cream/15 bg-black/20 p-3 text-brand-cream outline-none transition focus:border-brand-gold focus-visible:ring-2 focus-visible:ring-brand-gold" /></label><label className="space-y-1 text-sm text-brand-cream/70">{labels.age}<select value={age} onChange={event => setAge(event.target.value as GameAgeGroup | "all")} className="min-h-11 w-full min-w-0 rounded-xl border border-brand-cream/15 bg-[#102f3a] p-3 text-brand-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold"><option value="all">{labels.allAges}</option>{Object.keys(ageLabels).map(value => <option key={value} value={value}>{ageLabels[value as GameAgeGroup]} {labels.years}</option>)}</select></label><label className="space-y-1 text-sm text-brand-cream/70">{labels.difficulty}<select value={difficulty} onChange={event => setDifficulty(event.target.value as GameDifficulty | "all")} className="w-full rounded-xl border border-brand-cream/15 bg-[#102f3a] p-3 text-brand-cream"><option value="all">{labels.allLevels}</option>{Object.entries(difficultyCopy).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="space-y-1 text-sm text-brand-cream/70">{labels.category}<select value={category} onChange={event => setCategory(event.target.value)} className="w-full rounded-xl border border-brand-cream/15 bg-[#102f3a] p-3 text-brand-cream"><option value="all">{labels.allCategories}</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></label><label className="space-y-1 text-sm text-brand-cream/70">{labels.duration}<select value={duration} onChange={event => setDuration(event.target.value as DurationFilter)} className="w-full rounded-xl border border-brand-cream/15 bg-[#102f3a] p-3 text-brand-cream"><option value="all">{labels.allDurations}</option><option value="quick">{labels.quick}</option><option value="standard">{labels.standard}</option><option value="deep">{labels.deep}</option></select></label></div><div className="flex min-h-6 justify-end">{(query || age !== "all" || difficulty !== "all" || category !== "all" || duration !== "all") && <button type="button" onClick={clearFilters} className="text-sm text-brand-gold underline underline-offset-4">{labels.clear}</button>}</div><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label={labels.allGames}>{filtered.map(game => <GameCard key={game.id} game={game} bestScore={bestScores[game.id] ?? 0} />)}</div>{filtered.length === 0 && <Card className="p-8 text-center text-brand-cream/70">{labels.noGames} <button type="button" onClick={clearFilters} className="text-brand-gold underline underline-offset-4">{labels.tryAnother}</button></Card>}</section>
+    <section className="space-y-4" aria-labelledby="all-games-heading"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-semibold text-emerald-300">{labels.allGames}</p><h2 id="all-games-heading" className="break-words text-xl font-bold text-brand-cream sm:text-2xl">{labels.choose}</h2></div><p className="text-sm text-brand-cream/60" aria-live="polite">{labels.showing} {filtered.length} {labels.games} {isEnglish ? "of" : "من أصل"} {definitions.length}</p></div>{progressState !== "ready" && <p role="status" className="text-xs text-brand-cream/50">{progressState === "loading" ? labels.progressLoading : labels.progressUnavailable}</p>}<div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-brand-cream/10 bg-black/15 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-4" aria-label={labels.filter}><label className="space-y-1 text-sm text-brand-cream/70">{labels.search}<input value={query} onChange={event => setQuery(event.target.value)} placeholder={labels.searchPlaceholder} className="min-h-11 w-full min-w-0 rounded-xl border border-brand-cream/15 bg-black/20 p-3 text-brand-cream outline-none transition focus:border-brand-gold focus-visible:ring-2 focus-visible:ring-brand-gold" /></label><label className="space-y-1 text-sm text-brand-cream/70">{labels.age}<select value={age} onChange={event => setAge(event.target.value as GameAgeGroup | "all")} className="min-h-11 w-full min-w-0 rounded-xl border border-brand-cream/15 bg-[#102f3a] p-3 text-brand-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold"><option value="all">{labels.allAges}</option>{Object.keys(ageLabels).map(value => <option key={value} value={value}>{ageLabels[value as GameAgeGroup]} {labels.years}</option>)}</select></label><label className="space-y-1 text-sm text-brand-cream/70">{labels.difficulty}<select value={difficulty} onChange={event => setDifficulty(event.target.value as GameDifficulty | "all")} className="w-full rounded-xl border border-brand-cream/15 bg-[#102f3a] p-3 text-brand-cream"><option value="all">{labels.allLevels}</option>{Object.entries(difficultyCopy).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="space-y-1 text-sm text-brand-cream/70">{labels.category}<select value={category} onChange={event => setCategory(event.target.value)} className="w-full rounded-xl border border-brand-cream/15 bg-[#102f3a] p-3 text-brand-cream"><option value="all">{labels.allCategories}</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></label><label className="space-y-1 text-sm text-brand-cream/70">{labels.duration}<select value={duration} onChange={event => setDuration(event.target.value as DurationFilter)} className="w-full rounded-xl border border-brand-cream/15 bg-[#102f3a] p-3 text-brand-cream"><option value="all">{labels.allDurations}</option><option value="quick">{labels.quick}</option><option value="standard">{labels.standard}</option><option value="deep">{labels.deep}</option></select></label></div><div className="flex min-h-6 justify-end">{(query || age !== "all" || difficulty !== "all" || category !== "all" || duration !== "all") && <button type="button" onClick={clearFilters} className="text-sm text-brand-gold underline underline-offset-4">{labels.clear}</button>}</div><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label={labels.allGames}>{filtered.map(game => <GameCard key={game.id} game={game} bestScore={bestScores[game.id] ?? 0} />)}</div>{filtered.length === 0 && <Card className="p-8 text-center text-brand-cream/70">{labels.noGames} <button type="button" onClick={clearFilters} className="text-brand-gold underline underline-offset-4">{labels.tryAnother}</button></Card>}</section>
   </Container>;
 }
 
