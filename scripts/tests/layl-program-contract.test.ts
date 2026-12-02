@@ -88,7 +88,11 @@ assert.ok(worker.includes("overlay=0:0:format=auto"), "the renderer must composi
 assert.ok(worker.includes("content.visualBackground"), "the renderer must select the background from the active episode's topic");
 
 assert.ok(worker.includes('if (!isTemplatePreview && !isLaylProgram && !isHadyProgram && !isProphetStoryRequest) aiPlan = await generateAiVideoPlan(request, signal);'), "fixed Layl and Hady scripts and source-locked Prophet stories must not call Gemini for script planning");
-assert.ok(worker.includes('      !isLaylProgram &&\n      !isHadyProgram &&\n      !isProphetStoryRequest &&\n      (!boundTemplate || (Boolean(preferredClipId) && clipLibraryEnabled)) &&'), "Layl and Hady use branded local renderers and Prophet scenes remain source-locked, without external AI scene generation");
+// User 47225231 changed the render policy for these four shows: provider visuals
+// are now wanted for Layl, Hadi, the clay prophet stories and the promo videos,
+// while script planning still never calls Gemini for the fixed programs.
+assert.ok(worker.includes('(generativeVisualProgram\n        ? canUseAiProvider || (clipLibraryEnabled && Boolean(preferredClipId))\n        : (!boundTemplate || (Boolean(preferredClipId) && clipLibraryEnabled))) &&'), "Layl, Hadi, clay prophet stories and promo videos may use a configured provider, while other requests keep the template-bound rule");
+assert.ok(worker.includes('const generativeVisualProgram =\n    isLaylProgram ||\n    isHadyProgram ||\n    isProphetStoryRequest ||\n    request.content?.workflow === "promo-campaign";'), "the provider allowance must name exactly the four requested show types");
 assert.ok(worker.includes('!["quran", "hadith", "dua", "adhkar"].includes(String(request.category)) &&'), "sacred-text categories must never receive generative AI backgrounds");
 
 const voice = readFileSync("scripts/generate-arabic-voice.py", "utf8");
