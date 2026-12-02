@@ -114,7 +114,30 @@ function median(values: readonly number[]): number {
 export type TextArtifactFinding = { score: number; runCount: number };
 
 /** Returns the strongest lettering band in one frame, or null when nothing looks like lettering. */
-export function analyzeFrameForTextArtifacts(frame: TextArtifactFrame): TextArtifactFinding | null {
+/**
+ * A row band the caller has already accounted for, as fractions of the frame height. The
+ * renderer draws its own captions into a band it computes from the composition profile, so a
+ * caller that knows that band can have the screen ignore it while every other pixel is still
+ * screened exactly as before.
+ */
+export type ExcludedBand = { topRatio: number; bottomRatio: number };
+
+function bandIsExcluded(
+  topRow: number,
+  bottomRow: number,
+  height: number,
+  excluded: readonly ExcludedBand[] | undefined,
+): boolean {
+  if (!excluded || excluded.length === 0) return false;
+  const top = topRow / height;
+  const bottom = bottomRow / height;
+  return excluded.some((band) => top >= band.topRatio - 1e-9 && bottom <= band.bottomRatio + 1e-9);
+}
+
+export function analyzeFrameForTextArtifacts(
+  frame: TextArtifactFrame,
+  options: { excludedBands?: readonly ExcludedBand[] } = {},
+): TextArtifactFinding | null {
   if (!frameIsValid(frame)) return null;
   const { width, height } = frame;
   const rows = measureRows(frame);
@@ -131,8 +154,11 @@ export function analyzeFrameForTextArtifacts(frame: TextArtifactFrame): TextArti
     if (bandStart < 0) continue;
     const bandRows = rows.slice(bandStart, y);
     const bandHeight = bandRows.length;
+    const bandTop = bandStart;
     bandStart = -1;
     if (bandHeight < LIMITS.minBandRows || bandHeight > maxBandRows) continue;
+    // Our own caption band is not footage: skip it, and only it.
+    if (bandIsExcluded(bandTop, bandTop + bandHeight, height, options.excludedBands)) continue;
     const bandDensity = bandRows.reduce((sum, row) => sum + row.edgeCount, 0) / bandHeight;
     if (bandDensity < Math.max(rowThreshold, frameRowDensity * LIMITS.bandContrastFactor)) continue;
     const medianRunLength = median(bandRows.map((row) => row.medianRunLength));
@@ -153,7 +179,7 @@ export function scoreFrameForTextArtifacts(frame: TextArtifactFrame): number {
 /** Screens sampled frames and fails closed with a reason a reviewer can act on. */
 export function detectBurnedInText(
   frames: readonly TextArtifactFrame[],
-  options: { mode?: TextArtifactMode } = {},
+  options: { mode?: TextArtifactMode; excludedBands?: readonly ExcludedBand[] } = {},
 ): TextArtifactReport {
   const mode: TextArtifactMode = options.mode ?? "provider";
   const valid = frames.filter(frameIsValid);
@@ -175,7 +201,7 @@ export function detectBurnedInText(
   let worstScore = 0;
   let worstRunCount = 0;
   for (const frame of valid) {
-    const finding = analyzeFrameForTextArtifacts(frame);
+    const finding = analyzeFrameForTextArtifacts(frame, { excludedBands: options.excludedBands });
     if (!finding) continue;
     framesWithText += 1;
     if (finding.score > worstScore) {

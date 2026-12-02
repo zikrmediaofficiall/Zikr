@@ -275,6 +275,28 @@ function captionWeight(page: string): number {
  * Estimates page-level caption cues from spoken text length and punctuation.
  * This is a duration-aware pacing fallback, not forced word-level alignment.
  */
+/**
+ * The band this composition draws its captions into, as fractions of the frame height.
+ *
+ * Captions are centred on `bodyAnchorY` (\an5) and take up to `linesPerPage` lines at
+ * `bodyFontSize`, so the band is that block plus a small outline margin. The burned-in text
+ * screen uses it to ignore our own caption layer on renders whose captions are intentional,
+ * while every other pixel keeps being screened.
+ */
+export function resolveCaptionBandRatio(
+  composition: Pick<VideoCompositionProfile, "bodyAnchorY" | "bodyFontSize" | "linesPerPage" | "height">,
+): { topRatio: number; bottomRatio: number } {
+  const height = Math.max(1, composition.height);
+  const anchor = composition.bodyAnchorY / height;
+  const lineHeight = composition.bodyFontSize * 1.35;
+  const blockRatio = (composition.linesPerPage * lineHeight) / height;
+  const padding = 0.015;
+  const half = blockRatio / 2 + padding;
+  const topRatio = Math.max(0, anchor - half);
+  const bottomRatio = Math.min(1, anchor + half);
+  return { topRatio, bottomRatio };
+}
+
 export function planCaptionTimings(
   pages: string[],
   audioDuration: number,

@@ -67,7 +67,7 @@ import { bindRenderAssetsToContent, renderAssetKeyFromTemplatePath, resolveRende
 import { generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
 import { AI_VISUAL_POLICY_VERSION, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
-import { detectBurnedInText, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
+import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -91,7 +91,7 @@ import {
 } from "../../src/features/videos/services/video-frame-diversity";
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
-import { paginateCaptionText, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
+import { paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
 import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
@@ -749,6 +749,7 @@ async function createVideoTechnicalQaSnapshot(
   tempDirectory: string,
   signal?: AbortSignal,
   visualMode: TextArtifactMode = "provider",
+  excludedTextBands?: readonly ExcludedBand[],
 ): Promise<QaSnapshot> {
   throwIfVideoLeaseAborted(signal);
   const [probe, fileStats] = await Promise.all([probeMedia(videoPath, signal), stat(videoPath)]);
@@ -844,7 +845,7 @@ async function createVideoTechnicalQaSnapshot(
     if (rawText.byteLength !== 96 * 54) continue;
     textFrames.push({ timeSeconds: timestamp, width: 96, height: 54, pixels: Array.from(rawText) });
   }
-  const textReport = detectBurnedInText(textFrames, { mode: visualMode });
+  const textReport = detectBurnedInText(textFrames, { mode: visualMode, excludedBands: excludedTextBands });
   if (!textReport.passed) {
     throw new Error("P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "));
   }
@@ -2973,12 +2974,17 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     }
     // Generated provider or clip-library footage can genuinely carry burned-in
     // captions; a project template background cannot, so its findings are warnings.
+    // Layl draws its own captions into a band this composition computes. That band is our
+    // layer, not footage, so the burned-in text screen ignores exactly it and nothing else.
+    // Every other render keeps the full provider screen with no exclusion.
+    const captionBand = isLaylProgram ? resolveCaptionBandRatio(composition) : null;
     const videoTechnicalQa = await createVideoTechnicalQaSnapshot(
       outputPath,
       request.id,
       temp,
       signal,
       aiVideoPath ? "provider" : "template",
+      captionBand ? [captionBand] : undefined,
     );
     request.content = {
       ...request.content,
