@@ -27,15 +27,14 @@ let freeZeroGpuQuotaExhausted = false;
 
 function configuredSpace(variant: HuggingFaceVariant) {
   const value = variant === "ltx_fast" ? process.env.HF_LTX_FAST_SPACE : process.env.HF_WAN_SPACE;
-  const defaultVariant = variant === "ltx_fast" ? "ltx_fast" : "wan2_2_fast";
-  return value?.trim() || DEFAULT_SPACES[defaultVariant];
+  return value?.trim() || DEFAULT_SPACES[variant];
 }
 
 function configuredEnabled(variant: HuggingFaceVariant) {
   return (
-    (variant === "wan2_2_fast"
-      ? process.env.HF_WAN_VIDEO_ENABLED
-      : process.env.HF_LTX_FAST_VIDEO_ENABLED)?.toLowerCase() === "true"
+    (variant === "ltx_fast"
+      ? process.env.HF_LTX_FAST_VIDEO_ENABLED
+      : process.env.HF_WAN_VIDEO_ENABLED)?.toLowerCase() === "true"
   );
 }
 
@@ -101,7 +100,7 @@ export class HuggingFaceSpaceVideoProvider implements VideoProvider {
     options?: { name?: VideoProviderName; space?: string; enabled?: boolean },
   ) {
     this.variant = variant;
-    this.name = options?.name ?? (variant === "wan2_2_fast" ? "hf_wan" : "hf_ltx_fast");
+    this.name = options?.name ?? (variant === "ltx_fast" ? "hf_ltx_fast" : "hf_wan");
     this.customSpace = options?.space;
     this.explicitlyEnabled = options?.enabled ?? false;
   }
@@ -141,7 +140,7 @@ export class HuggingFaceSpaceVideoProvider implements VideoProvider {
       }
 
       const space = this.customSpace || configuredSpace(this.variant);
-      const defaultSpace = this.variant === "ltx_fast" ? DEFAULT_SPACES.ltx_fast : DEFAULT_SPACES.wan2_2_fast;
+      const defaultSpace = DEFAULT_SPACES[this.variant];
       const publicSpace = Boolean(this.customSpace) || space !== defaultSpace;
       const args = [
         "scripts/jobs/hf-space-video.py",
