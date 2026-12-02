@@ -406,8 +406,14 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          SUPABASE_REGION: eu-west-2
         run: |
           set -euo pipefail
+          # Runners have no IPv6 route, so the direct db.<ref> endpoint refuses the
+          # connection on its AAAA address. The pooler is IPv4 and takes the same
+          # credentials under the project-qualified user.
+          SUPABASE_DB_URL="$(python3 scripts/supabase-pooler-url.py)"
+          export SUPABASE_DB_URL
           python3 scripts/verify-supabase-db-url.py
           supabase db push --db-url "${SUPABASE_DB_URL}" --yes
 
@@ -416,7 +422,12 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
-        run: bash scripts/restore-quran-tafsir.sh
+          SUPABASE_REGION: eu-west-2
+        run: |
+          set -euo pipefail
+          SUPABASE_DB_URL="$(python3 scripts/supabase-pooler-url.py)"
+          export SUPABASE_DB_URL
+          bash scripts/restore-quran-tafsir.sh
 
       - name: Verify production schema after migration
         env:
