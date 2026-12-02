@@ -223,6 +223,50 @@ const legacyBearerHeader = agentSource.indexOf('headers.set("Authorization", `Be
 assert.ok(quranFoundationBranch >= 0 && genericProviderBranch > quranFoundationBranch && legacyBearerHeader > genericProviderBranch,
   "the legacy Bearer API-key scheme must remain outside the Quran Foundation OAuth branch");
 
+const scopedRequests: Array<{ url: string; init?: RequestInit }> = [];
+const scopedFetch: typeof fetch = async (input, init) => {
+  const url = String(input);
+  scopedRequests.push({ url, init });
+  if (url.endsWith("/oauth2/token")) {
+    const scope = new URLSearchParams(String(init?.body ?? "")).get("scope");
+    return new Response(JSON.stringify({
+      access_token: `scoped-token-${scope}`,
+      expires_in: 3600,
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }
+  if (url.includes("/resources/tafsirs")) {
+    return new Response(JSON.stringify({ tafsirs: [{ id: 151, name: "Tafsir al-Muyassar", slug: "ar-tafsir-al-muyassar" }] }), { status: 200 });
+  }
+  if (url.includes("/tafsirs/151/by_chapter/1")) {
+    return new Response(JSON.stringify({ tafsirs: [{ id: 1, verse_key: "1:1", text: "test tafsir" }] }), { status: 200 });
+  }
+  if (url.includes("/verses/by_chapter/1")) {
+    return new Response(JSON.stringify({ verses: [{ id: 1, chapter_id: 1, verse_number: 1, verse_key: "1:1", text_uthmani: "بِسْمِ اللَّهِ" }] }), { status: 200 });
+  }
+  return new Response(JSON.stringify({ chapters: chaptersPayload.chapters }), { status: 200 });
+};
+const scopedClient = createQuranFoundationClient({
+  clientId: "test-client",
+  clientSecret: "test-secret",
+  environment: "production",
+  fetchImpl: scopedFetch,
+});
+await scopedClient.fetchVersesByChapter(1, 1, 50);
+await scopedClient.fetchTafsirResources("ar");
+await scopedClient.fetchTafsirsByChapter(151, 1, 1, 50);
+const scopedTokenBodies = scopedRequests
+  .filter(request => request.url.endsWith("/oauth2/token"))
+  .map(request => String(request.init?.body));
+assert.ok(scopedTokenBodies.some(body => body.includes("scope=content.quran.read")));
+assert.ok(scopedTokenBodies.some(body => body.includes("scope=content.tafsirs.read")));
+assert.equal(scopedRequests.filter(request => request.url.endsWith("/oauth2/token")).length, 2,
+  "Quran and tafsir should each cache a token for their own scope");
+assert.ok(scopedRequests.some(request => request.url.includes("/content/api/v4/verses/by_chapter/1")));
+assert.ok(scopedRequests.some(request => request.url.includes("/content/api/v4/resources/tafsirs?language=ar")));
+assert.ok(scopedRequests.some(request => request.url.includes("/content/api/v4/tafsirs/151/by_chapter/1")));
+assert.throws(() => scopedClient.fetchVersesByChapter(115), /between 1 and 114/);
+assert.throws(() => scopedClient.fetchTafsirsByChapter(151, 1, 1, 51), /between 1 and 50/);
+
 const qfRequests: Array<{ url: string; init?: RequestInit }> = [];
 let tokenIssueCount = 0;
 const fakeFetch: typeof fetch = async (input, init) => {
