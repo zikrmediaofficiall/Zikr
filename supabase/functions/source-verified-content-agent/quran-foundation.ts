@@ -15,6 +15,8 @@ type CachedToken = {
   expiresAt: number;
 };
 
+type ContentScope = "content.quran.read" | "content.tafsirs.read";
+
 const ENVIRONMENT_URLS = {
   prelive: {
     auth: "https://prelive-oauth2.quran.foundation",
@@ -38,30 +40,25 @@ function getProviderErrorType(payload: unknown): string | null {
 
 /**
  * Server-only Quran Foundation Content API client.
- *
- * Client Credentials tokens are cached until 30 seconds before expiry. A
- * single in-flight promise prevents concurrent invocations from requesting
- * duplicate tokens. A 401 clears the cache and retries the content request
- * once, matching Quran Foundation's documented token lifecycle.
+ * Keeps distinct scope tokens for Quran text and tafsir resources. Existing
+ * credentials approved for the legacy "content" parent scope are supported
+ * only when the requested granular scope is explicitly rejected as invalid.
  */
 export function createQuranFoundationClient(options: QuranFoundationClientOptions) {
   const environment = (options.environment ?? "prelive") as QuranFoundationEnvironment;
   const urls = ENVIRONMENT_URLS[environment];
-  if (!urls) {
-    throw new Error("QF_ENV must be 'prelive' or 'production'.");
-  }
+  if (!urls) throw new Error("QF_ENV must be 'prelive' or 'production'.");
   if (!options.clientId || !options.clientSecret) {
     throw new Error("Quran Foundation credentials are not configured.");
   }
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? Date.now;
-  let cachedToken: CachedToken | null = null;
-  let inFlightToken: Promise<string> | null = null;
+  const cachedTokens = new Map<ContentScope, CachedToken>();
+  const inFlightTokens = new Map<ContentScope, Promise<string>>();
 
-  async function requestToken(): Promise<string> {
-    const basicCredentials = btoa(`${options.clientId}:${options.clientSecret}`);
-    const scopes = ["content.quran.read", "content"];
+  async function requestToken(scope: ContentScope): Promise<string> {
+    const scopes = [scope, "content"];
     let lastStatus = 0;
     let lastErrorType: string | null = null;
 
@@ -69,7 +66,7 @@ export function createQuranFoundationClient(options: QuranFoundationClientOption
       const response = await fetchImpl(`${urls.auth}/oauth2/token`, {
         method: "POST",
         headers: {
-          Authorization: `Basic ${basicCredentials}`,
+          Authorization: `Basic ${btoa(`${options.clientId}:${options.clientSecret}`)}`,
           "Content-Type": "application/x-www-form-urlencoded",
           Accept: "application/json",
         },
@@ -85,34 +82,29 @@ export function createQuranFoundationClient(options: QuranFoundationClientOption
       if (!response.ok) {
         lastStatus = response.status;
         lastErrorType = getProviderErrorType(payload);
-        const invalidScope =
-          response.status === 400 &&
-          (lastErrorType === "invalid_scope" ||
-            (isRecord(payload) &&
-              typeof payload.message === "string" &&
-              payload.message.toLowerCase().includes("invalid_scope")));
+        const invalidScope = response.status === 400 && (
+          lastErrorType === "invalid_scope" ||
+          (isRecord(payload) && typeof payload.message === "string" &&
+            payload.message.toLowerCase().includes("invalid_scope"))
+        );
         if (index === 0 && invalidScope) continue;
         throw new Error(
           `Quran Foundation token request failed (HTTP ${response.status}${lastErrorType ? `, ${lastErrorType}` : ""}).`,
         );
       }
 
-      if (
-        !isRecord(payload) ||
-        typeof payload.access_token !== "string" ||
-        !payload.access_token ||
-        typeof payload.expires_in !== "number" ||
-        !Number.isFinite(payload.expires_in) ||
-        payload.expires_in <= 0
-      ) {
+      if (!isRecord(payload) ||
+          typeof payload.access_token !== "string" || !payload.access_token ||
+          typeof payload.expires_in !== "number" || !Number.isFinite(payload.expires_in) ||
+          payload.expires_in <= 0) {
         throw new Error("Quran Foundation returned an invalid token response.");
       }
-
-      cachedToken = {
+      const token = {
         value: payload.access_token,
         expiresAt: now() + payload.expires_in * 1000,
       };
-      return cachedToken.value;
+      cachedTokens.set(scope, token);
+      return token.value;
     }
 
     throw new Error(
@@ -120,23 +112,22 @@ export function createQuranFoundationClient(options: QuranFoundationClientOption
     );
   }
 
-  async function getAccessToken(): Promise<string> {
-    if (cachedToken && now() < cachedToken.expiresAt - 30_000) {
-      return cachedToken.value;
+  async function getAccessToken(scope: ContentScope): Promise<string> {
+    const cached = cachedTokens.get(scope);
+    if (cached && now() < cached.expiresAt - 30_000) return cached.value;
+
+    let inFlight = inFlightTokens.get(scope);
+    if (!inFlight) {
+      inFlight = requestToken(scope).finally(() => inFlightTokens.delete(scope));
+      inFlightTokens.set(scope, inFlight);
     }
-    if (!inFlightToken) {
-      inFlightToken = requestToken().finally(() => {
-        inFlightToken = null;
-      });
-    }
-    return inFlightToken;
+    return inFlight;
   }
 
-  async function fetchChapters(): Promise<unknown> {
-    const url = `${urls.api}/content/api/v4/chapters`;
+  async function requestJson(path: string, scope: ContentScope): Promise<unknown> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const token = await getAccessToken();
-      const response = await fetchImpl(url, {
+      const token = await getAccessToken(scope);
+      const response = await fetchImpl(`${urls.api}/content/api/v4${path}`, {
         method: "GET",
         headers: {
           Accept: "application/json",
@@ -148,16 +139,75 @@ export function createQuranFoundationClient(options: QuranFoundationClientOption
       });
 
       if (response.status === 401 && attempt === 0) {
-        cachedToken = null;
+        cachedTokens.delete(scope);
         continue;
       }
       if (!response.ok) {
-        throw new Error(`Quran Foundation chapters request failed (HTTP ${response.status}).`);
+        throw new Error(`Quran Foundation content request failed (HTTP ${response.status}).`);
       }
       return await response.json();
     }
-    throw new Error("Quran Foundation chapters request remained unauthorized after one retry.");
+    throw new Error("Quran Foundation request remained unauthorized after one retry.");
   }
 
-  return { fetchChapters };
+  function pageQuery(page: number, perPage: number): string {
+    if (!Number.isInteger(page) || page < 1) throw new Error("page must be a positive integer.");
+    if (!Number.isInteger(perPage) || perPage < 1 || perPage > 50) {
+      throw new Error("perPage must be between 1 and 50.");
+    }
+    return new URLSearchParams({ page: String(page), per_page: String(perPage) }).toString();
+  }
+
+  async function fetchChapters(): Promise<unknown> {
+    return requestJson("/chapters", "content.quran.read");
+  }
+
+  async function fetchVersesByChapter(
+    chapterNumber: number,
+    page = 1,
+    perPage = 50,
+  ): Promise<unknown> {
+    if (!Number.isInteger(chapterNumber) || chapterNumber < 1 || chapterNumber > 114) {
+      throw new Error("chapterNumber must be between 1 and 114.");
+    }
+    const query = new URLSearchParams({
+      language: "ar",
+      words: "false",
+      fields: "text_uthmani",
+      ...Object.fromEntries(new URLSearchParams(pageQuery(page, perPage))),
+    });
+    return requestJson(`/verses/by_chapter/${chapterNumber}?${query}`, "content.quran.read");
+  }
+
+  async function fetchTafsirResources(language = "ar"): Promise<unknown> {
+    if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/.test(language)) {
+      throw new Error("language must be a valid language code.");
+    }
+    const query = new URLSearchParams({ language });
+    return requestJson(`/resources/tafsirs?${query}`, "content.tafsirs.read");
+  }
+
+  async function fetchTafsirsByChapter(
+    resourceId: number,
+    chapterNumber: number,
+    page = 1,
+    perPage = 50,
+  ): Promise<unknown> {
+    if (!Number.isInteger(resourceId) || resourceId < 1) {
+      throw new Error("resourceId must be a positive integer.");
+    }
+    if (!Number.isInteger(chapterNumber) || chapterNumber < 1 || chapterNumber > 114) {
+      throw new Error("chapterNumber must be between 1 and 114.");
+    }
+    const query = new URLSearchParams({
+      fields: "chapter_id,verse_number,verse_key,resource_name,language_name,id",
+      ...Object.fromEntries(new URLSearchParams(pageQuery(page, perPage))),
+    });
+    return requestJson(
+      `/tafsirs/${resourceId}/by_chapter/${chapterNumber}?${query}`,
+      "content.tafsirs.read",
+    );
+  }
+
+  return { fetchChapters, fetchVersesByChapter, fetchTafsirResources, fetchTafsirsByChapter };
 }
