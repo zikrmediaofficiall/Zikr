@@ -1,3 +1,7 @@
+import { Container } from '@/components/ui/container';
+import { groupRelated, typeLabel } from '@/features/relations/services/relations';
+import type { RelatedItem } from '@/features/relations/types';
+import type { Locale } from '@/lib/i18n';
 import Link from "next/link";
 import {
   getRelatedContent,
@@ -75,5 +79,60 @@ export async function RelatedContent({ type, slug, isEnglish }: RelatedContentPr
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** Relation-layer list used by the ayah and hadith pages. */
+type RelationListProps = {
+  items: readonly RelatedItem[];
+  locale?: Locale;
+  title?: string;
+  className?: string;
+};
+
+function RelationList({ items, locale = 'ar', title, className }: RelationListProps) {
+  const groups = groupRelated(items);
+  if (groups.length === 0) return null;
+  const isEnglish = locale === 'en';
+  const heading = title ?? (isEnglish ? 'Related content' : 'محتوى ذو صلة');
+
+  return (
+    <section className={className ?? 'space-y-6'} aria-labelledby='related-content-heading'>
+      <h2 id='related-content-heading' className='text-2xl font-bold text-brand-gold'>
+        {heading}
+      </h2>
+      {groups.map((group) => (
+        <div key={group.type} className='space-y-3'>
+          <h3 className='text-sm font-semibold uppercase tracking-wide text-muted-foreground'>
+            {typeLabel(group.type, locale)}
+          </h3>
+          <ul className='grid gap-3 sm:grid-cols-2'>
+            {group.items.map((item) => (
+              <li key={`${item.type}:${item.id}`}>
+                <Link
+                  href={item.href}
+                  className='block rounded-xl border border-border/60 bg-card/60 p-4 transition-colors hover:border-brand-gold/60'
+                >
+                  <span className='block font-semibold text-foreground'>{item.title}</span>
+                  {item.subtitle ? (
+                    <span className='mt-1 block text-sm text-muted-foreground'>{item.subtitle}</span>
+                  ) : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Wraps the relation list so pages keep a consistent container and spacing. */
+export function RelatedContentSection(props: RelationListProps) {
+  if (props.items.length === 0) return null;
+  return (
+    <Container className='pb-16'>
+      <RelationList {...props} />
+    </Container>
   );
 }

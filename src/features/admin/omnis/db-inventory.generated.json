@@ -1,5 +1,5 @@
 {
- "migrationCount": 494,
+ "migrationCount": 495,
  "latestMigration": "20261203030000_kids_catalog_age_bounds_and_game_metadata",
  "tables": [
   {
@@ -202,7 +202,7 @@
    "table": "content_relations",
    "createdIn": "20261202120000",
    "rls": true,
-   "policies": 1,
+   "policies": 3,
    "dropped": false
   },
   {
@@ -266,6 +266,27 @@
    "createdIn": "20260530000100",
    "rls": true,
    "policies": 9,
+   "dropped": false
+  },
+  {
+   "table": "islamic_occasion_content",
+   "createdIn": "20261202120000",
+   "rls": true,
+   "policies": 2,
+   "dropped": false
+  },
+  {
+   "table": "islamic_occasion_occurrences",
+   "createdIn": "20261202120000",
+   "rls": true,
+   "policies": 2,
+   "dropped": false
+  },
+  {
+   "table": "islamic_occasions",
+   "createdIn": "20261202120000",
+   "rls": true,
+   "policies": 2,
    "dropped": false
   },
   {
@@ -341,6 +362,13 @@
   {
    "table": "occasion_reminders",
    "createdIn": "20261202140000",
+   "rls": true,
+   "policies": 1,
+   "dropped": false
+  },
+  {
+   "table": "occasion_video_batches",
+   "createdIn": "20261202120000",
    "rls": true,
    "policies": 1,
    "dropped": false
@@ -637,6 +665,13 @@
    "createdIn": "20260610000013",
    "rls": true,
    "policies": 14,
+   "dropped": false
+  },
+  {
+   "table": "user_occasion_reminders",
+   "createdIn": "20261202120000",
+   "rls": true,
+   "policies": 1,
    "dropped": false
   },
   {
