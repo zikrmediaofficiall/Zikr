@@ -68,5 +68,8 @@ assert.ok(!contentPage.includes("content.length : \"غير متاح\"") && !cont
 assert.ok(library.includes(".in('review_status', ['editorial_review', 'scholarly_review'])"), "Library review counter must be an exact count, not a sample tally");
 assert.ok(library.includes("أحدث 100 مادة تحديثًا"), "Library table must disclose the 100-row sample");
 assert.ok(library.includes("libraryTotalResult.count ?? 0 : 'غير متاح'"), "Library total card must read the exact inventory count, not the sample size");
+const omnisPipeline = read("src/app/admin/omnis/video-pipeline/page.tsx");
+assert.ok(omnisPipeline.includes('supabaseServerAdminCount("video_generation_requests")'), "OMNIS pipeline must read the exact request total");
+assert.ok(omnisPipeline.includes("من أصل"), "OMNIS pipeline must show the exact total next to the sample summary");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
