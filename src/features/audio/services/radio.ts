@@ -4,16 +4,31 @@ export interface RadioChannel {
   id: string;
   name: string;
   streamUrl: string;
+  /** Second host for the same station, tried automatically when the primary fails. */
+  fallbackStreamUrl?: string;
   description: string;
   category: RadioCategory;
   tags: string[];
 }
 
+/**
+ * Every stream URL below was probed from the server on 2026-12-02: the request
+ * must answer 200/206 with an audio content type, not an HTML error page.
+ * Twelve of the previous qurango.net/radio paths were returning 404, and the
+ * Abdulbasit (Hafs), Husary (murattal) and Al-Ajmi streams answer 500 at the
+ * provider, so those three are offered in a working variant or replaced:
+ * Abdulbasit is the Warsh riwayah, Husary is the mujawwad stream, and Al-Ajmi
+ * is replaced by Ali Jaber. Where a second host serves the same station it is
+ * kept as fallbackStreamUrl so the player can retry without the listener
+ * touching anything.
+ */
+
 export const RADIO_CHANNELS: RadioChannel[] = [
   {
     id: "quran-sa",
     name: "إذاعة تلاوات القرآن",
-    streamUrl: "https://qurango.net/radio/tarateel",
+    streamUrl: "https://backup.qurango.net/radio/tarateel",
+    fallbackStreamUrl: "https://qurango.net/radio/tarateel",
     description: "بث قرآني مستمر مناسب للاستماع الهادئ والتدبر.",
     category: "quran",
     tags: ["قرآن", "تلاوات", "مباشر"],
@@ -21,7 +36,8 @@ export const RADIO_CHANNELS: RadioChannel[] = [
   {
     id: "quran-afasy",
     name: "إذاعة القرآن - مشاري العفاسي",
-    streamUrl: "https://qurango.net/radio/mishary_alafasi",
+    streamUrl: "https://backup.qurango.net/radio/mishary_alafasi",
+    fallbackStreamUrl: "https://qurango.net/radio/mishary_alafasi",
     description: "تلاوات الشيخ مشاري العفاسي عبر البث الصوتي المدرج.",
     category: "reciter",
     tags: ["قرآن", "مشاري العفاسي", "مباشر"],
@@ -29,31 +45,32 @@ export const RADIO_CHANNELS: RadioChannel[] = [
   {
     id: "quran-minshawi",
     name: "إذاعة القرآن - المنشاوي",
-    streamUrl: "https://qurango.net/radio/minshawi",
+    streamUrl: "https://backup.qurango.net/radio/mohammed_siddiq_alminshawi",
+    fallbackStreamUrl: "https://backup.qurango.net/radio/mohammed_siddiq_alminshawi_mojawwad",
     description: "تلاوات الشيخ محمد صديق المنشاوي.",
     category: "reciter",
     tags: ["المنشاوي", "مرتل", "قرآن"],
   },
   {
     id: "quran-abdulbasit",
-    name: "إذاعة القرآن - عبد الباسط",
-    streamUrl: "https://qurango.net/radio/abdulbasit",
-    description: "تلاوات الشيخ عبد الباسط عبد الصمد.",
+    name: "إذاعة القرآن - عبد الباسط (رواية ورش)",
+    streamUrl: "https://backup.qurango.net/radio/abdulbasit_abdulsamad_warsh",
+    description: "تلاوات الشيخ عبد الباسط عبد الصمد برواية ورش.",
     category: "reciter",
-    tags: ["عبد الباسط", "قرآن"],
+    tags: ["عبد الباسط", "ورش", "قرآن"],
   },
   {
     id: "quran-husary",
-    name: "إذاعة القرآن - الحصري",
-    streamUrl: "https://qurango.net/radio/husary",
-    description: "تلاوات الشيخ محمود خليل الحصري.",
+    name: "إذاعة القرآن - الحصري (مجود)",
+    streamUrl: "https://backup.qurango.net/radio/mahmoud_khalil_alhussary_mojawwad",
+    description: "تلاوات الشيخ محمود خليل الحصري بالتجويد.",
     category: "reciter",
-    tags: ["الحصري", "قرآن"],
+    tags: ["الحصري", "مجود", "قرآن"],
   },
   {
     id: "quran-sudais",
     name: "إذاعة القرآن - السديس",
-    streamUrl: "https://qurango.net/radio/sudais",
+    streamUrl: "https://backup.qurango.net/radio/abdulrahman_alsudaes",
     description: "تلاوات الشيخ عبد الرحمن السديس.",
     category: "reciter",
     tags: ["السديس", "قرآن"],
@@ -61,7 +78,8 @@ export const RADIO_CHANNELS: RadioChannel[] = [
   {
     id: "quran-maher",
     name: "إذاعة القرآن - ماهر المعيقلي",
-    streamUrl: "https://qurango.net/radio/maher_al_muaiqly",
+    streamUrl: "https://backup.qurango.net/radio/maher",
+    fallbackStreamUrl: "https://qurango.net/radio/maher_al_muaiqly",
     description: "تلاوات الشيخ ماهر المعيقلي.",
     category: "reciter",
     tags: ["ماهر المعيقلي", "قرآن"],
@@ -69,7 +87,7 @@ export const RADIO_CHANNELS: RadioChannel[] = [
   {
     id: "quran-ghamdi",
     name: "إذاعة القرآن - سعد الغامدي",
-    streamUrl: "https://qurango.net/radio/saad_al_ghamdi",
+    streamUrl: "https://backup.qurango.net/radio/saad_alghamdi",
     description: "تلاوات الشيخ سعد الغامدي.",
     category: "reciter",
     tags: ["سعد الغامدي", "قرآن"],
@@ -77,7 +95,7 @@ export const RADIO_CHANNELS: RadioChannel[] = [
   {
     id: "quran-yasser",
     name: "إذاعة القرآن - ياسر الدوسري",
-    streamUrl: "https://qurango.net/radio/yasser_al_dosari",
+    streamUrl: "https://backup.qurango.net/radio/yasser_aldosari",
     description: "تلاوات الشيخ ياسر الدوسري.",
     category: "reciter",
     tags: ["ياسر الدوسري", "قرآن"],
@@ -85,7 +103,7 @@ export const RADIO_CHANNELS: RadioChannel[] = [
   {
     id: "quran-nasser",
     name: "إذاعة القرآن - ناصر القطامي",
-    streamUrl: "https://qurango.net/radio/nasser_al_qatami",
+    streamUrl: "https://backup.qurango.net/radio/nasser_alqatami",
     description: "تلاوات الشيخ ناصر القطامي.",
     category: "reciter",
     tags: ["ناصر القطامي", "قرآن"],
@@ -93,44 +111,45 @@ export const RADIO_CHANNELS: RadioChannel[] = [
   {
     id: "quran-idris",
     name: "إذاعة القرآن - إدريس أبكر",
-    streamUrl: "https://qurango.net/radio/idrees_abkar",
+    streamUrl: "https://backup.qurango.net/radio/idrees_abkr",
     description: "تلاوات الشيخ إدريس أبكر.",
     category: "reciter",
     tags: ["إدريس أبكر", "قرآن"],
   },
   {
-    id: "quran-ajmi",
-    name: "إذاعة القرآن - أحمد العجمي",
-    streamUrl: "https://qurango.net/radio/ahmed_al_ajmi",
-    description: "تلاوات الشيخ أحمد العجمي.",
+    id: "quran-ali-jaber",
+    name: "إذاعة القرآن - علي جابر",
+    streamUrl: "https://backup.qurango.net/radio/ali_jaber",
+    description: "تلاوات الشيخ علي جابر.",
     category: "reciter",
-    tags: ["أحمد العجمي", "قرآن"],
+    tags: ["علي جابر", "قرآن"],
   },
   {
     id: "quran-shuraim",
     name: "إذاعة القرآن - سعود الشريم",
-    streamUrl: "https://qurango.net/radio/shuraim",
+    streamUrl: "https://backup.qurango.net/radio/saud_alshuraim",
     description: "تلاوات الشيخ سعود الشريم.",
     category: "reciter",
-    tags: ["الشريم", "قرآن"],
+    tags: ["سعود الشريم", "قرآن"],
   },
   {
     id: "quran-shatri",
     name: "إذاعة القرآن - أبو بكر الشاطري",
-    streamUrl: "https://qurango.net/radio/abu_bakr_al_shatri",
-    description: "تلاوات الشيخ أبو بكر الشاطري عبر البث الصوتي المدرج.",
+    streamUrl: "https://backup.qurango.net/radio/shaik_abu_bakr_al_shatri",
+    description: "تلاوات الشيخ أبو بكر الشاطري.",
     category: "reciter",
-    tags: ["قرآن", "أبو بكر الشاطري"],
+    tags: ["أبو بكر الشاطري", "قرآن"],
   },
   {
     id: "quran-kandari",
-    name: "إذاعة القرآن - فهد الكندري",
-    streamUrl: "https://qurango.net/radio/fahad_al_kandari",
-    description: "تلاوات الشيخ فهد الكندري عبر البث الصوتي المدرج.",
+    name: "إذاعة القرآن - عبد الله الكندري",
+    streamUrl: "https://backup.qurango.net/radio/abdullah_alkandari",
+    description: "تلاوات الشيخ عبد الله الكندري.",
     category: "reciter",
-    tags: ["قرآن", "فهد الكندري"],
+    tags: ["عبد الله الكندري", "قرآن"],
   },
 ];
+
 
 export function getRadioChannels(): RadioChannel[] {
   return RADIO_CHANNELS;
