@@ -455,7 +455,7 @@ jobs:
         run: |
           set -euo pipefail
           # Deploy every changed function and every consumer of the changed shared auth/CORS modules.
-          supabase functions deploy prayer-notification-worker --project-ref "${EXPECTED_PROJECT_REF}"
+          supabase functions deploy prayer-notification-worker --project-ref "${EXPECTED_PROJECT_REF}" --yes
 
       - name: Recheck approved main SHA immediately before source-agent deployment
         shell: bash
@@ -475,7 +475,7 @@ jobs:
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
-          supabase functions deploy source-verified-content-agent --project-ref "${EXPECTED_PROJECT_REF}"
+          supabase functions deploy source-verified-content-agent --project-ref "${EXPECTED_PROJECT_REF}" --yes
 
 
       - name: Recheck approved main SHA immediately before spiritual AI deployment
@@ -496,7 +496,7 @@ jobs:
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
-          supabase functions deploy spiritual-ai --project-ref "${EXPECTED_PROJECT_REF}"
+          supabase functions deploy spiritual-ai --project-ref "${EXPECTED_PROJECT_REF}" --yes
 
       - name: Recheck approved main SHA immediately before health function deployment
         shell: bash
@@ -516,7 +516,7 @@ jobs:
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
-          supabase functions deploy health --project-ref "${EXPECTED_PROJECT_REF}"
+          supabase functions deploy health --project-ref "${EXPECTED_PROJECT_REF}" --yes
 
       - name: Recheck approved main SHA immediately before production deployment
         shell: bash
