@@ -32,5 +32,7 @@ for (const provider of ["hf_wan", "hf_ltx_fast", "comfyui", "free_api"]) {
     provider + " must read the worker flag mirror, not the site environment",
   );
 }
+assert.match(section, /clip_library: WORKER_VIDEO_FLAGS\.clipLibraryEnabled/);
+assert.ok(!/clip_library: engine\.clipLibraryEnabled/.test(section), "the site environment must not decide clip-library availability");
 assert.ok(!/hf_wan: engine\.hfWanEnabled/.test(section), "the site environment must not decide provider availability");
 console.log("provider-health tests passed");
