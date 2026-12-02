@@ -62,6 +62,7 @@ import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, video
 import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../src/features/videos/services/video-template-version";
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
+import { renderAssetKeyFromTemplatePath, resolveRenderAssetBinding } from "../../src/features/videos/services/video-render-asset-binding";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
 import { AI_VISUAL_POLICY_VERSION, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
@@ -2689,6 +2690,17 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         ? await renderStoryboardBackground(temp, storyboard, width, height, signal)
         : await renderBackground(temp, scene, width, height, request.content, signal)
     );
+    // Record the background the render actually drew, so the publish gate reviews
+    // the shipped asset instead of a stale template pin.
+    const renderedBackgroundKey = aiVideoPath
+      ? null
+      : storyboard
+        ? (storyboard.scenes[0]?.assetKey ?? null)
+        : renderAssetKeyFromTemplatePath(backgroundAsset(scene, request.content));
+    const renderAssetBinding = resolveRenderAssetBinding({
+      renderedAssetKey: renderedBackgroundKey,
+      pinnedAssetKey: typeof request.content?.templateAssetKey === "string" ? request.content.templateAssetKey : null,
+    });
     const animatedBackground = (isHadyProgram && !aiVideoPath) || Boolean(storyboard);
     throwIfVideoLeaseAborted(signal);
     const composition = resolveVideoComposition({
@@ -2838,6 +2850,8 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         captionTiming: "approved-text-audio-duration-verified",
         captionPolicyVersion: VIDEO_AUDIO_POLICY_VERSION,
         captionTextWordCount: narrationText.trim().split(/\\s+/u).filter(Boolean).length,
+        ...(renderAssetBinding.templateAssetKey ? { templateAssetKey: renderAssetBinding.templateAssetKey } : {}),
+        ...(renderAssetBinding.dropStalePin ? { templateConfigSnapshot: null, templateBindingMode: null } : {}),
         visualEngine: storyboard ? storyboard.version : (aiVideoPath ? "provider-video" : "single-template"),
         ...(storyboard ? { storyboard: {
           version: storyboard.version,
