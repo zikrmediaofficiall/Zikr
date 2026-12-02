@@ -13,6 +13,7 @@ type HuggingFaceVariant = HuggingFaceVideoVariant;
 
 const DEFAULT_SPACES: Record<HuggingFaceVariant, string> = {
   wan2_2_fast: "zerogpu-aoti/wan2-2-fp8da-aoti-faster",
+  wan2_2_fast_extended: "r3gm/wan2-2-fp8da-aoti-preview2",
   ltx_fast: "Lightricks/ltx-video-distilled",
 };
 
