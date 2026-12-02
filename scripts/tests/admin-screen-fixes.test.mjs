@@ -68,5 +68,11 @@ assert.ok(!contentPage.includes("content.length : \"غير متاح\"") && !cont
 assert.ok(library.includes(".in('review_status', ['editorial_review', 'scholarly_review'])"), "Library review counter must be an exact count, not a sample tally");
 assert.ok(library.includes("أحدث 100 مادة تحديثًا"), "Library table must disclose the 100-row sample");
 assert.ok(library.includes("libraryTotalResult.count ?? 0 : 'غير متاح'"), "Library total card must read the exact inventory count, not the sample size");
+const stepUpRunbook = read("docs/admin/STEP_UP_MFA_RUNBOOK.md");
+assert.ok(stepUpRunbook.includes("requireAdminStepUp"), "Step-up runbook must name the page guard");
+assert.ok(stepUpRunbook.includes("requireAdminStepUpApi"), "Step-up runbook must name the API guard");
+assert.ok(stepUpRunbook.includes("require_mfa_for_destructive"), "Step-up runbook must document the policy switch");
+assert.ok(stepUpRunbook.includes("fail closed") || stepUpRunbook.includes("fails closed"), "Step-up runbook must document fail-closed behavior");
+assert.ok(stepUpRunbook.includes("step_up_required"), "Step-up runbook must document the client signal");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
