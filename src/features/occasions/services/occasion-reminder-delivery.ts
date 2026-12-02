@@ -1,4 +1,4 @@
-import { resolveOccasionDate } from "@/lib/occasions/dates";
+import { occasionDateFromRow, resolveOccasionDate } from "@/lib/occasions/dates";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 
 /** A reminder that is due on a specific Cairo day, ready to become a push delivery. */
@@ -17,6 +17,12 @@ export type OccasionDeliverySource = {
   hijri_month: number | null;
   hijri_day: number | null;
   gregorian_date: string | null;
+  recurrence?: string | null;
+  gregorian_month?: number | null;
+  gregorian_day?: number | null;
+  weekday?: number | null;
+  hijri_day_start?: number | null;
+  hijri_day_end?: number | null;
   occasion_reminders: Array<{
     days_before: number;
     title_ar: string;
@@ -52,14 +58,7 @@ export function resolveDueOccasionReminders(
   const today = cairoDay(now);
   const due: DueOccasionReminder[] = [];
   for (const occasion of occasions) {
-    const resolved = resolveOccasionDate(
-      occasion.gregorian_date
-        ? { kind: "gregorian", date: occasion.gregorian_date }
-        : occasion.hijri_month
-          ? { kind: "hijri", hijriMonth: occasion.hijri_month, hijriDay: occasion.hijri_day }
-          : { kind: "hijri", hijriMonth: 0, hijriDay: null },
-      now,
-    );
+    const resolved = resolveOccasionDate(occasionDateFromRow(occasion), now);
     if (!resolved.date) continue;
     const occasionDay = new Date(`${resolved.date}T00:00:00Z`).getTime();
     for (const reminder of occasion.occasion_reminders ?? []) {
@@ -125,7 +124,7 @@ export type OccasionDeliveryPlan = {
  */
 export async function planOccasionReminderDeliveries(now: Date = new Date()): Promise<OccasionDeliveryPlan> {
   const occasions = await supabaseServerAdminRequest<OccasionDeliverySource[]>(
-    "/rest/v1/occasions?is_published=eq.true&select=slug,title_ar,hijri_month,hijri_day,gregorian_date,occasion_reminders(days_before,title_ar,body_ar,is_enabled)",
+    "/rest/v1/occasions?is_published=eq.true&select=slug,title_ar,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,occasion_reminders(days_before,title_ar,body_ar,is_enabled)",
   );
   const due = resolveDueOccasionReminders(occasions ?? [], now);
   if (!due.length) return { due: 0, subscriptions: 0, planned: 0 };

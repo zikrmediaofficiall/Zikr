@@ -54,6 +54,10 @@ export async function createOccasionAction(formData: FormData) {
           hijri_day: hijriDay,
           gregorian_date: gregorianRaw || null,
           description_ar: text(formData, "description_ar") || null,
+          // The row's recurrence kind is what the resolver reads, so it must match the
+          // date fields this form wrote. The richer kinds (annual Gregorian, weekly,
+          // monthly Hijri range) are seeded deliberately, not typed into this form.
+          recurrence: gregorianRaw ? "one_off" : "hijri_annual",
           is_published: false,
           sort_order: optionalNumber(formData, "sort_order", 0, 9999) ?? 0,
         },
