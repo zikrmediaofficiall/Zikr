@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import type { Metadata } from "next";
-import { englishRouteMetadata, withEnglishCanonical } from "../../src/lib/i18n/en-route";
+import {
+  englishRouteMetadata,
+  withEnglishCanonical,
+  type RouteProps,
+} from "../../src/lib/i18n/en-route";
 
 const base: Metadata = {
   title: "الأحاديث النبوية",
@@ -42,7 +46,7 @@ assert.equal(withEnglishCanonical({}, "/faq").alternates?.canonical, "/en/faq");
 // generateMetadata inherits the Arabic page's own generator.
 const fromGenerator = await englishRouteMetadata(
   {
-    generateMetadata: async (props) => ({
+    generateMetadata: async (props: RouteProps) => ({
       title: (await props.params)?.slug ? "dynamic" : "static",
       alternates: { canonical: "/articles/hello" },
     }),
