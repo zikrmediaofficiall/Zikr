@@ -65,6 +65,7 @@
 | `/admin/library` | مكتبة المحتوى | `library.manage` |
 | `/admin/editorial` | التحرير والنشر | `knowledge.manage` |
 | `/admin/categories` | التصنيفات | `content.manage` |
+| `/admin/occasions` | المناسبات | `content.manage` |
 | `/admin/relations` | الربط بين المحتوى | `content.manage` |
 | `/admin/sections` | الأقسام وترتيبها | `sections.manage` |
 | `/admin/search` | البحث والفهرسة | `content.manage` |
