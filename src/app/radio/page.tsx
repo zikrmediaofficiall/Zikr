@@ -105,6 +105,23 @@ export default function RadioPage() {
 
     audio.addEventListener('error', () => {
       if (audioRef.current !== audio) return;
+      // A dead stream must never leave the player hanging: try the station's
+      // second host, then the next verified station in the list.
+      if (station.fallbackStreamUrl) {
+        const retry = { ...station, streamUrl: station.fallbackStreamUrl, fallbackStreamUrl: undefined };
+        setError('المحطة الأساسية مش متاحة، بنجرب رابط بديل لنفس المحطة.');
+        playRadioChannel(retry);
+        return;
+      }
+      const currentIndex = stations.findIndex((entry) => entry.id === station.id);
+      const nextStation = currentIndex >= 0
+        ? stations.slice(currentIndex + 1).concat(stations.slice(0, currentIndex)).find((entry) => entry.id !== station.id)
+        : undefined;
+      if (nextStation) {
+        setError(`محطة "${station.name}" مش متاحة حاليًا، نقلناك تلقائيًا إلى "${nextStation.name}".`);
+        playRadioChannel(nextStation);
+        return;
+      }
       setError('تعذر تشغيل هذه المحطة. قد يكون البث الخارجي متوقفًا أو غير متاح من المتصفح؛ جرّب محطة أخرى.');
       setPlaying(false);
     });
