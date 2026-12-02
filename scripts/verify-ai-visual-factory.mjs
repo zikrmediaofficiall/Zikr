@@ -37,16 +37,19 @@ if (!hf.includes("freeZeroGpuQuotaExhausted") ||
 const hfAdapter = read("scripts/jobs/hf-space-video.py");
 for (const token of [
   "def build_wan_predict_arguments(",
+  "def build_wan_extended_predict_arguments(",
   "def build_ltx_predict_arguments(",
   "NEGATIVE_PROMPT",
   'api_name="/generate_video"',
   'api_name="/text_to_video"',
+  "build_wan_extended_predict_arguments(handle_file, args.image, prompt, args.duration, args.seed)",
   "build_wan_predict_arguments(handle_file, args.image, prompt, args.duration, args.seed)",
   "build_ltx_predict_arguments(prompt, args.duration, args.seed)",
 ]) {
   if (!hfAdapter.includes(token)) failures.push("HF Gradio adapter is missing the tested provider contract: " + token);
 }
 if (!hfAdapter.includes("max(2.0, min(5.0, float(duration)))") ||
+    !hfAdapter.includes("max(2.0, min(8.0, float(duration)))") ||
     !hfAdapter.includes("max(2, min(6, int(round(duration)))")) {
   failures.push("HF video adapters must cap short visual clips to the verified Space runtime limits");
 }

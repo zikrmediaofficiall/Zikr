@@ -13,14 +13,16 @@ assert.match(environmentExample, /^AUTO_VIDEO_PUBLISH_REQUIRES_APPROVAL=false$/m
 
 const entries = parseCustomVideoSpaces(JSON.stringify([
   { space: "example/wan-free", variant: "wan2_2_fast", enabled: true },
+  { space: "example/wan-extended-free", variant: "wan2_2_fast_extended", enabled: true },
   { space: "example/ltx-free", variant: "ltx_fast", enabled: true },
   { space: "not valid", variant: "wan2_2_fast", enabled: true },
   { space: "example/disabled", variant: "ltx_fast", enabled: false },
   { space: "example/unknown", variant: "other", enabled: true },
 ]));
-assert.equal(entries.length, 2);
+assert.equal(entries.length, 3);
 assert.equal(entries[0].name, "hf_custom_1");
-assert.equal(entries[1].variant, "ltx_fast");
+assert.equal(entries[1].variant, "wan2_2_fast_extended");
+assert.equal(entries[2].variant, "ltx_fast");
 assert.equal(parseCustomVideoSpaces("not-json").length, 0);
 assert.equal(parseCustomVideoSpaces(JSON.stringify(Array.from({ length: 8 }, (_, index) => ({
   space: "owner/space-" + index,
@@ -30,10 +32,14 @@ assert.equal(parseCustomVideoSpaces(JSON.stringify(Array.from({ length: 8 }, (_,
 
 const config = getVideoEngineConfig({ ...process.env,
   VIDEO_FREE_ONLY: "true",
-  HF_VIDEO_CUSTOM_SPACES: JSON.stringify([{ space: "example/wan-free", variant: "wan2_2_fast", enabled: true }]),
+  VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template",
+  CLIP_LIBRARY_ENABLED: "true",
+  HF_VIDEO_CUSTOM_SPACES: JSON.stringify([{ space: "example/wan-free", variant: "wan2_2_fast_extended", enabled: true }]),
 });
 assert.ok(config.order.includes("hf_custom_1"));
 assert.deepEqual(config.customSpaces.map((entry) => entry.name), ["hf_custom_1"]);
+assert.ok(config.order.indexOf("hf_custom_1") < config.order.indexOf("clip_library"));
+assert.ok(config.order.indexOf("hf_custom_1") < config.order.indexOf("template"));
 const disabledAiConfig = getVideoEngineConfig({
   NODE_ENV: process.env.NODE_ENV ?? "test",
   VIDEO_AI_ENABLED: "false",
@@ -86,14 +92,24 @@ const explicitHold = getVideoEngineConfig({
 });
 assert.equal(explicitHold.autoPublishEnabled, false);
 assert.equal(explicitHold.requiresApproval, true);
-const missingConfig = getVideoEngineConfig({ ...process.env, ...process.env, VIDEO_FREE_ONLY: "true", VIDEO_PROVIDER_ORDER: "hf_custom_2,hf_wan" });
+// Keep this negative-registration case hermetic: CI may define HF_VIDEO_CUSTOM_SPACES
+// globally, but this test specifically verifies that hf_custom_2 is absent when no
+// custom Spaces are configured, while the built-in hf_wan provider remains valid.
+const missingConfig = getVideoEngineConfig({
+  NODE_ENV: "test",
+  VIDEO_FREE_ONLY: "true",
+  VIDEO_PROVIDER_ORDER: "hf_custom_2,hf_wan",
+  HF_VIDEO_CUSTOM_SPACES: "",
+});
+assert.ok(missingConfig.order.includes("hf_wan"));
 assert.ok(!missingConfig.order.includes("hf_custom_2"));
 console.log("Custom Hugging Face provider registry tests passed.");
 
 assert.ok(providerSource.includes('args.push("--public-space")'));
 assert.ok(providerSource.includes('childEnv.HF_TOKEN = ""'));
 assert.ok(providerSource.includes('childEnv.HF_HUB_DISABLE_IMPLICIT_TOKEN = "1"'));
-assert.ok(providerSource.includes("space !== DEFAULT_SPACES[this.variant]"));
+assert.ok(providerSource.includes("const defaultSpace = DEFAULT_SPACES[this.variant]"));
+assert.ok(providerSource.includes("space !== defaultSpace"));
 assert.ok(providerSource.includes("delete childEnv.HF_TOKEN_PATH"));
 assert.ok(!providerSource.includes('args.push("--hf-token"'));
 assert.ok(pythonSource.includes("download_files=False"));

@@ -272,12 +272,13 @@ export async function markAdminNotificationsReadAction() {
 
 const DEFAULT_CUSTOM_SPACE_BY_VARIANT = {
   wan2_2_fast: "zerogpu-aoti/wan2-2-fp8da-aoti-faster",
+  wan2_2_fast_extended: "r3gm/wan2-2-fp8da-aoti-preview2",
   ltx_fast: "Lightricks/ltx-video-distilled",
 } as const;
 
 export async function saveCustomVideoSpacesAction(formData: FormData) {
   const profile = await requireAdminStepUp("system.manage", "/admin/video/visuals");
-  const entries: Array<{ space: string; variant: "wan2_2_fast" | "ltx_fast"; enabled: true }> = [];
+  const entries: Array<{ space: string; variant: "wan2_2_fast" | "wan2_2_fast_extended" | "ltx_fast"; enabled: true }> = [];
   const seen = new Set<string>();
   let invalid: "space" | "variant" | "duplicate" | null = null;
 
@@ -286,7 +287,7 @@ export async function saveCustomVideoSpacesAction(formData: FormData) {
     const rawSpace = String(formData.get("space_" + index) ?? "").trim();
     const variant = String(formData.get("variant_" + index) ?? "wan2_2_fast").trim();
     if (!enabled) continue;
-    if (variant !== "wan2_2_fast" && variant !== "ltx_fast") { invalid = "variant"; break; }
+    if (variant !== "wan2_2_fast" && variant !== "wan2_2_fast_extended" && variant !== "ltx_fast") { invalid = "variant"; break; }
     // An enabled row with an empty name uses the public free default for its adapter.
     const space = rawSpace || DEFAULT_CUSTOM_SPACE_BY_VARIANT[variant];
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(space)) { invalid = "space"; break; }

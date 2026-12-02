@@ -23,7 +23,7 @@ NEGATIVE_PROMPT = ("worst quality, inconsistent motion, blurry, jittery, distort
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--provider", choices=["wan2_2_fast", "ltx_fast"], required=True)
+    parser.add_argument("--provider", choices=["wan2_2_fast", "wan2_2_fast_extended", "ltx_fast"], required=True)
     parser.add_argument("--space", required=True)
     parser.add_argument("--prompt-file", required=True)
     parser.add_argument("--output", required=True)
@@ -46,6 +46,16 @@ def build_wan_predict_arguments(handle_file, image_path, prompt, duration, seed)
         1.0,  # guidance_scale_2
         min(2_147_483_647, max(0, int(seed))),
         False,  # keep the deterministic request seed
+    )
+
+
+def build_wan_extended_predict_arguments(handle_file, image_path, prompt, duration, seed):
+    """Build positional arguments for the 15-input r3gm Wan 2.2 Gradio API."""
+    return (
+        handle_file(image_path), None, prompt, 4, NEGATIVE_PROMPT,
+        max(2.0, min(8.0, float(duration))), 1.0, 1.0,
+        min(2_147_483_647, max(0, int(seed))), False,
+        6, "UniPCMultistep", 3.0, 16, True,
     )
 
 
@@ -280,15 +290,19 @@ def main():
     if not isinstance(space_origin, str) or not is_trusted_space_origin(space_origin):
         raise RuntimeError("Gradio client resolved to an untrusted or non-HTTPS Space origin.")
 
-    if args.provider == "wan2_2_fast":
+    if args.provider in {"wan2_2_fast", "wan2_2_fast_extended"}:
         if not args.image:
             raise RuntimeError("Wan2.2 fast requires an input image.")
-        # The current Space API expects steps BEFORE negative_prompt.
-        # Keep the Wan positional contract in one unit-tested adapter.
-        result = client.predict(
-            *build_wan_predict_arguments(handle_file, args.image, prompt, args.duration, args.seed),
-            api_name="/generate_video",
-        )
+        if args.provider == "wan2_2_fast":
+            result = client.predict(
+                *build_wan_predict_arguments(handle_file, args.image, prompt, args.duration, args.seed),
+                api_name="/generate_video",
+            )
+        else:
+            result = client.predict(
+                *build_wan_extended_predict_arguments(handle_file, args.image, prompt, args.duration, args.seed),
+                api_name="/generate_video",
+            )
     else:
         # LTX has a different 13-input API contract; do not reuse Wan ordering.
         # Generate a short visual layer; FFmpeg composes it into the final reel.

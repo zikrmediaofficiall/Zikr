@@ -100,10 +100,10 @@ The Cloudinary video URL stored in `public.videos` is the permanent playback mas
 
 ## Optional additional Hugging Face Spaces
 
-The video worker accepts up to five additional public Spaces through the GitHub Actions variable HF_VIDEO_CUSTOM_SPACES, using a JSON array such as:
-[{"space":"owner/space-one","variant":"wan2_2_fast","enabled":true},{"space":"owner/space-two","variant":"ltx_fast","enabled":true}]
+The video worker accepts up to five additional public Spaces through the persisted Admin setting `video_custom_spaces` (or the GitHub Actions variable `HF_VIDEO_CUSTOM_SPACES`), using a JSON array such as:
+[{"space":"r3gm/wan2-2-fp8da-aoti-preview2","variant":"wan2_2_fast_extended","enabled":true},{"space":"owner/space-two","variant":"ltx_fast","enabled":true}]
 
-Each Space must expose a Gradio API compatible with the existing Wan 2.2 or LTX Fast adapter. Any other input/output signature needs a dedicated adapter before use. Free quotas, queue availability, runtime availability, and commercial terms are controlled by the Space owner and Hugging Face; VIDEO_FREE_ONLY=true does not guarantee unlimited free GPU time.
+Supported adapters are explicit: `wan2_2_fast` (9 inputs), `wan2_2_fast_extended` (15 inputs, validated against the r3gm Wan 2.2 Space), and `ltx_fast` (13 inputs). Custom Spaces are attempted before the approved clip library and FFmpeg fallback, but after the built-in LTX/Wan providers. Each Space must match its selected adapter contract; any other input/output signature needs a dedicated adapter before use. The worker strips the Hugging Face credential from custom public Space calls. Free quotas, queue availability, runtime availability, and commercial terms are controlled by the Space owner and Hugging Face; VIDEO_FREE_ONLY=true does not guarantee unlimited free GPU time.
 
 
 ## Social channel connection and environment placement — 2026-11-06

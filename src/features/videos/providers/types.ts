@@ -66,6 +66,8 @@ export interface VideoProvider {
   generate(input: VideoGenerationInput): Promise<VideoGenerationResult>;
 }
 
+export type HuggingFaceVideoVariant = "wan2_2_fast" | "wan2_2_fast_extended" | "ltx_fast";
+
 export type VideoEngineConfig = {
   order: VideoProviderName[];
   freeOnly: boolean;
@@ -75,7 +77,7 @@ export type VideoEngineConfig = {
   clipLibraryEnabled: boolean;
   hfWanEnabled: boolean;
   hfLtxFastEnabled: boolean;
-  customSpaces: Array<{ name: Extract<VideoProviderName, `hf_custom_${number}`>; space: string; variant: "wan2_2_fast" | "ltx_fast" }>;
+  customSpaces: Array<{ name: Extract<VideoProviderName, `hf_custom_${number}`>; space: string; variant: HuggingFaceVideoVariant }>;
   dailyLimit: number;
   maxRetries: number;
   staleAfterMinutes: number;
@@ -114,7 +116,7 @@ export function parseCustomVideoSpaces(value: string | undefined): VideoEngineCo
       if (!item || typeof item !== "object") return [];
       const row = item as Record<string, unknown>;
       const space = typeof row.space === "string" ? row.space.trim() : "";
-      const variant = row.variant === "wan2_2_fast" || row.variant === "ltx_fast" ? row.variant : null;
+      const variant = row.variant === "wan2_2_fast" || row.variant === "wan2_2_fast_extended" || row.variant === "ltx_fast" ? row.variant : null;
       if (!space || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(space) || !variant || row.enabled !== true) return [];
       return [{ name: (`hf_custom_${index + 1}`) as Extract<VideoProviderName, `hf_custom_${number}`>, space, variant }];
     });
@@ -146,8 +148,15 @@ export function getVideoEngineConfig(env = process.env): VideoEngineConfig {
         PROVIDERS.includes(value) && availableProviders.has(value) && values.indexOf(value) === index,
     );
 
+  const customProviderNames = customSpaces.map((entry) => entry.name);
+  const configuredOrder = (order.length ? order : ["hf_ltx_fast", "hf_wan", "comfyui", "free_api"] as VideoProviderName[])
+    .filter((name) => !customProviderNames.includes(name as typeof customProviderNames[number]));
+  const fallbackIndex = configuredOrder.findIndex((name) => name === "clip_library" || name === "template");
+  const insertionIndex = fallbackIndex < 0 ? configuredOrder.length : fallbackIndex;
+  const providerOrder = [...configuredOrder.slice(0, insertionIndex), ...customProviderNames, ...configuredOrder.slice(insertionIndex)];
+
   return {
-    order: [...(order.length ? order : ["hf_ltx_fast", "hf_wan", "comfyui", "free_api"] as VideoProviderName[]), ...customSpaces.map((entry) => entry.name)].filter((value, index, values) => values.indexOf(value) === index),
+    order: providerOrder.filter((value, index, values) => values.indexOf(value) === index),
     // Free-only mode is the safe default. Non-free/custom endpoints need an explicit opt-out.
     freeOnly: bool(env.VIDEO_FREE_ONLY, true),
     aiEnabled: bool(env.VIDEO_AI_ENABLED, false),

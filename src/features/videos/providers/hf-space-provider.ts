@@ -4,15 +4,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import type { VideoGenerationInput, VideoGenerationResult, VideoProvider, VideoProviderName } from "./types";
+import type { VideoGenerationInput, VideoGenerationResult, VideoProvider, VideoProviderName, HuggingFaceVideoVariant } from "./types";
 import { aiVisualPolicyPromptLine } from "./ai-visual-policy";
 
 const execFileAsync = promisify(execFile);
 
-type HuggingFaceVariant = "wan2_2_fast" | "ltx_fast";
+type HuggingFaceVariant = HuggingFaceVideoVariant;
 
 const DEFAULT_SPACES: Record<HuggingFaceVariant, string> = {
   wan2_2_fast: "zerogpu-aoti/wan2-2-fp8da-aoti-faster",
+  wan2_2_fast_extended: "r3gm/wan2-2-fp8da-aoti-preview2",
   ltx_fast: "Lightricks/ltx-video-distilled",
 };
 
@@ -25,16 +26,15 @@ const PYTHON_TIMEOUT_MS =
 let freeZeroGpuQuotaExhausted = false;
 
 function configuredSpace(variant: HuggingFaceVariant) {
-  const value =
-    variant === "wan2_2_fast" ? process.env.HF_WAN_SPACE : process.env.HF_LTX_FAST_SPACE;
+  const value = variant === "ltx_fast" ? process.env.HF_LTX_FAST_SPACE : process.env.HF_WAN_SPACE;
   return value?.trim() || DEFAULT_SPACES[variant];
 }
 
 function configuredEnabled(variant: HuggingFaceVariant) {
   return (
-    (variant === "wan2_2_fast"
-      ? process.env.HF_WAN_VIDEO_ENABLED
-      : process.env.HF_LTX_FAST_VIDEO_ENABLED)?.toLowerCase() === "true"
+    (variant === "ltx_fast"
+      ? process.env.HF_LTX_FAST_VIDEO_ENABLED
+      : process.env.HF_WAN_VIDEO_ENABLED)?.toLowerCase() === "true"
   );
 }
 
@@ -100,7 +100,7 @@ export class HuggingFaceSpaceVideoProvider implements VideoProvider {
     options?: { name?: VideoProviderName; space?: string; enabled?: boolean },
   ) {
     this.variant = variant;
-    this.name = options?.name ?? (variant === "wan2_2_fast" ? "hf_wan" : "hf_ltx_fast");
+    this.name = options?.name ?? (variant === "ltx_fast" ? "hf_ltx_fast" : "hf_wan");
     this.customSpace = options?.space;
     this.explicitlyEnabled = options?.enabled ?? false;
   }
@@ -135,12 +135,13 @@ export class HuggingFaceSpaceVideoProvider implements VideoProvider {
     let conditioningImage: string | null = null;
 
     try {
-      if (this.variant === "wan2_2_fast") {
+      if (this.variant !== "ltx_fast") {
         conditioningImage = await makeWanConditioningImage(tempDir, input.style);
       }
 
       const space = this.customSpace || configuredSpace(this.variant);
-      const publicSpace = Boolean(this.customSpace) || space !== DEFAULT_SPACES[this.variant];
+      const defaultSpace = DEFAULT_SPACES[this.variant];
+      const publicSpace = Boolean(this.customSpace) || space !== defaultSpace;
       const args = [
         "scripts/jobs/hf-space-video.py",
         "--provider",
