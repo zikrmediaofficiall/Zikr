@@ -86,8 +86,8 @@ export const SITE_CATALOG: CatalogGroup[] = [
     descriptionEn: 'Ramadan, the last ten nights, Laylat al-Qadr, Eids and Islamic occasions with their dates and material.',
     icon: 'CalendarHeart',
     items: [
-      { href: '/occasions', ar: 'المناسبات والأعياد', en: 'Occasions & Eids', descriptionAr: 'المناسبات الإسلامية والأعياد المصرية القادمة مع موادها.', descriptionEn: 'Upcoming Islamic occasions and Egyptian holidays with their material.', icon: 'CalendarDays', tone: 'worship' },
       { href: '/ramadan', ar: 'رمضان', en: 'Ramadan', descriptionAr: 'مواعيد رمضان والعشر الأواخر وليلة القدر وعيد الفطر وما أُعدّ لها.', descriptionEn: 'When Ramadan, the last ten nights, Laylat al-Qadr and Eid fall, with material for each.', icon: 'MoonStar', tone: 'worship' },
+      { href: '/occasions', ar: 'المناسبات والأعياد', en: 'Occasions & Eids', descriptionAr: 'المناسبات الإسلامية والأعياد المصرية القادمة مع موادها.', descriptionEn: 'Upcoming Islamic occasions and Egyptian holidays with their material.', icon: 'CalendarDays', tone: 'worship' },
     ],
   },
   {
