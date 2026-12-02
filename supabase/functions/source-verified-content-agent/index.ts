@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { authorizeSchedulerBearer } from "../_shared/scheduler-auth.ts";
+import { createQuranFoundationClient } from "./quran-foundation.ts";
 import { getSourceAgentRunStatus, getSourceParserSkipReason, parseSourceItems } from "./parse-items.ts";
 
 const PROJECT_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -40,6 +41,27 @@ async function isAuthorized(request: Request): Promise<boolean> {
   );
 }
 
+let quranFoundationClient: ReturnType<typeof createQuranFoundationClient> | null = null;
+let quranFoundationClientKey = "";
+
+function getQuranFoundationClient() {
+  const clientId = Deno.env.get("QF_CLIENT_ID") ?? "";
+  const clientSecret = Deno.env.get("QF_CLIENT_SECRET") ?? "";
+  if (!clientId || !clientSecret) return null;
+
+  const environment = Deno.env.get("QF_ENV") ?? "prelive";
+  const clientKey = `${environment}:${clientId}`;
+  if (!quranFoundationClient || quranFoundationClientKey !== clientKey) {
+    quranFoundationClient = createQuranFoundationClient({
+      clientId,
+      clientSecret,
+      environment,
+    });
+    quranFoundationClientKey = clientKey;
+  }
+  return quranFoundationClient;
+}
+
 async function processSource(source: Source, now: string) {
   const parserSkipReason = getSourceParserSkipReason(source);
   if (parserSkipReason) {
@@ -59,28 +81,47 @@ async function processSource(source: Source, now: string) {
       failed: 0,
       reason: "missing_fetch_url",
     };
-  const headers = new Headers({ Accept: "application/json" });
-  if (source.api_key_secret_name) {
-    const key = Deno.env.get(source.api_key_secret_name);
-    if (!key)
+
+  let payload: unknown;
+  if (source.parser_key === "quran_foundation_v4") {
+    const client = getQuranFoundationClient();
+    if (!client) {
       return {
         fetched: 0,
         queued: 0,
         skipped: 1,
         failed: 0,
-        reason: "missing_source_secret",
+        reason: "missing_quran_foundation_credentials",
       };
-    headers.set("Authorization", `Bearer ${key}`);
+    }
+    payload = await client.fetchChapters();
+  } else {
+    const headers = new Headers({ Accept: "application/json" });
+    if (source.api_key_secret_name) {
+      const key = Deno.env.get(source.api_key_secret_name);
+      if (!key) {
+        return {
+          fetched: 0,
+          queued: 0,
+          skipped: 1,
+          failed: 0,
+          reason: "missing_source_secret",
+        };
+      }
+      headers.set("Authorization", `Bearer ${key}`);
+    }
+
+    const response = await fetch(source.fetch_url, {
+      headers,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      throw new Error(`${source.name} returned HTTP ${response.status}`);
+    }
+    payload = await response.json();
   }
 
-  const response = await fetch(source.fetch_url, {
-    headers,
-    redirect: "error",
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok)
-    throw new Error(`${source.name} returned HTTP ${response.status}`);
-  const payload = await response.json();
   const parseResult = parseSourceItems(source, payload, now);
   if (parseResult.kind === "skipped") {
     return {
