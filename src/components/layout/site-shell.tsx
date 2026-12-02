@@ -1,13 +1,11 @@
 import dynamic from 'next/dynamic';
-import { headers } from 'next/headers';
 import { Footer } from './footer';
 import { Navbar } from './navbar';
 import { LanguageProvider } from './language-provider';
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
-import { EditorialDepth } from '@/components/content/editorial-depth';
-import { EditorialUtilityDepth } from '@/components/content/editorial-utility-depth';
-import { ContentExpansion } from '@/components/content/content-expansion';
-import { isInAppUserAgent } from '@/lib/native-app';
+import { EditorialBlocks } from '@/components/content/editorial-blocks';
+import { InAppHidden } from './in-app-hidden';
+import { ShellFrame } from './shell-frame';
 import { SITE_EXPERIENCE_KEY, parseSiteExperience } from '@/lib/omnis/site-experience';
 import { getSiteSetting, getSectionVisibility, getSectionDisplayOrder } from '@/features/site-content/services/site-content';
 import { SITE_CATALOG, getCatalogItemKey } from '@/lib/navigation/catalog';
@@ -34,10 +32,7 @@ export async function SiteShell({
    * the shell no longer needs the cookie for it; the cookie stays a preference. */
   locale?: Locale;
 }) {
-  const requestHeaders = await headers();
   const initialLocale: Locale = locale ?? DEFAULT_LOCALE;
-  const pathname = requestHeaders.get('x-zikr-pathname') ?? '';
-  const inApp = isInAppUserAgent(requestHeaders.get('user-agent'));
   const [socialSettings, sectionVisibility, sectionOrder, experienceSetting] = await Promise.all([
     getSiteSetting('social'),
     getSectionVisibility(),
@@ -51,23 +46,17 @@ export async function SiteShell({
 
   return (
     <LanguageProvider initialLocale={initialLocale}>
-      <div className={pathname.startsWith("/admin") || pathname.startsWith("/auth") || pathname.startsWith("/kids") ? "min-h-screen" : "min-h-screen pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0"}>
+      <ShellFrame>
         <a
           href="#main-content"
           className="sr-only z-[100] rounded-md bg-background px-4 py-3 text-foreground focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:outline-none focus:ring-2 focus:ring-primary"
         >
           {initialLocale === 'ar' ? 'تخطي إلى المحتوى' : 'Skip to content'}
         </a>
-        <Navbar hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} labelOverrides={labelOverrides} inApp={inApp} />
+        <Navbar locale={initialLocale} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} labelOverrides={labelOverrides} />
         <main id="main-content" tabIndex={-1}>
           {children}
-          {inApp ? null : (
-            <>
-              <EditorialDepth pathname={pathname} locale={initialLocale} />
-              <EditorialUtilityDepth pathname={pathname} locale={initialLocale} />
-              <ContentExpansion pathname={pathname} locale={initialLocale === 'en' ? 'en' : 'ar'} />
-            </>
-          )}
+          <EditorialBlocks locale={initialLocale} />
         </main>
         <Footer socialLinks={{
           facebookPageUrl: socialSettings?.facebookPageUrl,
@@ -75,12 +64,14 @@ export async function SiteShell({
           instagramUrl: socialSettings?.instagramUrl,
           twitterUrl: socialSettings?.twitterUrl,
           xUrl: socialSettings?.xUrl,
-        }} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} inApp={inApp} />
+        }} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} />
         {/* Non-critical client integrations stay code-split from the shell. */}
         <NotificationPermissionBanner />
-        {inApp ? null : <InstallPrompt />}
+        <InAppHidden>
+          <InstallPrompt />
+        </InAppHidden>
         <OfflineIndicator />
-      </div>
+      </ShellFrame>
     </LanguageProvider>
   );
 }
