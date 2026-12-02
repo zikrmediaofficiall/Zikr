@@ -29,13 +29,16 @@ const number = (value: number | null) =>
 export default async function KidsGamesPage() {
   await requireAdminPermission("kids.manage");
 
-  const [gamesResult, gamesCountResult, levelsResult] = await Promise.allSettled([
+  const [gamesResult, gamesCountResult, levelsResult, publishedCountResult, featuredCountResult] = await Promise.allSettled([
     supabaseServerAdminRequest<GameRow[]>(
       "/rest/v1/kids_games?select=id,slug,title_ar,title_en,genre,age_min,age_max,difficulty,engine,published,featured,order_index,reward_xp&order=order_index.asc&limit=100",
       { method: "GET" },
     ),
     supabaseServerAdminCount("kids_games"),
     supabaseServerAdminCount("kids_game_levels"),
+    // Review finding P2: exact counters instead of sample tallies.
+    supabaseServerAdminCount("kids_games", { column: "published", value: "true" }),
+    supabaseServerAdminCount("kids_games", { column: "featured", value: "true" }),
   ]);
 
   const games = gamesResult.status === "fulfilled" ? gamesResult.value : [];
@@ -45,8 +48,8 @@ export default async function KidsGamesPage() {
   const databaseIds = new Set(games.map((game) => game.slug));
   const missingRuntime = games.filter((game) => !runtimeIds.has(game.slug));
   const missingDatabase = [...runtimeIds].filter((id) => !databaseIds.has(id));
-  const publishedCount = games.filter((game) => game.published).length;
-  const featuredCount = games.filter((game) => game.featured).length;
+  const publishedCount = publishedCountResult.status === "fulfilled" ? publishedCountResult.value : null;
+  const featuredCount = featuredCountResult.status === "fulfilled" ? featuredCountResult.value : null;
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
@@ -69,7 +72,7 @@ export default async function KidsGamesPage() {
         <Card><p className="text-xs text-brand-cream/40">إجمالي ألعاب قاعدة البيانات</p><p className="mt-2 text-3xl font-bold text-brand-gold">{number(gamesCount)}</p></Card>
         <Card><p className="text-xs text-brand-cream/40">مسارات التشغيل في الكود</p><p className="mt-2 text-3xl font-bold text-sky-200">{number(runtimeIds.size)}</p></Card>
         <Card><p className="text-xs text-brand-cream/40">المستويات المسجلة</p><p className="mt-2 text-3xl font-bold text-emerald-300">{number(levelsCount)}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">منشور / مميز ضمن آخر 100</p><p className="mt-2 text-3xl font-bold text-brand-cream">{gamesResult.status === "fulfilled" ? `${number(publishedCount)} / ${number(featuredCount)}` : "غير متاح"}</p></Card>
+        <Card><p className="text-xs text-brand-cream/40">منشور / مميز (عدد دقيق)</p><p className="mt-2 text-3xl font-bold text-brand-cream">{publishedCount !== null && featuredCount !== null ? `${number(publishedCount)} / ${number(featuredCount)}` : "غير متاح"}</p></Card>
       </section>
 
       {gamesResult.status === "fulfilled" && missingRuntime.length > 0 && (

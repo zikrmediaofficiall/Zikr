@@ -56,6 +56,14 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
       {data.partial.length ? (
         <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm leading-7 text-amber-100/80">
           أرقام هذه المصادر جزئية لأن الاستعلام بلغ حد الصفوف: {data.partial.join("، ")}. اعتبرها حدًا أدنى.
+          {(data.sampleTotals.pageViews !== null || data.sampleTotals.auditEvents !== null || data.sampleTotals.videoRequests !== null) && (
+            <span className="block mt-1 text-xs">
+              الإجمالي الدقيق للفترة:{" "}
+              {data.sampleTotals.pageViews !== null && `زيارات لوحة التحكم ${data.sampleTotals.pageViews} · `}
+              {data.sampleTotals.auditEvents !== null && `نشاط الإدارة ${data.sampleTotals.auditEvents} · `}
+              {data.sampleTotals.videoRequests !== null && `طلبات الفيديو ذات المشاهد ${data.sampleTotals.videoRequests}`}
+            </span>
+          )}
         </div>
       ) : null}
       <p className="text-xs text-brand-cream/40" dir="ltr">
