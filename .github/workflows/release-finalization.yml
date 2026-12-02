@@ -111,10 +111,44 @@ jobs:
           fi
           echo "Vercel deployment credential is present."
 
+      # The stored connection URL does not carry a TLS parameter, and the release
+      # gate rightly refuses a URL that does not require TLS. Enforce TLS here
+      # instead of asking the secret to spell it out: every later step reads the
+      # normalized value from GITHUB_ENV, so nothing downstream can use the
+      # unqualified URL. The value is never printed.
+      - name: Require TLS on the Supabase admin connection
+        shell: bash
+        env:
+          RAW_SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${RAW_SUPABASE_DB_URL:-}" ]]; then
+            echo "::error title=Missing Supabase admin connection::Add SUPABASE_DB_URL using POSTGRES_URL_NON_POOLING or a direct administrative connection for the canonical Supabase project."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          import sys
+          from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+          raw = os.environ.get("RAW_SUPABASE_DB_URL", "").strip()
+          parts = urlsplit(raw)
+          query = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True) if key.lower() != "sslmode"]
+          query.append(("sslmode", "require"))
+          normalized = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+          if not parts.scheme or not parts.netloc:
+              print("::error title=Invalid Supabase admin connection::SUPABASE_DB_URL is not a complete PostgreSQL connection URL.", file=sys.stderr)
+              raise SystemExit(1)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
+              handle.write("SUPABASE_DB_URL=" + normalized + "\n")
+          print("Supabase admin connection normalized to require TLS.")
+          PY
+
       - name: Verify Supabase admin connection
         shell: bash
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
           if [[ -z "${SUPABASE_DB_URL:-}" ]]; then
@@ -231,7 +265,7 @@ jobs:
       - name: Verify production data and baseline schema against parent commit
         shell: bash
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
@@ -314,7 +348,7 @@ jobs:
       - name: Apply pending production migrations before deployment
         shell: bash
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: |
           set -euo pipefail
@@ -324,13 +358,13 @@ jobs:
       - name: Restore source-verified Quran tafsir corpus
         shell: bash
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
         run: bash scripts/restore-quran-tafsir.sh
 
       - name: Verify production schema after migration
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
           EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
           TAFSIR_EXPECTED_COUNT: "6236"
         run: bash scripts/reconcile-supabase-migration-history.sh
