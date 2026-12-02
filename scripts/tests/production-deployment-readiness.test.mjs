@@ -42,7 +42,7 @@ test("Vercel deployment readiness waits for READY and uses the exact deployment 
   assert.equal(payload.readyState, "READY");
   assert.equal(calls, 2);
   assert.deepEqual(waits, [25]);
-  assert.equal(requestUrl.pathname, "/v13/deployments/https%3A%2F%2Fzikr-audit-abc123.vercel.app");
+  assert.equal(requestUrl.pathname, "/v13/deployments/zikr-audit-abc123.vercel.app", "the API addresses a deployment by hostname; the whole URL answers 404");
   assert.equal(requestUrl.searchParams.get("teamId"), "team_test");
 });
 
