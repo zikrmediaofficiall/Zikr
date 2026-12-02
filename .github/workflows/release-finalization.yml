@@ -349,6 +349,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
+          import os
           import re
           import sys
           from pathlib import Path
