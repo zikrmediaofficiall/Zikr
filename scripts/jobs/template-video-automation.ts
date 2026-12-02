@@ -1559,6 +1559,10 @@ export async function seedAutomatedVideoRequests(
   const allowed = allTypes
     ? ALL_TYPE_VIDEO_MODES.length
     : Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance);
+  // An empty catalogue here means the Cairo day's quota is already spent, so no
+  // template selection was loaded. Seed nothing instead of failing the run: a
+  // broken catalogue throws inside loadTemplateSelectionCatalog before this point.
+  if (!templateCatalog.candidates.length) return created;
 
   for (let i = 0; i < allowed; i += 1) {
     if (await isVideoGenerationPaused()) break;
