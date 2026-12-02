@@ -16,6 +16,7 @@ const videoSourcesPage = read("src/app/admin/video/sources/page.tsx");
 const videoSourcesLogo = read("src/features/admin/video-sources/components/source-logo.tsx");
 const youtubeSocialClient = read("src/app/admin/social/social-client.tsx");
 const videoRequestApi = read("src/app/api/admin/videos/route.ts");
+const templateStudioClient = read("src/features/admin/video-templates/components/template-studio-client.tsx");
 assert.match(videoSourcesPage, /content_agent_sources/);
 assert.match(videoSourcesPage, /safeEndpointLabel/);
 assert.match(videoSourcesPage, /source_type/);
@@ -68,5 +69,7 @@ assert.ok(!contentPage.includes("content.length : \"غير متاح\"") && !cont
 assert.ok(library.includes(".in('review_status', ['editorial_review', 'scholarly_review'])"), "Library review counter must be an exact count, not a sample tally");
 assert.ok(library.includes("أحدث 100 مادة تحديثًا"), "Library table must disclose the 100-row sample");
 assert.ok(library.includes("libraryTotalResult.count ?? 0 : 'غير متاح'"), "Library total card must read the exact inventory count, not the sample size");
+assert.ok(templateStudioClient.includes("useCallback((ar: string, en: string)"), "Template studio translator must be a memoized callback so hook dependencies stay honest");
+assert.ok(!templateStudioClient.includes("const t = (ar: string, en: string) =>"), "Template studio translator must not be re-created per render inside hook closures");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");
