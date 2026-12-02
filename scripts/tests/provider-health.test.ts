@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { missingSecretNames, sanitizeProviderError, summarizeProviderHealth } from "../../src/features/videos/services/provider-health";
 
@@ -19,4 +20,17 @@ assert.ok(!wan.lastError!.includes("hf.space"));
 assert.equal(out.find((p) => p.provider === "template")!.successRate, 100);
 assert.equal(sanitizeProviderError(null), null);
 assert.deepEqual(missingSecretNames({ A: "x", B: " " }, ["A", "B", "C"]), ["B", "C"]);
+// The admin provider list must report the worker's real state. Reading the Vercel
+// environment made every worker provider look stopped while Hugging Face providers
+// were producing videos (owner screenshots 47283972/47283973).
+const section = readFileSync("src/features/videos/components/provider-health-section.tsx", "utf8");
+assert.match(section, /import \{ WORKER_VIDEO_FLAGS \} from "@\/features\/videos\/providers\/worker-flags";/);
+for (const provider of ["hf_wan", "hf_ltx_fast", "comfyui", "free_api"]) {
+  assert.match(
+    section,
+    new RegExp("    " + provider + ": WORKER_VIDEO_FLAGS\\.aiEnabled && WORKER_VIDEO_FLAGS\\."),
+    provider + " must read the worker flag mirror, not the site environment",
+  );
+}
+assert.ok(!/hf_wan: engine\.hfWanEnabled/.test(section), "the site environment must not decide provider availability");
 console.log("provider-health tests passed");

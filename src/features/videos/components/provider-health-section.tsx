@@ -1,4 +1,5 @@
 import { getVideoEngineConfig } from "@/features/videos/providers/types";
+import { WORKER_VIDEO_FLAGS } from "@/features/videos/providers/worker-flags";
 import {
   missingRequiredSecretNames,
   summarizeProviderHealth,
@@ -29,10 +30,10 @@ export async function ProviderHealthSection() {
   const enabled: Record<string, boolean> = {
     template: true,
     clip_library: engine.clipLibraryEnabled,
-    hf_wan: engine.hfWanEnabled && engine.aiEnabled,
-    hf_ltx_fast: engine.hfLtxFastEnabled && engine.aiEnabled,
-    comfyui: engine.comfyUiEnabled && engine.aiEnabled,
-    free_api: engine.freeApiEnabled && engine.aiEnabled,
+    hf_wan: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.hfWanEnabled,
+    hf_ltx_fast: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.hfLtxFastEnabled,
+    comfyui: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.comfyUiEnabled,
+    free_api: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.freeVideoProviderEnabled,
   };
 
   return (
@@ -41,6 +42,9 @@ export async function ProviderHealthSection() {
         <h2 className="text-2xl font-bold text-brand-gold">صحة مزودات الفيديو</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           قراءة فقط من آخر 300 طلب. الأسرار تُعرض بأسمائها الناقصة فقط، ولا تظهر قيمها. الهدف اليومي الحالي: {engine.dailyLimit} فيديو.
+        </p>
+        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
+          حالة التشغيل من بيئة العامل الفعلية: الترتيب {WORKER_VIDEO_FLAGS.order.join(" ← ")} · الحد اليومي {WORKER_VIDEO_FLAGS.dailyLimit}. المزودون يعملون داخل عامل GitHub Actions، وبيئة الموقع لا تحمل إلا أسماء الأسرار.
         </p>
       </header>
 
@@ -62,7 +66,7 @@ export async function ProviderHealthSection() {
             <article key={name} className="rounded-2xl border border-brand-gold/10 p-5 text-sm text-brand-cream/70">
               <div className="flex items-center justify-between">
                 <h3 className="font-mono text-base text-brand-cream">{name}</h3>
-                <span className={on ? "text-emerald-300" : "text-brand-cream/40"}>{on ? "مفعّل" : "متوقف"}</span>
+                <span className={on ? "text-emerald-300" : "text-brand-cream/40"}>{on ? "مفعّل في العامل" : "متوقف"}</span>
               </div>
               {h ? (
                 <dl className="mt-3 grid grid-cols-2 gap-2">
