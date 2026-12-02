@@ -9,6 +9,7 @@ import { getDuaBySlug } from '@/features/dua/services/dua';
 import type { Dua } from '@/features/dua/types/dua';
 import { pageMetadata } from '@/lib/site';
 import { getRequestLocale } from '@/lib/i18n/server';
+import { RelatedContent } from "@/components/content/related-content";
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 1800;
@@ -165,6 +166,8 @@ export default async function DuaDetailPage({
           <Button href="/dua" variant="secondary">{isEnglish ? "Back to Duas" : "العودة إلى الأدعية"}</Button>
         </div>
       </Card>
+      <RelatedContent type="dua" slug={slug} isEnglish={isEnglish} />
+
     </Container>
   );
 }

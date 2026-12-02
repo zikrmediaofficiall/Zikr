@@ -7,6 +7,7 @@ import { Container } from "@/components/ui/container";
 import { AdSenseSlot } from "@/components/layout/adsense-slot";
 import { Card } from "@/components/ui/card";
 import { getArticleBySlug } from "@/features/articles/services/articles";
+import { RelatedContent } from "@/components/content/related-content";
 import type { Article } from "@/features/articles/types/articles";
 import { pageMetadata, siteConfig } from "@/lib/site";
 import { estimateReadingMinutes, PUBLIC_CONTENT_THRESHOLDS, splitEditorialParagraphs } from "@/lib/content-quality";
@@ -258,6 +259,8 @@ export default async function ArticleDetailPage({
       )}
 
       <AdSenseSlot isEnglish={isEnglish} />
+
+      <RelatedContent type="article" slug={article.slug} isEnglish={isEnglish} />
 
       {article.tags && article.tags.length > 0 && (
         <div className="flex flex-wrap gap-2 justify-center" aria-label={isEnglish ? "Article tags" : "وسوم المقال"}>
