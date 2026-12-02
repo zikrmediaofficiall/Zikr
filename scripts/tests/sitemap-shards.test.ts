@@ -44,7 +44,7 @@ assert.deepEqual(
 
 const sitemapSource = readFileSync("src/app/sitemap.ts", "utf8");
 const shardRouteSource = readFileSync("src/app/sitemap-content/[id]/route.ts", "utf8");
-const indexRouteSource = readFileSync("src/app/sitemap-index.xml/route.ts", "utf8");
+const indexRouteSource = readFileSync("src/app/(ar)/sitemap-index.xml/route.ts", "utf8");
 assert.match(sitemapSource, /filterIndexableSitemapRoutes\([\s\S]*uniqueRoutes\(\[\.\.\.staticRoutes, \.\.\.dynamicRoutes\]\)/);
 assert.match(sitemapSource, /item\.type === ["']story["'][\s\S]*item\.metadata\?\.age_appropriate === true/);
 assert.match(sitemapSource, /getSitemapShardCountForEntryCount\(entries\.length\)/);
@@ -74,7 +74,7 @@ assert.match(sitemapSource, /getDuas\(undefined, 1000, ["']ar["']\)/);
 assert.match(sitemapSource, /getPublicContentLibrary\(1000\)/);
 assert.match(sitemapSource, /getArticles\(undefined, 1000, ["']ar["']\)/);
 
-const llmsSource = readFileSync("src/app/llms.txt/route.ts", "utf8");
+const llmsSource = readFileSync("src/app/(ar)/llms.txt/route.ts", "utf8");
 assert.match(llmsSource, /siteConfig\.url\.replace/);
 assert.match(llmsSource, /Public sitemap index: \$\{SITE_URL\}\/sitemap-index\.xml/);
 assert.doesNotMatch(llmsSource, /Public sitemap: \$\{SITE_URL\}\/sitemap\.xml/);
