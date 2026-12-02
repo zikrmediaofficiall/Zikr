@@ -1,6 +1,6 @@
 {
- "migrationCount": 489,
- "latestMigration": "20261202120000_content_relations",
+ "migrationCount": 490,
+ "latestMigration": "20261202140000_occasion_reminders",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -336,6 +336,13 @@
    "createdIn": "20260807090000",
    "rls": true,
    "policies": 4,
+   "dropped": false
+  },
+  {
+   "table": "occasion_reminders",
+   "createdIn": "20261202140000",
+   "rls": true,
+   "policies": 1,
    "dropped": false
   },
   {
@@ -1081,6 +1088,12 @@
   },
   {
    "path": "/api/kids/videos",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
+   "path": "/api/occasions/upcoming",
    "methods": [
     "GET"
    ]

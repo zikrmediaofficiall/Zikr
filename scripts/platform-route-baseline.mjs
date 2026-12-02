@@ -2,7 +2,7 @@
 // Both route discovery and project-integrity checks import this single source of truth.
 export const EXPECTED_PLATFORM_PAGES = 146;
 // 84 Next.js route handlers are present after adding the guarded video clips endpoint.
-export const EXPECTED_PLATFORM_APIS = 84;
+export const EXPECTED_PLATFORM_APIS = 85;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

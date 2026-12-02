@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { createOccasionAction, toggleOccasionPublishedAction } from "./actions";
+import { createOccasionReminderAction, toggleOccasionReminderAction } from "./reminder-actions";
+import { hasAdminPermission } from "@/features/admin/services/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,12 @@ type OccasionRow = {
   gregorian_date: string | null;
   is_published: boolean;
   sort_order: number;
+  occasion_reminders: Array<{
+    id: string;
+    days_before: number;
+    title_ar: string;
+    is_enabled: boolean;
+  }>;
 };
 
 function dateLabel(row: OccasionRow): string {
@@ -23,11 +31,12 @@ function dateLabel(row: OccasionRow): string {
 }
 
 export default async function AdminOccasionsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  await requireAdminPermission("content.manage");
+  const adminProfile = await requireAdminPermission("content.manage");
   const { error } = await searchParams;
+  const canPublish = hasAdminPermission(adminProfile.role, "content.publish");
 
   const read = await readAdminRows<OccasionRow>(
-    "/rest/v1/occasions?select=id,slug,title_ar,hijri_month,hijri_day,gregorian_date,is_published,sort_order&order=sort_order.asc,title_ar.asc&limit=200",
+    "/rest/v1/occasions?select=id,slug,title_ar,hijri_month,hijri_day,gregorian_date,is_published,sort_order,occasion_reminders(id,days_before,title_ar,is_enabled)&order=sort_order.asc,title_ar.asc&limit=200",
   );
   const rows = read.rows;
   const published = rows.filter((row) => row.is_published).length;
@@ -112,6 +121,7 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
                   <th className="px-3 py-2">المناسبة</th>
                   <th className="px-3 py-2">التاريخ</th>
                   <th className="px-3 py-2">الحالة</th>
+                  <th className="px-3 py-2">التذكيرات</th>
                   <th className="px-3 py-2">إجراء</th>
                 </tr>
               </thead>
@@ -124,6 +134,35 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
                     </td>
                     <td className="px-3 py-2 text-xs text-brand-cream/60">{dateLabel(row)}</td>
                     <td className="px-3 py-2">{row.is_published ? "منشورة" : "مسودة"}</td>
+                    <td className="px-3 py-2 text-xs text-brand-cream/70">
+                      {(row.occasion_reminders ?? []).length === 0 ? (
+                        <span className="text-brand-cream/40">لا يوجد</span>
+                      ) : (
+                        <ul className="space-y-1">
+                          {(row.occasion_reminders ?? [])
+                            .slice()
+                            .sort((left, right) => right.days_before - left.days_before)
+                            .map((reminder) => (
+                              <li key={reminder.id} className="flex items-center gap-2">
+                                <span>
+                                  قبل {reminder.days_before} يوم · {reminder.title_ar}
+                                </span>
+                                {canPublish ? (
+                                  <form action={toggleOccasionReminderAction}>
+                                    <input type="hidden" name="id" value={reminder.id} />
+                                    <input type="hidden" name="is_enabled" value={reminder.is_enabled ? "false" : "true"} />
+                                    <button type="submit" className="rounded-full border border-brand-gold/30 px-2 py-0.5 text-[11px] text-brand-gold hover:bg-brand-gold/10">
+                                      {reminder.is_enabled ? "إيقاف" : "تفعيل"}
+                                    </button>
+                                  </form>
+                                ) : (
+                                  <span className="text-[11px] text-brand-cream/40">{reminder.is_enabled ? "مفعّل" : "موقوف"}</span>
+                                )}
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                    </td>
                     <td className="px-3 py-2">
                       <form action={toggleOccasionPublishedAction}>
                         <input type="hidden" name="id" value={row.id} />
@@ -138,6 +177,46 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
               </tbody>
             </table>
           </div>
+        )}
+      </section>
+
+      <section className="mt-6 rounded-3xl border border-brand-gold/10 bg-black/15 p-5">
+        <h2 className="text-lg font-bold text-brand-gold">تذكير بمناسبة</h2>
+        <p className="mt-1 text-xs text-brand-cream/40">
+          التذكير يُنشأ موقوفًا. يُفعّل من الجدول أعلاه بعد مراجعة نصه، ويُقرأ من /api/occasions/upcoming مع التاريخ الميلادي القادم للمناسبة.
+        </p>
+        {rows.length === 0 ? (
+          <p className="mt-3 text-sm text-brand-cream/50">أنشئ مناسبة أولًا.</p>
+        ) : (
+          <form action={createOccasionReminderAction} className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs text-brand-cream/60">
+              المناسبة
+              <select name="occasion_id" required className="mt-1 w-full rounded-xl border border-brand-gold/20 bg-black/30 px-3 py-2 text-sm text-brand-cream">
+                {rows.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.title_ar}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs text-brand-cream/60">
+              قبل المناسبة بعدد أيام (0–30)
+              <input name="days_before" inputMode="numeric" defaultValue="0" className="mt-1 w-full rounded-xl border border-brand-gold/20 bg-black/30 px-3 py-2 text-sm text-brand-cream" />
+            </label>
+            <label className="text-xs text-brand-cream/60 sm:col-span-2">
+              نص التذكير
+              <input name="title_ar" required placeholder="غدًا أول أيام رمضان" className="mt-1 w-full rounded-xl border border-brand-gold/20 bg-black/30 px-3 py-2 text-sm text-brand-cream" />
+            </label>
+            <label className="text-xs text-brand-cream/60 sm:col-span-2">
+              تفاصيل إضافية (اختياري)
+              <textarea name="body_ar" rows={2} className="mt-1 w-full rounded-xl border border-brand-gold/20 bg-black/30 px-3 py-2 text-sm text-brand-cream" />
+            </label>
+            <div className="sm:col-span-2">
+              <button type="submit" className="rounded-full border border-brand-gold/30 bg-brand-gold/10 px-4 py-2 text-sm text-brand-gold">
+                إنشاء تذكير
+              </button>
+            </div>
+          </form>
         )}
       </section>
 
