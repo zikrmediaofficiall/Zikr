@@ -322,16 +322,33 @@ export async function updateVideoRequestStatus(
   }
 }
 
+// The word YouTube search matches is the one a viewer types, so the subject leads the
+// title and the hook follows it. The previous order put a generic hook first, which
+// pushed the searched phrase past the visible cut on the channel page and in search.
+const YOUTUBE_CATEGORY_LABELS: Record<string, string> = {
+  quran: 'تلاوة وتدبر',
+  hadith: 'حديث شريف',
+  dua: 'دعاء',
+  adhkar: 'أذكار',
+  story: 'قصة إسلامية',
+};
+
 export function generateYoutubeMetadata(request: VideoGenerationRequest) {
   const isShort = isVerticalVideo(request);
   const content = contentObject(request);
   const sourceLabel = typeof content.sourceLabel === 'string' ? content.sourceLabel : '';
   const qualityNote = 'محتوى تعليمي موثق بإيقاع واضح وترجمة نصية سهلة القراءة.';
-  const title = fitTitle(`${pickTitleHook(request.category, request.id)} | ${request.title}`, 100);
+  const subject = request.title.replace(/\s+/g, ' ').trim();
+  const hook = pickTitleHook(request.category, request.id);
+  const title = fitTitle(subject ? `${subject} | ${hook}` : hook, 100);
   const seo = resolveSeoTerms(request.category, content.audience);
+  // YouTube only shows the first three hashtags above the title, so the description
+  // carries exactly those and keeps the rest out of the visible row.
+  const visibleHashtags = seo.hashtags.slice(0, 3);
+  const searchLine = [subject, YOUTUBE_CATEGORY_LABELS[request.category]].filter(Boolean).join(' — ');
   return {
     title,
-    description: [sourceSocialCaption(request), qualityNote, sourceLabel, isShort ? '#Shorts' : '', seo.hashtags.join(' ')].filter(Boolean).join('\n\n'),
+    description: [searchLine, sourceSocialCaption(request), qualityNote, sourceLabel, isShort ? '#Shorts' : '', visibleHashtags.join(' ')].filter(Boolean).join('\n\n'),
     tags: [...seo.tags, ...(isShort ? ['shorts', 'ريلز'] : [])],
     categoryId: '27',
     isShort,
