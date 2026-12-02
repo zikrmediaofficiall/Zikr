@@ -5,6 +5,8 @@ const read = (path) => readFileSync(path, "utf8");
 const library = read("src/app/admin/library/page.tsx");
 const queues = read("src/app/admin/queues/page.tsx");
 const knowledge = read("src/features/admin/services/knowledge.ts");
+const contentPage = read("src/app/admin/content/page.tsx");
+const contentService = read("src/features/admin/services/content.ts");
 const videos = read("src/app/videos/page.tsx");
 const facebookPosts = read("src/features/social/services/facebook-public-posts.ts");
 const mediaRoute = read("src/app/api/admin/media/route.ts");
@@ -26,8 +28,8 @@ assert.match(videoRequestApi, /resolveCloudinaryVideoPoster/);
 const migration = read("supabase/migrations/20261110085520_add_hadith_chapter.sql");
 
 assert.ok(
-  library.includes("x.review_status === 'editorial_review' || x.review_status === 'scholarly_review'"),
-  "Library review metric must exclude approved and published records",
+  library.includes(".in('review_status', ['editorial_review', 'scholarly_review'])"),
+  "Library review metric must be an exact count limited to editorial/scholarly review states",
 );
 assert.ok(queues.includes('"completed", "retry_wait", "failed"'), "Video queue must expose completed jobs");
 assert.ok(queues.includes('"generated", "approved", "published", "completed"'), "Translation queue must expose generated and approved jobs");
@@ -57,5 +59,14 @@ assert.ok(library.includes("{canPublish && !item.published && <form"), "Publish 
 assert.ok(library.includes("{canPublish && item.published && <form"), "Unpublish form must render only for roles that may run it");
 assert.ok(library.includes("{canDelete && <form"), "Delete form must render only for roles that may run it");
 assert.ok(library.includes("تظهر لك فقط الإجراءات التي تسمح بها صلاحيات دورك"), "Library page must explain that hidden actions are role-gated");
+assert.ok(contentService.includes("getManagedContentCounts"), "Content service must expose exact inventory counts");
+assert.ok(contentService.split("count: \"exact\"").length - 1 >= 2 || contentService.split("count: 'exact'").length - 1 >= 2, "Content counts must use exact head counts");
+assert.ok(contentPage.includes("getManagedContentCounts"), "Content page must read the exact inventory counts");
+assert.ok(contentPage.includes("عدد دقيق لكامل الجرد"), "Content total card must say the count is exact");
+assert.ok(contentPage.includes("أحدث 20 عنصرًا من كل نوع"), "Content list must disclose the 20-per-type sample");
+assert.ok(!contentPage.includes("content.length : \"غير متاح\"") && !contentPage.includes("content.length - publishedCount"), "Content cards must not present the sample size as the inventory total");
+assert.ok(library.includes(".in('review_status', ['editorial_review', 'scholarly_review'])"), "Library review counter must be an exact count, not a sample tally");
+assert.ok(library.includes("أحدث 100 مادة تحديثًا"), "Library table must disclose the 100-row sample");
+assert.ok(!library.includes("rows.length : 'غير متاح'"), "Library total card must not present the sample size as the total");
 
 console.log("Admin screen, Facebook feed, and media audit regression contracts passed.");

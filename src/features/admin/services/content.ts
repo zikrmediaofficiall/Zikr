@@ -39,6 +39,50 @@ export async function getScheduledContent(): Promise<ScheduledContentItem[]> {
   }
 }
 
+export type ManagedContentCounts = {
+  total: number;
+  published: number;
+};
+
+// Review finding P2: the inventory cards on /admin/content were computed from the
+// limited samples shown in the list (20 rows per table), so anything older than the
+// sample was invisible and the "total" was wrong. These are independent exact counts.
+export async function getManagedContentCounts(): Promise<ManagedContentCounts> {
+  try {
+    const supabase = await createClient();
+    const tables = [
+      "stories",
+      "articles",
+      "competitions",
+      "memorization_plans",
+      "pinned_messages",
+    ] as const;
+    const results = await Promise.all(
+      tables.flatMap((table) => [
+        supabase.from(table).select("id", { count: "exact", head: true }),
+        supabase.from(table).select("id", { count: "exact", head: true }).eq("published", true),
+      ]),
+    );
+    const failed = results.find((result) => result.error);
+    if (failed) {
+      throw new Error(failed.error?.message ?? "Unknown count query error");
+    }
+    let total = 0;
+    let published = 0;
+    results.forEach((result, index) => {
+      if (index % 2 === 0) {
+        total += result.count ?? 0;
+      } else {
+        published += result.count ?? 0;
+      }
+    });
+    return { total, published };
+  } catch (error) {
+    console.error("[admin/content] failed to count managed content:", error);
+    throw error;
+  }
+}
+
 export async function getManagedContent(): Promise<ManagedContentItem[]> {
   try {
     const supabase = await createClient();
