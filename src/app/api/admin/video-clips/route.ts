@@ -5,6 +5,7 @@ import { recordAdminAuditEvent } from '@/features/admin/services/audit';
 import { runPostCommitAudit } from '@/features/admin/services/post-commit-audit';
 import { readBoundedJsonBody } from '@/lib/request/bounded-json-body';
 import { supabaseServerAdminRequest } from '@/lib/supabase/admin-rest';
+import { CLIP_AUTO_APPROVAL_RULE, clipRegistrationDecision } from '@/features/videos/providers/clip-provenance';
 import { validateClipRow, type ClipCategory, type ClipLibraryRow, type ClipSourceKind } from '@/features/videos/providers/clip-library';
 
 export const runtime = 'nodejs';
@@ -140,6 +141,9 @@ export async function POST(request: NextRequest) {
   };
   const validation = validateClipRow(candidate);
   if (!validation.ok) return responseError(validation.reason, 422);
+  // The checks above still gate every asset. Own-provenance footage is signed off
+  // by the standing owner rule; anything sourced externally waits for a human.
+  const registration = clipRegistrationDecision(sourceKind, reviewer);
 
   try {
     const rows = await supabaseServerAdminRequest<ClipLibraryRow[]>(
@@ -160,9 +164,9 @@ export async function POST(request: NextRequest) {
           source_kind: sourceKind,
           rights_license: license,
           rights_evidence: evidence,
-          rights_reviewer: reviewer,
+          rights_reviewer: registration.rightsReviewer,
           rights_reviewed_at: reviewedAt,
-          status: 'pending',
+          status: registration.status,
           created_by: auth.profile.id,
         }),
         timeoutMs: 12000,
@@ -170,12 +174,22 @@ export async function POST(request: NextRequest) {
     );
     const created = rows?.[0];
     if (!created?.id) throw new Error('Supabase did not return the created clip row.');
-    const auditRecorded = await recordClipAudit('video.clip.create', created.id, {
-      category,
-      audience,
-      sourceKind,
-      status: 'pending',
-    });
+    const auditRecorded = await recordClipAudit(
+      registration.autoApproved ? 'video.clip.auto_approve' : 'video.clip.create',
+      created.id,
+      registration.autoApproved
+        ? {
+            category,
+            audience,
+            sourceKind,
+            previousStatus: 'pending',
+            status: registration.status,
+            rule: CLIP_AUTO_APPROVAL_RULE,
+            ownProvenance: true,
+            rightsReviewedAt: reviewedAt,
+          }
+        : { category, audience, sourceKind, status: registration.status },
+    );
     return NextResponse.json({ clip: created, auditRecorded }, {
       status: 201,
       headers: { 'Cache-Control': 'no-store' },

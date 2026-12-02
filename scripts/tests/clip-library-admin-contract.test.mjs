@@ -13,7 +13,15 @@ assert.ok(route.includes("requireAdminStepUpApi('video.manage'"), "writes must r
 assert.ok(client.includes("redirectToAdminStepUp(data.nextPath)"), "admin writes must complete the Step-Up flow when required");
 assert.ok(route.includes("readBoundedJsonBody(request, MAX_BODY_BYTES)"), "JSON payload must be size-bounded");
 assert.ok(route.includes("validateClipRow(candidate)"), "clip metadata must pass shared Cloudinary/rights validation");
-assert.ok(route.includes("status: 'pending'"), "new clips must not be approved on create");
+assert.ok(route.includes("status: registration.status") && route.includes("clipRegistrationDecision(sourceKind, reviewer)"),
+  "registration must decide the status from provenance, never approve external footage");
+const provenance = readFileSync("src/features/videos/providers/clip-provenance.ts", "utf8");
+const ownProvenanceLine = provenance.split("\n").find((line) => line.includes("OWN_PROVENANCE_SOURCE_KINDS = new Set")) || "";
+assert.ok(ownProvenanceLine.includes('"flow_manual"') && ownProvenanceLine.includes('"owned_original"') &&
+  !ownProvenanceLine.includes("stock_licensed") && !ownProvenanceLine.includes("other_documented"),
+  "only footage the project produces or owns may auto-approve");
+assert.ok(provenance.includes("status: \"approved\"") && provenance.includes("status: \"pending\""),
+  "own-provenance clips register approved; externally sourced clips register pending");
 assert.ok(route.includes("statusFilter = '&status=eq.pending'"), "approval must be a compare-and-set from pending");
 assert.ok(route.includes("rights_reviewer: approvalReviewer") && route.includes("rights_reviewed_at: approvalReviewedAt"), "the actual approving admin and review time must replace the pending uploader placeholder");
 assert.ok(route.includes("rightsReviewer: approvalReviewer") && route.includes("rightsReviewedAt: approvalReviewedAt"), "the admin audit record must carry the same approving identity and timestamp");
@@ -34,4 +42,4 @@ assert.ok(migration.includes("grant select, insert, update on table public.video
 assert.ok(migration.includes("mark_video_clip_library_used"), "clip usage counter must have an atomic RPC");
 assert.ok(migration.includes("grant execute on function public.mark_video_clip_library_used(uuid) to service_role"), "clip usage RPC must be service-role-only");
 
-console.log("Clip library admin contract passed: step-up, bounded input, pending-by-default, CAS approval, audit, Cloudinary checks, navigation and schema separation.");
+console.log("Clip library admin contract passed: step-up, bounded input, provenance-based registration status, CAS approval, audit, Cloudinary checks, navigation and schema separation.");
