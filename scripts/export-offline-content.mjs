@@ -32,6 +32,20 @@ if (process.argv.includes('--required') && !serviceRoleKey) {
 
 const supabaseUrl = assertCanonicalSupabaseProjectUrl(rawSupabaseUrl);
 
+// The kids catalog declares its audience as an age band (age_group) while some
+// rows leave the numeric age_min/age_max null. Normalize the bounds from the
+// band so the offline snapshot always carries a numeric age, matching the
+// database backfill in migration 20261203030000.
+function normalizeKidsAgeBounds(row) {
+  if (!row || typeof row.age_group !== 'string') return row;
+  const match = /^(\d{1,2})-(\d{1,2})$/.exec(row.age_group);
+  if (!match) return row;
+  const ageMin = row.age_min ?? Number(match[1]);
+  const ageMax = row.age_max ?? Number(match[2]);
+  if (ageMin === row.age_min && ageMax === row.age_max) return row;
+  return { ...row, age_min: ageMin, age_max: ageMax };
+}
+
 const datasets = [
   ['surahs', 'quran_surahs', 'select=*', 'order=order.asc,id.asc'],
   ['ayahs', 'quran_ayahs', 'select=*', 'order=surah_id.asc,ayah_number.asc,id.asc'],
@@ -135,6 +149,7 @@ for (const [dataset, table, ...filters] of datasets) {
   if (dataset === 'kids') {
     blockedKidsRoutes = getBlockedKidsRoutes(previousKidsRows, rows, previous.routes);
     rows = rows.filter((row) => row && (row.type !== 'story' || row.metadata?.age_appropriate === true));
+    rows = rows.map(normalizeKidsAgeBounds);
   }
   const configuredMinimum = minimumRecords[dataset] ?? 0;
   const minimum = isParentScopedOfflineDataset(dataset)
