@@ -221,7 +221,7 @@ for (const route of offlineManifest.routes || []) {
 }
 
 requireText('public/sw.js', [
-  'const CACHE_NAME = "zikr-v15"',
+  'const CACHE_NAME = "zikr-v16"',
   'APP_SHELL_CACHE_PATTERN = /^zikr-v\\d+$/',
   'APP_SHELL_CACHE_PATTERN.test(cacheName)',
   'CACHE_OFFLINE_ROUTES',

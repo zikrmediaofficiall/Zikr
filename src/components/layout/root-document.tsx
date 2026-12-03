@@ -182,6 +182,10 @@ export async function RootDocument({
         />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
+        {/* Same-origin, so it survives a blocked inline script or a failed hydration: if the
+            route fallback is still on screen after a full load, it reloads once, then offers
+            a real retry instead of an endless spinner. */}
+        <script src="/loading-guard.js" defer />
         {themeCss ? <style dangerouslySetInnerHTML={{ __html: themeCss }} /> : null}
       </head>
       <body className={locale === "ar" ? "font-arabic antialiased" : "font-sans antialiased"}>
