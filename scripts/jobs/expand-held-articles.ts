@@ -80,7 +80,7 @@ const SYSTEM_INSTRUCTION = [
   "أعد JSON فقط بالمفاتيح: title (٨-٩٠ حرفًا)، summary (٤٠-١٦٠ حرفًا)، content (النص الكامل بالنص العادي مع أسطر جديدة).",
 ].join("\n");
 
-async function expand(article: HeldArticle): Promise<Expansion> {
+async function expand(article: HeldArticle, previous?: Expansion): Promise<Expansion> {
   const metadata = article.metadata ?? {};
   const references = Array.isArray((metadata as { references?: unknown }).references)
     ? ((metadata as { references: Array<{ url?: string; title_ar?: string; source_type?: string }> }).references)
@@ -96,6 +96,12 @@ async function expand(article: HeldArticle): Promise<Expansion> {
       references,
     },
     outputContract: { title: "string", summary: "string", content: "string" },
+    ...(previous ? {
+      previousAttempt: {
+        chars: (previous.content ?? "").trim().length,
+        note: "المحاولة السابقة كانت أقصر من المطلوب. أعد كتابة المقال كاملًا وأطول، ولا تكتفِ بملخص.",
+      },
+    } : {}),
   });
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent?key=" + encodeURIComponent(GEMINI_KEY),
@@ -105,7 +111,7 @@ async function expand(article: HeldArticle): Promise<Expansion> {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
         contents: [{ role: "user", parts: [{ text: payload }] }],
-        generationConfig: { temperature: 0.4, responseMimeType: "application/json" },
+        generationConfig: { temperature: 0.4, responseMimeType: "application/json", maxOutputTokens: 8192 },
       }),
       signal: AbortSignal.timeout(90000),
     },
@@ -136,8 +142,12 @@ async function main() {
       ? ((metadata as { references: Array<{ url?: string }> }).references).filter((reference) => typeof reference.url === "string" && reference.url) as Array<{ url: string }>
       : [];
     try {
-      const expansion = await expand(article);
-      const verdict = checkExpansion(article, expansion, references);
+      let expansion = await expand(article);
+      let verdict = checkExpansion(article, expansion, references);
+      if (!verdict.ok && verdict.reason === "below_depth_bar") {
+        expansion = await expand(article, expansion);
+        verdict = checkExpansion(article, expansion, references);
+      }
       if (!verdict.ok) {
         held2 += 1;
         await rest("/rest/v1/articles?id=eq." + encodeURIComponent(article.id), {
