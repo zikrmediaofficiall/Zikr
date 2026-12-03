@@ -3,7 +3,7 @@
 **Last updated: 2026-10-30**  
 **Client pack marker:** `offline-content-version-v7`  
 **Manifest version:** regenerated from the live public catalog during each CI/production build  
-**Service worker cache:** `zikr-v16`  
+**Service worker cache:** `zikr-v17`  
 **IndexedDB schema:** `ZikrOfflineDB` version 6
 
 ## What is available offline
