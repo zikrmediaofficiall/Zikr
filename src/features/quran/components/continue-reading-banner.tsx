@@ -1,10 +1,22 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import { BookOpen, ChevronLeft } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { getLastReadPosition } from '@/features/quran/actions';
 
-export async function ContinueReadingBanner() {
-  const progress = await getLastReadPosition();
+type Progress = Awaited<ReturnType<typeof getLastReadPosition>>;
+
+// Reading progress is per visitor, so it loads in the browser. Reading the login
+// cookie on the server would force the whole Quran index to render per request.
+export function ContinueReadingBanner() {
+  const [progress, setProgress] = useState<Progress>(null);
+  useEffect(() => {
+    let active = true;
+    getLastReadPosition().then((value) => { if (active) setProgress(value); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   if (!progress) return null;
 
   const surahName = progress.surah_name ?? `سورة ${progress.surah_id}`;
