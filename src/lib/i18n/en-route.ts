@@ -1,3 +1,4 @@
+import { createElement, type ComponentType } from "react";
 import type { Metadata } from "next";
 import { localizePath } from "@/lib/i18n/paths";
 import { setRequestLocale } from "@/lib/i18n/locale-slot";
@@ -79,9 +80,14 @@ export function englishRouteMetadata(routeModule: RouteModule, fallbackPath: str
  * Wrap an Arabic page so it renders English. The locale comes from the URL tree,
  * not from headers or cookies, which keeps the English page cacheable.
  */
-export function withEnglishLocale<Props, Result>(Page: (props: Props) => Result) {
-  return function EnglishPage(props: Props): Result {
+export function withEnglishLocale<Props extends object>(
+  Page: (props: Props) => unknown,
+) {
+  // Render the Arabic page as an element, not a direct call: some pages are client
+  // components and cannot be invoked from the server. The locale is written before
+  // React renders the child, so everything below sees "en".
+  return function EnglishPage(props: Props) {
     setRequestLocale("en");
-    return Page(props);
+    return createElement(Page as unknown as ComponentType<Props>, props);
   };
 }
