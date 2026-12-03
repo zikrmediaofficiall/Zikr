@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 const read = (path: string) => readFileSync(path, "utf8");
 
 const guard = read("public/loading-guard.js");
-const loading = read("src/app/(ar)/loading.tsx");
+const { existsSync } = await import("node:fs");
+const loading = existsSync("src/app/(ar)/loading.tsx") ? read("src/app/(ar)/loading.tsx") : "";
 const rootDocument = read("src/components/layout/root-document.tsx");
 const serviceWorker = read("public/sw.js");
 const offlinePack = read("src/lib/offline-pack.ts");
@@ -14,8 +15,10 @@ assert.ok(guard.includes("sessionStorage"), "the guard must remember that it alr
 assert.ok(guard.includes("location.reload"), "the guard must reload the page");
 assert.ok(guard.includes("data-route-fallback-retry"), "the guard must render a retry control");
 
-assert.ok(loading.includes('data-route-fallback="root"'), "the root fallback must carry the marker");
-assert.ok(!/^['"]use client['"]/m.test(loading), "the root fallback must stay a server component");
+assert.ok(guard.includes("main"), "the guard must also recognise an unmarked loading shell");
+// The root route must not sit behind a Suspense boundary at all: a streamed document
+// whose content segment never arrives is exactly the state the user reported.
+assert.ok(!loading.includes("export default"), "the root route must not ship a loading boundary");
 
 assert.ok(
   rootDocument.includes("/loading-guard.js"),

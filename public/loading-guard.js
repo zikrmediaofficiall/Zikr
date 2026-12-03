@@ -18,8 +18,15 @@
   var RECHECK_MS = 4000;
   var MAX_RECHECKS = 3;
 
+  var LOADING_TEXT = /^(?:جاري التحميل(?:\.\.\.)?|loading(?:\.\.\.)?|جاري تحميل المحتوى القرآني)$/i;
+
   function fallback() {
-    return document.querySelector('[data-route-fallback]');
+    var marked = document.querySelector('[data-route-fallback]');
+    if (marked) return marked;
+    // Older fallbacks carry no marker: recognise them by the loading text inside <main>.
+    var main = document.querySelector('main');
+    if (main && LOADING_TEXT.test((main.textContent || '').trim())) return main;
+    return null;
   }
 
   function lastReloadAt() {
