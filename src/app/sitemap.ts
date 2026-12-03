@@ -102,10 +102,23 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       getKidsContent("ar").catch(() => []),
     ]);
 
+    // One URL per hadith: 2,964 pages that until now had no URL a crawler could
+    // discover. Verse pages are indexable too, but the 6,236 of them are deliberately
+    // left out of the sitemap for now so a first crawl does not read the site as a mass
+    // of near-duplicate detail URLs; they stay reachable from the surah pages and their
+    // own canonical metadata.
+    const HADITH_DETAIL_LIMIT = 5000;
+    const hadithDetailRows = await supabaseServerAnonRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
+      `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&limit=${HADITH_DETAIL_LIMIT}`,
+    ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
+
     const dynamicRoutes: MetadataRoute.Sitemap = [
       ...surahs.map((surah: Surah) => route(`/quran/${surah.number}`, { lastModified: now, changeFrequency: "monthly", priority: 0.8 })),
       ...scholars.map((scholar: Scholar) => route(`/scholars/${scholar.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
       ...hadithBooks.map((book: HadithBook) => route(`/hadith/${book.slug ?? book.id}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
+      ...hadithDetailRows
+        .filter((row) => row.hadith_books?.slug && row.hadith_number)
+        .map((row) => route(`/hadith/${row.hadith_books!.slug}/${row.hadith_number}`, { lastModified: now, changeFrequency: "yearly", priority: 0.6 })),
       ...stories.filter((story: Story) => (story.content?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS).map((story: Story) => route(`/stories/${story.slug}`, { lastModified: now, changeFrequency: "weekly", priority: 0.7 })),
       ...articles
         .filter(article => (article.content?.trim().length ?? 0) >= MIN_INDEXABLE_EDITORIAL_CHARS)

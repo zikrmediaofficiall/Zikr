@@ -11,6 +11,7 @@ import { ShareButton } from '@/components/ui/share-button';
 import { pageMetadata } from '@/lib/site';
 import { parsePositiveIntegerRouteSegment } from '@/lib/route-params';
 import { getRequestLocale } from '@/lib/i18n/server';
+import { siteConfig } from '@/lib/site';
 
 export const revalidate = 3600;
 
@@ -29,16 +30,28 @@ export async function generateMetadata({ params }: AyahPageProps): Promise<Metad
     ? await getSurahMetaFromDb(surahId, locale)
     : null;
   
+  // Every verse gets its own indexable page. It is not a thin duplicate: the page
+  // carries the Uthmani text, the attributed translation, the tafsir, the neighbouring
+  // verses (hadith, videos, occasion, story), all
+  // server-rendered with a canonical URL and structured data.
+  const [verse, tafsirRecord] = surahId !== null && ayahId !== null
+    ? await Promise.all([
+        getAyahFromDb(surahId, ayahId, locale).catch(() => null),
+        getTafsirRecordFromDb(surahId, ayahId).catch(() => null),
+      ])
+    : [null, null];
+  const verseText = (verse?.textAr ?? verse?.text ?? '').replace(/\s+/g, ' ').trim();
+  const tafsirText = (isEnglish ? tafsirRecord?.tafsir_en : tafsirRecord?.tafsir_ar) ?? '';
+  const description = (tafsirText || verseText).replace(/\s+/g, ' ').slice(0, 155)
+    || (isEnglish ? 'Read the verse with its tafsir and translation.' : 'اقرأ الآية مع تفسيرها وترجمتها.');
+
   return pageMetadata({
     title: surahMeta && ayahId !== null
       ? (isEnglish ? `${surahMeta.name} · Verse ${ayahId}` : `سورة ${surahMeta.name} - الآية ${ayahId}`)
       : (isEnglish ? `Verse ${p.ayah}` : `الآية ${p.ayah}`),
-    description: isEnglish ? "Read the Arabic verse and its attributed English translation." : 'عرض الآية وتفسيرها من داخل صفحة السورة في منصة ذِكرٌ.',
+    description,
     path: `/quran/${p.surah}/${p.ayah}`,
-    // Individual verses are useful detail screens, but the complete surah is
-    // the public SEO landing page. Avoid flooding the index with thousands of
-    // near-duplicate detail URLs.
-    noindex: true,
+    noindex: false,
   });
 }
 
@@ -54,7 +67,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
   const [dbSurahMeta, dbAyah, dbTafsirRecord] = await Promise.all([
     getSurahMetaFromDb(surahId, locale),
     getAyahFromDb(surahId, ayahId, locale),
-    getTafsirRecordFromDb(surahId, ayahId),
+    getTafsirRecordFromDb(surahId, ayahId)
   ]);
 
   const surahMeta = dbSurahMeta;
@@ -147,6 +160,26 @@ export default async function AyahPage({ params }: AyahPageProps) {
           </CardContent>
         </Card>
       </div>
+
+
+      <script
+        type='application/ld+json'
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'Quotation',
+            text: ayah.textAr ?? ayah.text,
+            inLanguage: 'ar',
+            isPartOf: {
+              '@type': 'Book',
+              name: isEnglish ? surahMeta.name : `سورة ${surahMeta.name}`,
+              url: `${siteConfig.url}/quran/${surahMeta.number}`,
+            },
+            url: `${siteConfig.url}/quran/${surahMeta.number}/${ayah.numberInSurah}`,
+            publisher: { '@type': 'Organization', name: siteConfig.name },
+          }),
+        }}
+      />
     </Container>
   );
 }
