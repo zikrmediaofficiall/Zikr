@@ -12,6 +12,8 @@ interface MushafBookmarkProps {
   /** Whether this ayah is the currently saved bookmark */
   isCurrentBookmark: boolean;
   onBookmarkChange?: (ayahNumber: number | null) => void;
+  /** Render English labels on English pages; Arabic is the default. */
+  isEnglish?: boolean;
 }
 
 export function MushafBookmark({
@@ -20,7 +22,9 @@ export function MushafBookmark({
   surahName,
   isCurrentBookmark,
   onBookmarkChange,
+  isEnglish = false,
 }: MushafBookmarkProps) {
+  const t = (ar: string, en: string) => (isEnglish ? en : ar);
   const [pending, startTransition] = useTransition();
   const [localBookmark, setLocalBookmark] = useState(isCurrentBookmark);
 
@@ -32,9 +36,9 @@ export function MushafBookmark({
         if (res.success) {
           setLocalBookmark(false);
           onBookmarkChange?.(null);
-          toast.success('تم حذف علامة القراءة');
+          toast.success(t('تم حذف علامة القراءة', 'Reading bookmark removed'));
         } else {
-          toast.error('تعذَّر حذف العلامة');
+          toast.error(t('تعذَّر حذف العلامة', 'Could not remove the bookmark'));
         }
       } else {
         // Set bookmark
@@ -56,8 +60,8 @@ export function MushafBookmark({
     <button
       onClick={handleClick}
       disabled={pending}
-      title={localBookmark ? 'إزالة علامة القراءة' : 'ضع علامة قراءة هنا'}
-      aria-label={localBookmark ? 'إزالة علامة القراءة' : 'ضع علامة قراءة هنا'}
+      title={localBookmark ? t('إزالة علامة القراءة', 'Remove reading bookmark') : t('ضع علامة قراءة هنا', 'Set a reading bookmark here')}
+      aria-label={localBookmark ? t('إزالة علامة القراءة', 'Remove reading bookmark') : t('ضع علامة قراءة هنا', 'Set a reading bookmark here')}
       className={`inline-flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-all disabled:opacity-50 ${
         localBookmark
           ? 'text-amber-400 bg-amber-400/15 hover:bg-amber-400/25'
@@ -69,7 +73,7 @@ export function MushafBookmark({
       ) : (
         <Bookmark className="w-4 h-4" />
       )}
-      <span>{localBookmark ? 'علامتي' : 'ضع علامة'}</span>
+      <span>{localBookmark ? t('علامتي', 'Bookmarked') : t('ضع علامة', 'Bookmark')}</span>
     </button>
   );
 }

@@ -87,7 +87,7 @@ export default async function SurahPage({
         </div>
         {isEnglish ? (
           <div className="rounded-xl border border-brand-gold/15 bg-black/15 p-4 text-sm leading-6 text-brand-cream/70" dir="ltr">
-            <strong className="text-brand-gold">English translation:</strong> The Meaning of the Glorious Koran, Marmaduke Pickthall (1930), edition <code>en.pickthall</code>. Arabic remains the canonical source text. Verses without an available English entry remain visible in Arabic.
+            <strong className="text-brand-gold">English translation:</strong> The Meaning of the Glorious Koran, Marmaduke Pickthall (1930). Arabic remains the canonical source text. Verses without an available English entry remain visible in Arabic.
           </div>
         ) : null}
       </header>
@@ -145,7 +145,7 @@ export default async function SurahPage({
                           </p>
                         )}
                         {ayah.textEnEdition === "en.pickthall" ? (
-                          <p className="mt-2 text-[11px] text-brand-cream/40">Marmaduke Pickthall · en.pickthall</p>
+                          <p className="mt-2 text-[11px] text-brand-cream/40">Marmaduke Pickthall (1930)</p>
                         ) : null}
                       </div>
                     ) : null}
@@ -156,11 +156,13 @@ export default async function SurahPage({
                   <BookmarkButton
                     keyRef={`quran:${result.surah.number}:${ayah.numberInSurah}`}
                     itemType="quran"
+                    isEnglish={isEnglish}
                     initialSaved={favoritedRefs.has(
                       `quran:${result.surah.number}:${ayah.numberInSurah}`
                     )}
                   />
                   <MushafBookmark
+                    isEnglish={isEnglish}
                     surahId={result.surah.number}
                     ayahNumber={ayah.numberInSurah}
                     surahName={result.surah.name}
