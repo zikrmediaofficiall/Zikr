@@ -42,7 +42,7 @@ for (const rel of publicPages) {
   assert.ok(existsSync(mirror), `missing English mirror for /${rel}`);
   const source = readFileSync(mirror, "utf8");
   assert.match(source, /englishRouteMetadata/, `${rel} mirror must rebuild metadata for /en`);
-  assert.match(source, /export \{ default \}/, `${rel} mirror must render the Arabic page component`);
+  assert.match(source, /withEnglishLocale\(ArabicPage\)/, `${rel} mirror must render the Arabic page component in English`);
 }
 
 // No English mirror may exist for private or API routes.
