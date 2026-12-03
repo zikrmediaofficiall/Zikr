@@ -78,8 +78,15 @@ jobs:
           fi
           command -v ffmpeg >/dev/null 2>&1
           command -v ffprobe >/dev/null 2>&1
-      - name: Upload and register as pending
+      - name: Upload and register the clip
         env:
+          # Owner decision 2026-12-03 13:10 Cairo ("تلقائي و مش عايز حاجه تقف في
+          # الحقوق و الجودة"): own-provenance clips publish automatically instead of
+          # waiting for a hand review. Every media, silence, size and rights-evidence
+          # check still runs first, each automatic approval writes an
+          # admin_audit_events row, and CLIP_AUTO_APPROVAL_DISABLED=1 forces every
+          # clip back to pending without a code change.
+          CLIP_AUTO_APPROVAL: "1"
           CLIP_TITLE: ${{ inputs.title }}
           CLIP_CATEGORY: ${{ inputs.category }}
           CLIP_AUDIENCE: ${{ inputs.audience }}

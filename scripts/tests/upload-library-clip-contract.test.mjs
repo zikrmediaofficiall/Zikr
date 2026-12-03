@@ -50,3 +50,9 @@ assert.ok(!script.includes("CLIP_LIBRARY_ENABLED"), "manual ingestion must not t
 assert.ok(!script.includes("publishToYoutube") && !script.includes("publishToFacebook"), "upload must never publish externally");
 
 console.log("Manual clip upload contract passed: pinned action, exact release asset, media normalization, no-overwrite Cloudinary upload, DB reconciliation and safe compensation.");
+
+const clipWorkflow = readFileSync(".github/workflows/upload-library-clip.yml", "utf8");
+assert.ok(
+  clipWorkflow.includes('CLIP_AUTO_APPROVAL: "1"'),
+  "the manual clip workflow must enable the owner-approved automatic approval switch",
+);
