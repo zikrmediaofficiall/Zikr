@@ -50,7 +50,7 @@ const MANIFEST_DB_KEY = "offline_manifest";
 const COMPLETION_DB_KEY = "offline_completion_v1";
 // v7 adds the complete public audio, scholars, and kids-games catalog.
 const VERSION_KEY = "offline-content-version-v7";
-const OFFLINE_CACHE_NAME = "zikr-v15";
+const OFFLINE_CACHE_NAME = "zikr-v16";
 const ROUTE_SNAPSHOT_URL = "/offline-content/v2/routes.json";
 // Keep the client verifier, offline pack, and Service Worker on one cache name.
 const ROUTE_CACHE_REQUEST = "CACHE_OFFLINE_ROUTES";

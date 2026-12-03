@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path: string) => readFileSync(path, "utf8");
+
+const guard = read("public/loading-guard.js");
+const loading = read("src/app/(ar)/loading.tsx");
+const rootDocument = read("src/components/layout/root-document.tsx");
+const serviceWorker = read("public/sw.js");
+const offlinePack = read("src/lib/offline-pack.ts");
+
+assert.ok(guard.includes("[data-route-fallback]"), "the guard must look for the fallback marker");
+assert.ok(guard.includes("sessionStorage"), "the guard must remember that it already reloaded");
+assert.ok(guard.includes("location.reload"), "the guard must reload the page");
+assert.ok(guard.includes("data-route-fallback-retry"), "the guard must render a retry control");
+
+assert.ok(loading.includes('data-route-fallback="root"'), "the root fallback must carry the marker");
+assert.ok(!/^['"]use client['"]/m.test(loading), "the root fallback must stay a server component");
+
+assert.ok(
+  rootDocument.includes("/loading-guard.js"),
+  "the root document must load the guard so it runs even when hydration never completes",
+);
+
+assert.ok(serviceWorker.includes('url.searchParams.has("_rsc")'), "the service worker must bypass the cache for RSC payloads");
+assert.ok(serviceWorker.includes('request.headers.get("RSC")'), "the service worker must recognise the RSC header");
+
+const swCache = serviceWorker.match(/const CACHE_NAME = "([^"]+)"/)?.[1];
+assert.ok(swCache, "the service worker must declare its cache name");
+assert.ok(
+  offlinePack.includes(`const OFFLINE_CACHE_NAME = "${swCache}"`),
+  "the offline pack cache name must match the service worker cache",
+);
+
+console.log("Route fallback guard contract passed: marker, reload guard, retry, and RSC cache bypass.");

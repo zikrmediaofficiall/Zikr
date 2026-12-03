@@ -189,7 +189,7 @@ for (const token of [
   'offline-content-version-v7',
   'OFFLINE_CACHE_NAME',
   'isCacheableOfflinePageRoute',
-  'zikr-v15',
+  'zikr-v16',
   'offlineDb.replaceAllMany(pendingDatasets)',
   'verifyCompletedRoutes(completion.cachedRoutes)',
   'routesComplete',
@@ -209,7 +209,7 @@ for (const token of [
 
 const serviceWorker = read(serviceWorkerPath);
 for (const token of [
-  'CACHE_NAME = "zikr-v15"',
+  'CACHE_NAME = "zikr-v16"',
   'credentials: "omit"',
   'APP_SHELL_CACHE_PATTERN = /^zikr-v\\d+$/',
   'APP_SHELL_CACHE_PATTERN.test(cacheName)',
@@ -230,7 +230,7 @@ if (htmlHandlerStart !== -1) {
 const coreMatch = serviceWorker.match(/const CORE_INSTALL_ASSETS = \[([\s\S]*?)\];/);
 if (coreMatch && coreMatch[1].includes('"/"')) failures.push('Service worker must not pre-cache the root HTML route');
 if (serviceWorker.includes('const CACHE_NAME = "zikr-v10"')) failures.push('Legacy service worker cache version zikr-v10 must not remain');
-if (!offlinePack.includes('const OFFLINE_CACHE_NAME = "zikr-v15"')) failures.push('Offline pack cache name must match Service Worker cache zikr-v15');
+if (!offlinePack.includes('const OFFLINE_CACHE_NAME = "zikr-v16"')) failures.push('Offline pack cache name must match Service Worker cache zikr-v16');
 const quranAudioCacheName = offlineAudio.match(/const CACHE_NAME = ["']([^"']+)["']/)?.[1] ?? "";
 if (quranAudioCacheName !== "zikr-quran-audio-v1") failures.push("Quran audio downloads must use their dedicated persistent cache");
 if (/^zikr-v\d+$/.test(quranAudioCacheName)) failures.push("Quran audio cache must never match the app-shell cache cleanup pattern");

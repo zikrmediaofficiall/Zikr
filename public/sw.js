@@ -11,7 +11,7 @@ const isCanonicalWebWorker =
 importScripts("/sw-prayer-times-cache.js");
 
 // Service Worker for Zikr PWA
-const CACHE_NAME = "zikr-v15";
+const CACHE_NAME = "zikr-v16";
 const APP_SHELL_CACHE_PATTERN = /^zikr-v\d+$/;
 const OFFLINE_CONTENT_PREFIX = "/offline-content/";
 const MAX_OFFLINE_ROUTES = 400;
@@ -319,6 +319,14 @@ self.addEventListener("fetch", event => {
 
   if (request.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
+
+  // React Server Component payloads belong to one deploy: a cached copy keeps pointing at
+  // a previous build's segments and chunks, and a client router that receives one can sit
+  // on a route fallback forever. They are small, so they always go to the network.
+  if (url.searchParams.has("_rsc") || request.headers.get("RSC") === "1") {
+    event.respondWith(fetch(request));
+    return;
+  }
 
   // Local same-origin audio (adhan, salawat, kids themes) is bundled with the
   // app and small enough to serve fully offline. Cross-origin recitation
