@@ -21,6 +21,11 @@ export default function AndroidReleaseCard() {
   const [release, setRelease] = useState<AppVersion | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inApp, setInApp] = useState(false);
+  // The version block is fetched in the browser. Rendering it before hydration
+  // finishes would make the first client render differ from the server HTML
+  // (React #418), so it only appears once the component has mounted.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
   useEffect(() => { setInApp(isInAppClient()); }, []);
 
   useEffect(() => {
@@ -59,7 +64,7 @@ export default function AndroidReleaseCard() {
           : "يتم توجيه التنزيل تلقائيًا إلى أحدث إصدار مستقر بعد التحقق من التوقيع وCommit المصدر وبصمات SHA-256. ملف APK للتثبيت المباشر، وAAB للنشر عبر المتاجر."}
       </p>
 
-      {release ? (
+      {mounted && release ? (
         <div className="grid gap-3 sm:grid-cols-3 text-right" dir="rtl">
           <div className="rounded-xl border border-brand-gold/10 bg-black/15 p-4">
             <p className="text-xs text-brand-cream/35">{isEnglish ? "Version" : "الإصدار"}</p>
@@ -78,13 +83,13 @@ export default function AndroidReleaseCard() {
 
       <div className="flex flex-wrap justify-center gap-3">
         <a
-          href={release?.apkUrl ?? "/api/download/android"}
+          href={(mounted ? release?.apkUrl : undefined) ?? "/api/download/android"}
           className="inline-flex items-center justify-center rounded-full bg-brand-gold px-8 py-3 font-bold text-black hover:bg-brand-gold/90 transition-colors"
         >
           {isEnglish ? "Download latest APK" : "تنزيل أحدث APK"}
         </a>
         <a
-          href={release?.aabUrl ?? "/api/download/android/aab"}
+          href={(mounted ? release?.aabUrl : undefined) ?? "/api/download/android/aab"}
           className="inline-flex items-center justify-center rounded-full border border-brand-gold/30 px-6 py-3 font-bold text-brand-gold hover:bg-brand-gold/10 transition-colors"
         >
           {isEnglish ? "Download AAB" : "تنزيل AAB"}
