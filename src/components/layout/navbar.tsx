@@ -50,9 +50,11 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
           <span className="text-2xl font-bold tracking-tight text-brand-gold transition-opacity group-hover:opacity-80">
             {isEnglish ? "ZIKR" : "ذِكرٌ"}
           </span>
-          <span className="hidden pt-1 font-mono text-xs tracking-widest text-brand-gold/55 sm:block">
-            ZIKR
-          </span>
+          {isEnglish ? null : (
+            <span className="hidden pt-1 font-mono text-xs tracking-widest text-brand-gold/55 sm:block">
+              ZIKR
+            </span>
+          )}
         </Link>
 
         <LanguageAwareNav links={visibleLinks} />

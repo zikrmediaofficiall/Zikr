@@ -665,7 +665,7 @@ async function autoPublishEnabled(): Promise<boolean> {
 
 async function recordAutoPublish(
   row: AutoPublishRow,
-  action: "inserted" | "attested",
+  action: "inserted" | "updated" | "attested",
   targetTable: string,
   targetId: string | null,
   checks: unknown,
@@ -768,14 +768,20 @@ async function runAutoPublishPass(now: string) {
           summary.results.push({ external_id: raw.external_id, published: false, reason: decision.reason });
           continue;
         }
+        // One tafsir row per ayah: the corpus is asserted at exactly one row per
+        // (surah, ayah) by the release gate. Matching on source_url let a second
+        // edition of the same ayah (quran.com vs alquran.cloud) insert a duplicate
+        // row, so the lookup is keyed on the ayah alone and an existing row is
+        // updated in place instead of duplicated.
         const { data: existing } = await supabase
           .from("quran_tafsir")
           .select("id")
           .eq("surah_id", key.surah)
           .eq("ayah_number", key.ayah)
-          .eq("source_url", raw.source_url)
+          .order("created_at", { ascending: true })
+          .limit(1)
           .maybeSingle();
-        let targetId = existing?.id ?? null;
+        const targetId = existing?.id ?? null;
         if (!targetId) {
           const { data: inserted, error: insertError } = await supabase
             .from("quran_tafsir")
@@ -790,11 +796,24 @@ async function runAutoPublishPass(now: string) {
             .select("id")
             .single();
           if (insertError) throw insertError;
-          targetId = inserted?.id ?? null;
+          await recordAutoPublish(raw, "inserted", "quran_tafsir", inserted?.id ?? null, decision.checks, now);
+          summary.published += 1;
+          summary.results.push({ external_id: raw.external_id, published: true, action: "inserted" });
+          continue;
         }
-        await recordAutoPublish(raw, "inserted", "quran_tafsir", targetId, decision.checks, now);
+        const { error: updateError } = await supabase
+          .from("quran_tafsir")
+          .update({
+            tafsir_ar: raw.body,
+            author: decision.author,
+            source_url: raw.source_url,
+            retrieved_at: now,
+          })
+          .eq("id", targetId);
+        if (updateError) throw updateError;
+        await recordAutoPublish(raw, "updated", "quran_tafsir", targetId, decision.checks, now);
         summary.published += 1;
-        summary.results.push({ external_id: raw.external_id, published: true, action: "inserted" });
+        summary.results.push({ external_id: raw.external_id, published: true, action: "updated" });
         continue;
       }
 
