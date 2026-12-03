@@ -80,6 +80,26 @@ const SYSTEM_INSTRUCTION = [
   "أعد JSON فقط بالمفاتيح: title (٨-٩٠ حرفًا)، summary (٤٠-١٦٠ حرفًا)، content (النص الكامل بالنص العادي مع أسطر جديدة).",
 ].join("\n");
 
+function isTransient(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /Gemini HTTP (429|500|502|503|504)/.test(message) || /aborted due to timeout|fetch failed|ECONNRESET/i.test(message);
+}
+
+async function expandWithRetry(article: HeldArticle, previous?: Expansion): Promise<Expansion> {
+  const delays = [0, 8000, 20000];
+  let lastError: unknown = null;
+  for (const delay of delays) {
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+    try {
+      return await expand(article, previous);
+    } catch (error) {
+      lastError = error;
+      if (!isTransient(error)) throw error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
 async function expand(article: HeldArticle, previous?: Expansion): Promise<Expansion> {
   const metadata = article.metadata ?? {};
   const references = Array.isArray((metadata as { references?: unknown }).references)
@@ -142,10 +162,10 @@ async function main() {
       ? ((metadata as { references: Array<{ url?: string }> }).references).filter((reference) => typeof reference.url === "string" && reference.url) as Array<{ url: string }>
       : [];
     try {
-      let expansion = await expand(article);
+      let expansion = await expandWithRetry(article);
       let verdict = checkExpansion(article, expansion, references);
       if (!verdict.ok && verdict.reason === "below_depth_bar") {
-        expansion = await expand(article, expansion);
+        expansion = await expandWithRetry(article, expansion);
         verdict = checkExpansion(article, expansion, references);
       }
       if (!verdict.ok) {
