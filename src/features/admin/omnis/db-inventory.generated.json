@@ -1020,6 +1020,12 @@
    ]
   },
   {
+   "path": "/api/home-videos",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
    "path": "/api/internal/youtube-facebook/cleanup-media",
    "methods": [
     "POST"
