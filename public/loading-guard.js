@@ -1,31 +1,86 @@
 /*
  * Route fallback guard.
  *
- * A server-rendered route fallback ("جاري التحميل") that never resolves leaves the page
- * looking permanently broken, and it survives exactly the cases React cannot fix: a
- * cached document, a chunk the browser refuses to run, a stalled stream, or a hydration
- * that never completes. This runs as a plain same-origin script, so it works even when
- * hydration does not.
+ * Two jobs, both of them plain same-origin JavaScript so they keep working when
+ * React does not:
  *
- * If the fallback is still on screen after a full document load, reload once (which
- * clears the stale state); if it is still there after that reload, replace the spinner
- * with a real retry instead of spinning forever.
+ * 1. Finish a streamed Suspense swap ourselves. React streams the real content
+ *    into a hidden <div id="S:n"> and expects its own inline script to move it
+ *    into place. When that script never runs - a cached document, a blocked
+ *    chunk, a truncated stream, a stalled hydration - the page keeps showing the
+ *    loading fallback forever. This script performs the same move as soon as the
+ *    content exists, so the page no longer depends on that script.
+ *
+ * 2. If a fallback is still on screen after a full document load, reload once
+ *    (which clears the stale state); if it is still there after that reload,
+ *    replace the spinner with a real retry instead of spinning forever.
  */
 (function () {
   var STAMP = 'zikr:route-fallback-reload-at';
   var RELOAD_GUARD_MS = 120000;
-  var FIRST_CHECK_MS = 12000;
-  var RECHECK_MS = 4000;
-  var MAX_RECHECKS = 3;
+  var FIRST_CHECK_MS = 3000;
+  var RECHECK_MS = 1500;
+  var MAX_RECHECKS = 10;
+  var OBSERVE_MS = 30000;
 
-  var LOADING_TEXT = /^(?:جاري التحميل(?:\.\.\.)?|loading(?:\.\.\.)?|جاري تحميل المحتوى القرآني)$/i;
+  var LOADING_TEXT = /جاري التحميل|جاري تحميل المحتوى|loading/i;
+
+  function resolveBoundary(template) {
+    var segment = document.getElementById('S:' + template.id.slice(2));
+    if (!segment || !segment.firstChild) return false;
+    var parent = template.parentNode;
+    if (!parent) return false;
+
+    // Drop the fallback that sits between the boundary template and its closing
+    // marker, the same region React replaces.
+    var remove = [];
+    var closeMarker = null;
+    var node = template.nextSibling;
+    while (node) {
+      if (node.nodeType === 8 && node.data === '/$') {
+        closeMarker = node;
+        break;
+      }
+      if (node.nodeType === 8 && node.data === '$?') break;
+      remove.push(node);
+      node = node.nextSibling;
+    }
+    for (var i = 0; i < remove.length; i++) {
+      if (remove[i].parentNode) remove[i].parentNode.removeChild(remove[i]);
+    }
+
+    while (segment.firstChild) parent.insertBefore(segment.firstChild, template);
+    parent.removeChild(template);
+    if (closeMarker && closeMarker.parentNode) closeMarker.parentNode.removeChild(closeMarker);
+    if (segment.parentNode) segment.parentNode.removeChild(segment);
+    return true;
+  }
+
+  function resolveSegments() {
+    var moved = false;
+    // Boundaries can nest, so keep going while progress is being made.
+    for (var pass = 0; pass < 40; pass++) {
+      var templates = document.querySelectorAll('template[id^="B:"]');
+      var progressed = false;
+      for (var i = 0; i < templates.length; i++) {
+        if (resolveBoundary(templates[i])) progressed = true;
+      }
+      if (!progressed) break;
+      moved = true;
+    }
+    return moved;
+  }
 
   function fallback() {
     var marked = document.querySelector('[data-route-fallback]');
     if (marked) return marked;
-    // Older fallbacks carry no marker: recognise them by the loading text inside <main>.
     var main = document.querySelector('main');
-    if (main && LOADING_TEXT.test((main.textContent || '').trim())) return main;
+    if (!main) return null;
+    var text = (main.textContent || '').replace(/\s+/g, ' ').trim();
+    if (LOADING_TEXT.test(text) && text.length < 400) return main;
+    // A boundary that still has no content behind it after we tried to resolve it:
+    // the stream never delivered, so the skeleton will never be replaced.
+    if (main.querySelector('template[id^="B:"]')) return main;
     return null;
   }
 
@@ -54,6 +109,14 @@
       message.textContent = isEnglish
         ? 'The page did not finish loading.'
         : 'الصفحة لم تكتمل في التحميل.';
+    } else {
+      var status = document.createElement('p');
+      status.setAttribute('data-route-fallback-text', '');
+      status.style.cssText = 'margin:0 0 8px;font-weight:600';
+      status.textContent = isEnglish
+        ? 'The page did not finish loading.'
+        : 'الصفحة لم تكتمل في التحميل.';
+      node.appendChild(status);
     }
     var spinner = node.querySelector('[data-route-fallback-spinner]');
     if (spinner) spinner.style.display = 'none';
@@ -83,6 +146,7 @@
   }
 
   function check(attempt) {
+    resolveSegments();
     var node = fallback();
     if (!node) return;
     if (document.visibilityState === 'hidden') return;
@@ -100,7 +164,20 @@
     window.location.reload();
   }
 
+  function watch() {
+    if (typeof MutationObserver !== 'function' || !document.body) return;
+    var observer = new MutationObserver(function () {
+      resolveSegments();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.setTimeout(function () {
+      observer.disconnect();
+    }, OBSERVE_MS);
+  }
+
   function start() {
+    resolveSegments();
+    watch();
     if (!fallback()) return;
     window.setTimeout(function () {
       check(0);

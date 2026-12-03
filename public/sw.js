@@ -11,7 +11,7 @@ const isCanonicalWebWorker =
 importScripts("/sw-prayer-times-cache.js");
 
 // Service Worker for Zikr PWA
-const CACHE_NAME = "zikr-v16";
+const CACHE_NAME = "zikr-v17";
 const APP_SHELL_CACHE_PATTERN = /^zikr-v\d+$/;
 const OFFLINE_CONTENT_PREFIX = "/offline-content/";
 const MAX_OFFLINE_ROUTES = 400;
