@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { checkExpansion, EXPANSION_LIMITS } from "../lib/article-expansion";
+import { checkExpansion, EXPANSION_LIMITS, EXPANSION_TARGET } from "../lib/article-expansion";
 
 const original = {
   title: "خطة حفظ القرآن للمبتدئ",
@@ -31,5 +31,11 @@ assert.deepEqual(latin, { ok: false, reason: "not_arabic" }, "the body must be A
 
 assert.ok(EXPANSION_LIMITS.minChars >= 800, "the depth bar must stay meaningful");
 assert.ok(EXPANSION_LIMITS.maxChars > EXPANSION_LIMITS.minChars, "the length cap must be above the depth bar");
+
+
+// The prompt band must sit above the hard bar: the model undershoots the number it is
+// asked for, so asking for exactly the bar produced drafts that failed at 1,758 characters.
+assert.ok(EXPANSION_TARGET.minChars > EXPANSION_LIMITS.minChars, "the requested band must clear the depth bar");
+assert.ok(EXPANSION_TARGET.maxChars <= EXPANSION_LIMITS.maxChars, "the requested band must stay under the length cap");
 
 console.log("Article expansion contract passed: depth, references, attribution and language rules all enforced.");
