@@ -4,7 +4,10 @@ import { QuranCatalogPage } from "@/features/quran/components/quran-catalog-page
 import { pageMetadata } from "@/lib/site";
 import { getRequestLocale } from "@/lib/i18n/server";
 
-export const dynamic = "force-dynamic";
+
+// The index is built from the bundled Mushaf corpus and has no per-visitor data
+// (reading progress loads in the browser), so it can be rendered once and cached.
+export const revalidate = 3600;
 
 export const metadata: Metadata = pageMetadata({
   title: "القرآن الكريم",
