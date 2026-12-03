@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const home = readFileSync("src/app/(ar)/page.tsx", "utf8");
+const featuredVideos = readFileSync("src/features/home/components/featured-videos.tsx", "utf8");
+const homeVideosApi = readFileSync("src/app/api/home-videos/route.ts", "utf8");
 const catalog = readFileSync("src/lib/navigation/catalog.ts", "utf8");
 const sections = readFileSync("src/app/(ar)/sections/page.tsx", "utf8");
 
 assert.match(home, /const visibleGroups = SITE_CATALOG/, "Home must render the canonical catalogue");
-assert.match(home, /getVideos\(undefined, 4\)/, "Home must surface recent published videos from the canonical video service");
+assert.match(homeVideosApi, /getVideos\(undefined, 4\)/, "Home must surface recent published videos from the canonical video service");
+assert.match(home, /<FeaturedVideos /, "Home must render the featured video shelf");
+assert.match(homeVideosApi, /force-dynamic/, "The home video list must stay uncached so Kids publication changes apply at once");
 assert.match(home, /showFeaturedVideos[\s\S]*?isSectionVisible\('\/videos'\)/, "Featured videos must obey section visibility and homepage settings");
-assert.match(home, /featured-videos-heading/, "Home must include a dedicated published video shelf");
+assert.match(featuredVideos, /featured-videos-heading/, "Home must include a dedicated published video shelf");
 assert.match(home, /استكشف كل أقسام ذِكر/, "Hero must include a clear route to section discovery");
 assert.match(home, /getSectionVisibility/, "Home must consume the persisted administrator visibility settings");
 assert.match(home, /getSectionDisplayOrder/, "Home must consume the persisted administrator section order");

@@ -89,7 +89,7 @@ const prayerDeploy = releaseWorkflow.indexOf("supabase functions deploy prayer-n
 const sourceAgentGuard = releaseWorkflow.indexOf("Recheck approved main SHA immediately before source-agent deployment");
 const sourceAgentDeploy = releaseWorkflow.indexOf("supabase functions deploy source-verified-content-agent");
 const migrationApply = releaseWorkflow.indexOf("Verify production already carries every migration this release ships");
-const productionDeploy = releaseWorkflow.indexOf("vercel deploy --prebuilt --prod");
+const productionDeploy = releaseWorkflow.indexOf("vercel deploy --prebuilt --archive=tgz --prod");
 assert.ok(edgeFunctionGuard >= 0 && prayerDeploy > edgeFunctionGuard, "the approved-main SHA preflight must guard the prayer notification Edge Function deployment");
 assert.ok(sourceAgentGuard > prayerDeploy && sourceAgentGuard < sourceAgentDeploy, "the source-agent deployment must revalidate main after the first Edge Function deploy so a mid-release main advance fails closed");
 assert.ok(sourceAgentDeploy > sourceAgentGuard, "release finalization must deploy the source-verified content agent only after its own exact-main SHA guard");

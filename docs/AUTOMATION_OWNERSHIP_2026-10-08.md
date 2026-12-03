@@ -12,6 +12,7 @@
 | Admin Release service | Android release tag/draft orchestration | `src/features/releases/services/github-release-manager.ts` + `/admin/release` |
 | GitHub Actions | Android asset verification/publishing | `publish-android-release-assets.yml` |
 | GitHub Actions | CircleCI configuration validation | `circleci-config-validation.yml` |
+| GitHub Actions | Release-gate CI mirror (`ci/github: <job>` contexts) | `ci-mirror.yml` |
 | GitHub Actions | Supabase production health probe | `supabase-production-health.yml` |
 | CircleCI | Production web application build + build/release documentation | `application-build-docs` |
 | CircleCI | Release-only source verification | `source-verify` |
@@ -38,6 +39,7 @@
 8. The English sync remains a CircleCI recurring workload; the Supabase source agent is a separate source-ingestion workload and does not perform English translation.
 9. Prayer scheduling exists only in Supabase pg_cron + `prayer-notification-worker`.
 10. The legacy `sync-youtube-facebook` Edge Function and its production scheduler are retired.
+11. The release gate accepts either the CircleCI context or the GitHub Actions `ci/github: <job>` context for each required check, because `ci-mirror.yml` runs the same commands. Neither source may publish a status under the other's name.
 
 ## Queue ownership
 

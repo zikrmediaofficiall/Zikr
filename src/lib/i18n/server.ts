@@ -1,5 +1,6 @@
 import "server-only";
 
+import { readRequestLocaleSlot, setRequestLocale } from "@/lib/i18n/locale-slot";
 import { cookies, headers } from "next/headers";
 import { isEnglishPath } from "@/lib/i18n/paths";
 import {
@@ -11,15 +12,24 @@ import {
   type Locale,
 } from "@/lib/i18n";
 
+export { setRequestLocale };
+
 /**
- * Resolve the request locale.
+ * Resolve the request locale for a page.
  *
- * The URL wins: a request under /en renders English, so each locale has one
- * stable, cacheable rendering that does not depend on a per-visitor cookie.
- * The cookie remains as a fallback for paths that cannot carry a locale yet
- * (Arabic tree until the English mirror covers a route, plus non-page routes).
+ * The URL tree decides: English mirrors under /en call setRequestLocale("en") and
+ * every other page is Arabic. Nothing is read from headers or cookies, so each
+ * locale has one stable, cacheable rendering. Code that really needs the
+ * visitor's cookie (non-page routes, actions) uses getVisitorLocale().
  */
 export async function getRequestLocale(): Promise<Locale> {
+  return readRequestLocaleSlot() ?? DEFAULT_LOCALE;
+}
+
+/** Cookie and path based lookup for non-page code. Opts the caller into dynamic rendering. */
+export async function getVisitorLocale(): Promise<Locale> {
+  const slot = readRequestLocaleSlot();
+  if (slot) return slot;
   const headerStore = await headers();
   const pathname = headerStore.get("x-zikr-pathname");
   if (isEnglishPath(pathname)) return "en";

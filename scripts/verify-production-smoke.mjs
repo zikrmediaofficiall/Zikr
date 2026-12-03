@@ -80,21 +80,22 @@ const CORE_CHECKS = [
   { path: "/kids/videos", label: "kids video library", expectedMain: /قصص فيديو مخصصة للأطفال|Stories made for young viewers/i },
   { path: "/data-deletion", label: "Facebook data deletion instructions", expectedMain: /حذف بيانات المستخدم.*إرسال طلب حذف البيانات/i },
   { path: "/dua/zikr-dua-expansion-14", label: "short published dua detail", minMainText: 35 },
+  { path: "/articles/how-to-read-hadith-carefully", label: "short published article detail", minMainText: 35 },
   {
-    path: "/dua/zikr-dua-expansion-14",
+    path: "/en/dua/zikr-dua-expansion-14",
     label: "English-locale published dua remains readable",
     minMainText: 35,
+    // The page locale comes from the URL, not the cookie, so the English
+    // rendering is asserted on the English route itself.
     expectedContent: /The English translation is not available yet|Original Arabic supplication for educational use/i,
-    headers: { cookie: "zikr-locale=en" },
   },
   {
-    path: "/articles/how-to-read-hadith-carefully",
+    path: "/en/articles/how-to-read-hadith-carefully",
     label: "English-locale article renders a real translation or the Arabic fallback",
     minMainText: 35,
     // This slug has a complete English translation, so the notice is not shown;
     // a genuinely untranslated article shows the notice and the Arabic body.
     expectedContent: /English translation is not available yet|When displaying a Hadith in a digital interface/,
-    headers: { cookie: "zikr-locale=en" },
   },
 ];
 

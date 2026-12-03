@@ -69,19 +69,28 @@ jobs:
 
           status = json.loads(os.environ["STATUS_JSON"])
           checks = json.loads(os.environ["CHECKS_JSON"])
+          # Every required context is published by CircleCI and by the GitHub
+          # Actions CI mirror with the same commands. A context passes when
+          # either source reports success on this exact commit; neither source
+          # may post under the other's name.
           required = {
-              "ci/circleci: config-guard",
-              "ci/circleci: source-verify",
-              "ci/circleci: application-build-docs",
-              "ci/circleci: android-release-draft",
+              "ci/circleci: config-guard": "ci/github: config-guard",
+              "ci/circleci: source-verify": "ci/github: source-verify",
+              "ci/circleci: application-build-docs": "ci/github: application-build-docs",
+              "ci/circleci: android-release-draft": "ci/github: android-release-draft",
           }
           statuses = {item.get("context"): item.get("state") for item in status.get("statuses", [])}
-          missing = sorted(required - statuses.keys())
-          failing = sorted(context for context in required if statuses.get(context) != "success")
-          # Judge only the required CircleCI contexts on this exact commit. The
-          # combined commit state also reflects unrelated contexts, such as the
-          # daily scheduled english-content-sync job, which posts onto whatever
-          # main points at when it runs and must not gate a production release.
+          missing = sorted(name for name, twin in required.items() if name not in statuses and twin not in statuses)
+          failing = sorted(
+              name for name, twin in required.items()
+              if (name in statuses or twin in statuses)
+              and statuses.get(name) != "success"
+              and statuses.get(twin) != "success"
+          )
+          # Judge only the required contexts on this exact commit. The combined
+          # commit state also reflects unrelated contexts, such as the daily
+          # scheduled english-content-sync job, which posts onto whatever main
+          # points at when it runs and must not gate a production release.
           if missing or failing:
               print("Required commit statuses are not all successful.", file=sys.stderr)
               print("Missing: " + ", ".join(missing), file=sys.stderr)
@@ -99,7 +108,7 @@ jobs:
           if latest.get("status") != "completed" or latest.get("conclusion") != "success":
               print("The latest ZIKR / Quality Gate run is not successful.", file=sys.stderr)
               sys.exit(1)
-          print("PASS: current main SHA, CircleCI required contexts, and ZIKR Quality Gate are successful.")
+          print("PASS: current main SHA, required CI contexts, and ZIKR Quality Gate are successful.")
           PY
 
       # Prefer the dedicated rotated token, but accept common GitHub secret names too. These are GitHub Actions secrets, not Vercel project environment variables.
@@ -548,7 +557,7 @@ jobs:
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          url="$(vercel deploy --prebuilt --prod --yes --scope "${VERCEL_ORG_ID}")"
+          url="$(vercel deploy --prebuilt --archive=tgz --prod --yes --scope "${VERCEL_ORG_ID}")"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Production deployment: $url"
 

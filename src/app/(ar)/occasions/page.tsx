@@ -5,7 +5,7 @@ import { getRequestLocale } from "@/lib/i18n/server";
 import { pageMetadata } from "@/lib/site";
 import { getUpcomingOccasions, relatedHref } from "@/features/occasions/services/occasions";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 600;
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
