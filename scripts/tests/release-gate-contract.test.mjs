@@ -128,6 +128,21 @@ assert.match(gate, /pullRequest\.head\?\.repo\?\.full_name/);
 assert.match(gate, /canonical GitHub repository owner/);
 assert.match(gate, /check-runs/);
 assert.ok(gate.includes("ci/circleci:"));
+assert.ok(gate.includes('const GITHUB_MIRROR_STATUS_PREFIX = "ci/github: "'), "release preflight must accept the GitHub Actions CI mirror as a second source for the required contexts");
+assert.ok(gate.includes("requiredContextCandidates(name)"), "release preflight must resolve each required context from either CI source");
+assert.ok(gate.includes('status.context.startsWith("ci/github:")'), "release preflight must fail on a non-success CI mirror context");
+const ciMirrorWorkflow = readFileSync(".github/workflows/ci-mirror.yml", "utf8");
+assert.ok(!ciMirrorWorkflow.includes("ci/circleci:"), "the CI mirror must never post a status under a CircleCI context name");
+for (const contextName of ["config-guard", "source-verify", "application-build-docs", "android-release-draft"]) {
+  assert.ok(
+    ciMirrorWorkflow.includes('"ci/github: ' + contextName + '"'),
+    "the CI mirror must publish the required gate context: " + contextName,
+  );
+  assert.ok(
+    releaseWorkflow.includes("ci/github: " + contextName),
+    "the production release must accept the CI mirror context: " + contextName,
+  );
+}
 assert.match(gate, /required check/);
 assert.match(gate, /pending/);
 

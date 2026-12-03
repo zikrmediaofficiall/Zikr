@@ -78,6 +78,24 @@ async function requireSuccessfulCheckRuns(sha, requiredNames, label) {
   }
 }
 
+// The required release contexts are published by CircleCI and by the GitHub
+// Actions CI mirror (.github/workflows/ci-mirror.yml). Both run the same
+// commands against the same commit, so a context passes when either source
+// reports success on this exact commit. Neither source may post under the
+// other's name: the mirror writes only "ci/github: <job>" contexts.
+const CIRCLECI_STATUS_PREFIX = "ci/circleci: ";
+const GITHUB_MIRROR_STATUS_PREFIX = "ci/github: ";
+
+function requiredContextCandidates(name) {
+  return [CIRCLECI_STATUS_PREFIX + name, GITHUB_MIRROR_STATUS_PREFIX + name];
+}
+
+function describeContextStates(statuses, name) {
+  return requiredContextCandidates(name)
+    .map((context) => context + "=" + (statuses.get(context)?.state || "absent"))
+    .join(", ");
+}
+
 async function requireCircleCiStatuses(
   sha,
   label,
@@ -87,20 +105,22 @@ async function requireCircleCiStatuses(
 ) {
   const payload = await api("/repos/" + repository + "/commits/" + sha + "/status");
   const statuses = latestStatusesByContext(payload.statuses || []);
-  const required = ["ci/circleci: config-guard"];
+  const required = ["config-guard"];
   if (requireReleaseBuildContexts) {
-    required.push("ci/circleci: application-build-docs", "ci/circleci: source-verify");
+    required.push("application-build-docs", "source-verify");
   }
   if (requireVercel) required.push("Vercel");
 
-  for (const context of required) {
-    const status = statuses.get(context);
-    if (!status || status.state !== "success") {
-      throw new Error(label + ': required status "' + context + '" is missing, pending, or ' + (status?.state || "absent") + " on " + sha.slice(0, 12) + ".");
+  for (const name of required) {
+    const candidates = name === "Vercel" ? ["Vercel"] : requiredContextCandidates(name);
+    if (!candidates.some((context) => statuses.get(context)?.state === "success")) {
+      const observed = name === "Vercel" ? "Vercel=" + (statuses.get("Vercel")?.state || "absent") : describeContextStates(statuses, name);
+      throw new Error(label + ': required status "' + name + '" is missing, pending, or not successful on ' + sha.slice(0, 12) + " (" + observed + ").");
     }
   }
 
-  const privateDraftVisibilityFailure = statuses.get("ci/circleci: android-release-draft");
+  const privateDraftVisibilityFailure =
+    statuses.get("ci/circleci: android-release-draft") ?? statuses.get("ci/github: android-release-draft");
   const mayIgnorePrivateDraftVisibilityFailure =
     allowPrivateDraftFailure &&
     privateDraftVisibilityFailure?.state === "failure";
@@ -110,13 +130,20 @@ async function requireCircleCiStatuses(
       status.state !== "success" &&
       !(mayIgnorePrivateDraftVisibilityFailure && status.context === "ci/circleci: android-release-draft"),
   );
+  const mirrorFailures = [...statuses.values()].filter(
+    (status) =>
+      status.context.startsWith("ci/github:") &&
+      status.state !== "success" &&
+      !(mayIgnorePrivateDraftVisibilityFailure && status.context === "ci/github: android-release-draft"),
+  );
   if (mayIgnorePrivateDraftVisibilityFailure) {
     console.warn(
-      label + ": tolerated only ci/circleci: android-release-draft=failure after authenticated manual-recovery preflight verified the unique eligible private draft.",
+      label + ": tolerated only android-release-draft=failure after authenticated manual-recovery preflight verified the unique eligible private draft.",
     );
   }
-  if (failures.length) {
-    throw new Error(label + ": non-success CircleCI contexts: " + failures.map((status) => status.context + "=" + status.state).join(", "));
+  if (failures.length || mirrorFailures.length) {
+    const allFailures = [...failures, ...mirrorFailures].map((status) => status.context + "=" + status.state).join(", ");
+    throw new Error(label + ": non-success CI contexts: " + allFailures);
   }
 }
 
