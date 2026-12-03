@@ -1,0 +1,48 @@
+/**
+ * Pure quality rules for expanding a held article. Kept out of the job so the contract
+ * test can exercise them without touching the network.
+ */
+
+export type ExpansionInput = {
+  title: string;
+  content: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export type Expansion = { title: string; summary: string; content: string };
+
+export const EXPANSION_LIMITS = { minChars: 1800, maxChars: 6000, minTitle: 8, maxTitle: 90 };
+
+const ATTRIBUTION_PATTERN = /(قال\s+الله|قال\s+رسول\s+الله|صلى\s+الله\s+عليه\s+وسلم|روى\s+(?:البخاري|مسلم)|عن\s+النبي)/;
+
+/**
+ * The generator's rules, applied to an expansion:
+ * - arabic_text: the body must actually be Arabic prose.
+ * - bounded_length: deep enough to publish, not an unbounded dump.
+ * - no_unattributed_religious_quote: an expansion may keep what the original said, but it
+ *   may not introduce a new divine or prophetic attribution of its own.
+ * - source_grounded: every reference the original carried is still in the text.
+ */
+export function checkExpansion(
+  original: ExpansionInput,
+  expansion: Expansion,
+  references: Array<{ url: string }>,
+): { ok: true } | { ok: false; reason: string } {
+  const content = (expansion.content ?? "").trim();
+  const title = (expansion.title ?? "").trim();
+  if (title.length < 8 || title.length > 90) return { ok: false, reason: "title_length" };
+  if (content.length < EXPANSION_LIMITS.minChars) return { ok: false, reason: "below_depth_bar" };
+  if (content.length > EXPANSION_LIMITS.maxChars) return { ok: false, reason: "above_length_cap" };
+  const arabic = (content.match(/[\u0600-\u06FF]/g) ?? []).length;
+  if (arabic / content.length < 0.55) return { ok: false, reason: "not_arabic" };
+  const originalText = (original.content ?? "") + "\n" + (original.title ?? "");
+  const introduced = (content.match(new RegExp(ATTRIBUTION_PATTERN.source, "g")) ?? []).length;
+  const originalAttributions = (originalText.match(new RegExp(ATTRIBUTION_PATTERN.source, "g")) ?? []).length;
+  if (introduced > originalAttributions) return { ok: false, reason: "new_religious_attribution" };
+  for (const reference of references) {
+    if (!content.includes(reference.url)) return { ok: false, reason: "missing_reference:" + reference.url };
+  }
+  return { ok: true };
+}
+

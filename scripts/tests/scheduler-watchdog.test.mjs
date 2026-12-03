@@ -11,6 +11,7 @@ const cronWorkflows = [
   "generate-ai-video.yml",
   "generate-written-content.yml",
   "publish-site-content.yml",
+  "expand-held-articles.yml",
   "english-content-sync.yml",
   "refresh-offline-content.yml",
   "storage-retention.yml",
