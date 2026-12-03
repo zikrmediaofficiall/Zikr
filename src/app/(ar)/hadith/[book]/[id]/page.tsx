@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { ChevronLeft } from 'lucide-react';
 import { ShareButton } from '@/components/ui/share-button';
 import Link from 'next/link';
-import { pageMetadata } from '@/lib/site';
+import { pageMetadata, siteConfig } from '@/lib/site';
+import { getHadithBook } from '@/features/hadith/services/hadith';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { parsePositiveIntegerRouteSegment } from '@/lib/route-params';
 
@@ -21,14 +22,18 @@ export async function generateMetadata({ params }: HadithDetailPageProps): Promi
   const { book: bookSlug, id } = await params;
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
+  // Each hadith is its own indexable page. It stopped being a near-duplicate record
+  // page when it gained the full text, the collection it belongs to, the verses it is
+  // about, so the reason for noindex no longer holds.
+  const num = parsePositiveIntegerRouteSegment(id);
+  const record = num === null ? null : await getHadithByNumber(bookSlug, num, locale).catch(() => null);
+  const text = record ? resolveHadithDisplay(record, locale).text.replace(/\s+/g, ' ').trim() : '';
+
   return pageMetadata({
     title: isEnglish ? `Hadith ${id}` : `حديث رقم ${id}`,
-    description: isEnglish ? "Read the Prophetic Hadith within its collection on ZIKR." : "قراءة الحديث النبوي الشريف ضمن صفحة الكتاب في منصة ذِكرٌ.",
+    description: text.slice(0, 155) || (isEnglish ? "Read the Prophetic Hadith within its collection on ZIKR." : "قراءة الحديث النبوي الشريف ضمن صفحة الكتاب في منصة ذِكرٌ."),
     path: `/hadith/${bookSlug}/${id}`,
-    // Keep the individual record available to users but make the collection
-    // (book) page the canonical SEO landing page rather than indexing thousands
-    // of near-identical record URLs.
-    noindex: true,
+    noindex: false,
   });
 }
 
@@ -40,10 +45,15 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
 
   if (num === null) return notFound();
 
-  const h = await getHadithByNumber(bookSlug, num, locale);
+  const [h, book] = await Promise.all([
+    getHadithByNumber(bookSlug, num, locale),
+    getHadithBook(bookSlug, 1, 1, locale).catch(() => null)
+  ]);
 
   if (!h) return notFound();
   const display = resolveHadithDisplay(h, locale);
+  const bookName = book?.name ?? bookSlug;
+  const total = book?.total ?? 0;
 
   return (
     <Container className='py-12 max-w-4xl' dir={isEnglish ? "ltr" : "rtl"}>
@@ -89,6 +99,39 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
           </div>
         </CardContent>
       </Card>
+
+      <div className='flex items-center justify-between gap-3 pt-4'>
+        {num > 1 ? (
+          <Link href={`/hadith/${bookSlug}/${num - 1}`} className='text-sm text-brand-gold hover:underline'>
+            {isEnglish ? '← Previous hadith' : '→ الحديث السابق'}
+          </Link>
+        ) : <span />}
+        {total === 0 || num < total ? (
+          <Link href={`/hadith/${bookSlug}/${num + 1}`} className='text-sm text-brand-gold hover:underline'>
+            {isEnglish ? 'Next hadith →' : '← الحديث التالي'}
+          </Link>
+        ) : <span />}
+      </div>
+
+
+      <script
+        type='application/ld+json'
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'Quotation',
+            text: display.text,
+            inLanguage: display.contentLocale,
+            isPartOf: {
+              '@type': 'Book',
+              name: bookName,
+              url: `${siteConfig.url}/hadith/${bookSlug}`,
+            },
+            url: `${siteConfig.url}/hadith/${bookSlug}/${num}`,
+            publisher: { '@type': 'Organization', name: siteConfig.name },
+          }),
+        }}
+      />
     </Container>
   );
 }
