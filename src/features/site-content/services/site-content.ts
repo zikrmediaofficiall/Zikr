@@ -81,13 +81,17 @@ export async function getSiteSetting(key: string): Promise<SiteSettingValue | nu
   // Android release metadata remains on a short TTL because CircleCI updates it too.
   const revalidate = ["seo", "social", "homepage", "section_visibility"].includes(key) ? 86400 : 300;
   try {
-    const rows = await supabaseServerAnonRequest<Array<{ value?: unknown }>>(
-      `/rest/v1/site_settings?select=value&key=eq.${encodeURIComponent(key)}&limit=1`,
-      {
-        cache: "force-cache",
-        next: { revalidate, tags: [`site-setting:${key}`] },
-      },
-    );
+    const request = supabaseServerAnonRequest<Array<{ value?: unknown }>>(
+        `/rest/v1/site_settings?select=value&key=eq.${encodeURIComponent(key)}&limit=1`,
+        {
+          cache: "force-cache",
+          next: { revalidate, tags: [`site-setting:${key}`] },
+        },
+      );
+    const rows = await Promise.race([
+      request,
+      new Promise<Array<{ value?: unknown }>>((resolve) => setTimeout(() => resolve([]), 4000)),
+    ]);
     return (rows?.[0]?.value as SiteSettingValue) ?? null;
   } catch {
     return null;
