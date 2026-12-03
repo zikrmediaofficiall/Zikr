@@ -47,3 +47,22 @@ assert.ok(
 );
 
 console.log("Route fallback guard contract passed: marker, reload guard, retry, and RSC cache bypass.");
+
+// The production CSP uses 'strict-dynamic', so a script tag without a nonce is
+// blocked unless its hash is in script-src. The guard must stay authorised by the
+// hash of the file actually shipped, and the tag must carry integrity.
+const { createHash } = await import("node:crypto");
+const { ROUTE_FALLBACK_GUARD_SHA256 } = await import("../../src/lib/route-fallback-guard-hash");
+const actualHash = `sha256-${createHash("sha256").update(readFileSync("public/loading-guard.js")).digest("base64")}`;
+assert.equal(
+  ROUTE_FALLBACK_GUARD_SHA256,
+  actualHash,
+  "run scripts/generate-route-fallback-guard-hash.mjs after changing public/loading-guard.js",
+);
+const csp = read("src/lib/csp.ts");
+assert.ok(csp.includes("ROUTE_FALLBACK_GUARD_SHA256"), "the CSP must include the guard hash");
+assert.ok(
+  /<script[\s\S]{0,200}integrity=\{ROUTE_FALLBACK_GUARD_SHA256\}/.test(rootDocument),
+  "the guard script tag must carry the matching integrity hash",
+);
+assert.ok(guard.includes("routeFallbackGuard"), "the guard must mark the document when it runs");

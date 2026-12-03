@@ -21,9 +21,16 @@
   var FIRST_CHECK_MS = 3000;
   var RECHECK_MS = 1500;
   var MAX_RECHECKS = 10;
-  var OBSERVE_MS = 30000;
 
   var LOADING_TEXT = /جاري التحميل|جاري تحميل المحتوى|loading/i;
+
+  // Proof for monitoring that the guard actually ran: the production CSP authorises
+  // this file by hash, and a blocked script leaves this marker absent.
+  try {
+    document.documentElement.dataset.routeFallbackGuard = '1';
+  } catch (_error) {
+    /* ignore */
+  }
 
   function resolveBoundary(template) {
     var segment = document.getElementById('S:' + template.id.slice(2));
@@ -146,6 +153,7 @@
   }
 
   function check(attempt) {
+    // Resolve only once we know React's own swap did not happen.
     resolveSegments();
     var node = fallback();
     if (!node) return;
@@ -164,21 +172,13 @@
     window.location.reload();
   }
 
-  function watch() {
-    if (typeof MutationObserver !== 'function' || !document.body) return;
-    var observer = new MutationObserver(function () {
-      resolveSegments();
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    window.setTimeout(function () {
-      observer.disconnect();
-    }, OBSERVE_MS);
-  }
+
 
   function start() {
-    resolveSegments();
-    watch();
-    if (!fallback()) return;
+    // Never touch the DOM while React may still be hydrating: moving a streamed
+    // segment before hydration makes the client tree disagree with the server HTML
+    // (React #418). The guard only steps in when the swap still has not happened
+    // after a full document load, which is exactly the stuck-fallback case.
     window.setTimeout(function () {
       check(0);
     }, FIRST_CHECK_MS);
