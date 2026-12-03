@@ -10,6 +10,7 @@ const cronWorkflows = [
   "auto-publish-android-release.yml",
   "generate-ai-video.yml",
   "generate-written-content.yml",
+  "publish-site-content.yml",
   "english-content-sync.yml",
   "refresh-offline-content.yml",
   "storage-retention.yml",

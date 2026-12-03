@@ -43,6 +43,7 @@
     "placeholder-media:check": "node scripts/verify-placeholder-media.mjs",
     "images:check": "node scripts/verify-image-assets.mjs",
     "background:jobs": "tsx scripts/run-background-jobs.ts",
+    "content:publish": "tsx scripts/jobs/publish-site-content.ts",
     "video:engine:check": "node scripts/video-engine-check.mjs",
     "social:backfill:native": "node scripts/import-youtube-takeout-native-facebook.mjs",
     "content:check": "node scripts/verify-content-integrity.mjs",

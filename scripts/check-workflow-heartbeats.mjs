@@ -23,6 +23,7 @@ export const WATCHDOG_TARGETS = Object.freeze([
   { workflow: "auto-publish-android-release.yml", name: "Android release poll", maxGapMinutes: 35 },
   { workflow: "generate-ai-video.yml", name: "AI video worker", maxGapMinutes: 7 * 60 },
   { workflow: "generate-written-content.yml", name: "Site content generator", maxGapMinutes: 7 * 60 },
+  { workflow: "publish-site-content.yml", name: "Site content publisher", maxGapMinutes: 40 },
   { workflow: "english-content-sync.yml", name: "English content sync", maxGapMinutes: 26 * 60 },
   { workflow: "refresh-offline-content.yml", name: "Offline content snapshot", maxGapMinutes: 26 * 60 },
   { workflow: "storage-retention.yml", name: "Storage retention", maxGapMinutes: 26 * 60 },
