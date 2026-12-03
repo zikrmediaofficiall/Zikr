@@ -376,7 +376,9 @@ for (const token of ["offline_manifest", "requestOfflineRouteCache", "cacheRoute
 }
 
 const serviceWorker = read("public/sw.js");
-for (const token of ['CACHE_NAME = "zikr-v16"', 'APP_SHELL_CACHE_PATTERN = /^zikr-v\\d+$/', 'APP_SHELL_CACHE_PATTERN.test(cacheName)', '"/settings"', "OFFLINE_CONTENT_PREFIX", "CACHE_OFFLINE_ROUTES", "cacheReferencedStaticAssets"]) {
+const swCacheVersion = serviceWorker.match(/const CACHE_NAME = "([^"]+)"/)?.[1] ?? "";
+if (!/^zikr-v\d+$/.test(swCacheVersion)) failures.push("Service worker must declare a versioned app-shell cache name");
+for (const token of [`CACHE_NAME = "${swCacheVersion}"`, 'APP_SHELL_CACHE_PATTERN = /^zikr-v\\d+$/', 'APP_SHELL_CACHE_PATTERN.test(cacheName)', '"/settings"', "OFFLINE_CONTENT_PREFIX", "CACHE_OFFLINE_ROUTES", "cacheReferencedStaticAssets"]) {
   if (!serviceWorker.includes(token)) failures.push(`Service worker missing ${token}`);
 }
 

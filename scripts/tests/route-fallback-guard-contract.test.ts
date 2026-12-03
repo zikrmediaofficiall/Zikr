@@ -16,6 +16,17 @@ assert.ok(guard.includes("location.reload"), "the guard must reload the page");
 assert.ok(guard.includes("data-route-fallback-retry"), "the guard must render a retry control");
 
 assert.ok(guard.includes("main"), "the guard must also recognise an unmarked loading shell");
+// The guard must be able to finish a streamed swap on its own: if React's inline
+// script never runs, the content stays in a hidden segment and the page shows the
+// fallback forever.
+assert.ok(
+  guard.includes('template[id^="B:"]'),
+  "the guard must find streamed Suspense boundaries",
+);
+assert.ok(
+  guard.includes("resolveSegments"),
+  "the guard must resolve streamed content itself instead of waiting for the swap script",
+);
 // The root route must not sit behind a Suspense boundary at all: a streamed document
 // whose content segment never arrives is exactly the state the user reported.
 assert.ok(!loading.includes("export default"), "the root route must not ship a loading boundary");
