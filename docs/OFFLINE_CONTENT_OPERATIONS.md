@@ -16,3 +16,9 @@ The exporter accepts this fallback only when the manifest points to the exact ca
 ## Restoring live Tafsir
 
 Do not seed or replace the database Tafsir corpus from an unverified source. Restore it only from a source with confirmed provenance, attribution, and redistribution rights, then import it through a reviewed migration/ingestion process. Once `quran_tafsir` contains at least 6,000 validated rows, the next offline snapshot run will automatically replace the retained snapshot and clear its stale marker.
+
+## Third-party feed payloads never enter the repository
+
+The repository is public. Raw payloads from a third-party content API (Quran Foundation, Sunnah.com or any other feed) must never be committed, in a migration, a fixture, an offline snapshot or a backup file. Their developer terms treat raw API data in a public repository or downloadable file as redistribution, and a committed file cannot be un-published without rewriting history.
+
+Backups of production rows live outside the repository, in private storage only, and are described in an issue or PR body by row count, ids and a checksum rather than by content. Code that references a feed (parsers, contracts, tests) may keep small hand-written samples, never a live dump.
