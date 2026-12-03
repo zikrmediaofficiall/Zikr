@@ -80,6 +80,7 @@ const CORE_CHECKS = [
   { path: "/kids/videos", label: "kids video library", expectedMain: /قصص فيديو مخصصة للأطفال|Stories made for young viewers/i },
   { path: "/data-deletion", label: "Facebook data deletion instructions", expectedMain: /حذف بيانات المستخدم.*إرسال طلب حذف البيانات/i },
   { path: "/dua/zikr-dua-expansion-14", label: "short published dua detail", minMainText: 35 },
+  { path: "/articles/how-to-read-hadith-carefully", label: "short published article detail", minMainText: 35 },
   {
     path: "/en/dua/zikr-dua-expansion-14",
     label: "English-locale published dua remains readable",
