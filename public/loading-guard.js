@@ -25,6 +25,14 @@
 
   var LOADING_TEXT = /جاري التحميل|جاري تحميل المحتوى|loading/i;
 
+  // Proof for monitoring that the guard actually ran: the production CSP authorises
+  // this file by hash, and a blocked script leaves this marker absent.
+  try {
+    document.documentElement.dataset.routeFallbackGuard = '1';
+  } catch (_error) {
+    /* ignore */
+  }
+
   function resolveBoundary(template) {
     var segment = document.getElementById('S:' + template.id.slice(2));
     if (!segment || !segment.firstChild) return false;
