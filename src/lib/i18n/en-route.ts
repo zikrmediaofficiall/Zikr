@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { localizePath } from "@/lib/i18n/paths";
-import { setRequestLocale } from "@/lib/i18n/server";
+import { setRequestLocale } from "@/lib/i18n/locale-slot";
 
 /**
  * English-tree metadata helpers.

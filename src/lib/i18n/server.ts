@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cache } from "react";
+import { readRequestLocaleSlot, setRequestLocale } from "@/lib/i18n/locale-slot";
 import { cookies, headers } from "next/headers";
 import { isEnglishPath } from "@/lib/i18n/paths";
 import {
@@ -12,17 +12,7 @@ import {
   type Locale,
 } from "@/lib/i18n";
 
-/**
- * Per-request locale slot. A page, route mirror or layout that already knows its
- * locale from the URL tree writes it here, so nothing downstream has to read
- * request headers or cookies. Reading headers or cookies opts the whole route into
- * per-request rendering, which is what kept pages from being cached.
- */
-const localeSlot = cache((): { locale: Locale | null } => ({ locale: null }));
-
-export function setRequestLocale(locale: Locale): void {
-  localeSlot().locale = locale;
-}
+export { setRequestLocale };
 
 /**
  * Resolve the request locale for a page.
@@ -33,12 +23,12 @@ export function setRequestLocale(locale: Locale): void {
  * visitor's cookie (non-page routes, actions) uses getVisitorLocale().
  */
 export async function getRequestLocale(): Promise<Locale> {
-  return localeSlot().locale ?? DEFAULT_LOCALE;
+  return readRequestLocaleSlot() ?? DEFAULT_LOCALE;
 }
 
 /** Cookie and path based lookup for non-page code. Opts the caller into dynamic rendering. */
 export async function getVisitorLocale(): Promise<Locale> {
-  const slot = localeSlot().locale;
+  const slot = readRequestLocaleSlot();
   if (slot) return slot;
   const headerStore = await headers();
   const pathname = headerStore.get("x-zikr-pathname");
