@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_STORAGE_KEY, isLocale, localeMeta, type Locale } from '@/lib/i18n';
-import { getOfflinePreference, saveOfflinePreference } from '@/lib/offline-settings';
+import { saveOfflinePreference } from '@/lib/offline-settings';
 import { localizePath } from '@/lib/i18n/paths';
 
 type LanguageContextValue = {
@@ -21,13 +21,13 @@ type LanguageProviderProps = {
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
-function getStoredLocale(): Locale {
-  if (typeof window === 'undefined') return DEFAULT_LOCALE;
+function getStoredLocale(): Locale | null {
+  if (typeof window === 'undefined') return null;
   try {
     const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-    return isLocale(stored) ? stored : DEFAULT_LOCALE;
+    return isLocale(stored) ? stored : null;
   } catch {
-    return DEFAULT_LOCALE;
+    return null;
   }
 }
 
@@ -41,47 +41,36 @@ function persistLocale(locale: Locale) {
   void saveOfflinePreference(LOCALE_STORAGE_KEY, locale);
 }
 
-export function LanguageProvider({ children, initialLocale = DEFAULT_LOCALE }: LanguageProviderProps) {
+function localeFromPath(pathname: string | null): Locale {
+  if (!pathname) return DEFAULT_LOCALE;
+  return pathname === '/en' || pathname.startsWith('/en/') ? 'en' : 'ar';
+}
+
+export function LanguageProvider({ children }: LanguageProviderProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const [locale, setLocaleState] = useState<Locale>(initialLocale);
-  const [isHydrated, setIsHydrated] = useState(false);
+  // The URL owns the language: /en/* renders English, every other path renders Arabic.
+  // The server already rendered this page in the path's language, so deriving the client
+  // locale from the same source is what keeps hydration identical (React #418 came from
+  // a remembered preference flipping the nav to English on top of Arabic content).
+  const pathLocale = localeFromPath(pathname);
+  const [locale, setLocaleState] = useState<Locale>(pathLocale);
 
   useEffect(() => {
-    let cancelled = false;
+    setLocaleState(pathLocale);
+  }, [pathLocale]);
 
-    const restore = async () => {
-      const hasServerLocale = initialLocale !== DEFAULT_LOCALE;
-      if (!hasServerLocale) {
-        const storedLocale = getStoredLocale();
-        if (storedLocale !== DEFAULT_LOCALE) {
-          if (!cancelled) {
-            setLocaleState(storedLocale);
-            persistLocale(storedLocale);
-            router.refresh();
-          }
-        } else {
-          const durableLocale = await getOfflinePreference<Locale>(LOCALE_STORAGE_KEY);
-          if (!cancelled && isLocale(durableLocale)) {
-            setLocaleState(durableLocale);
-            if (durableLocale !== DEFAULT_LOCALE) {
-              persistLocale(durableLocale);
-              router.refresh();
-            }
-          }
-        }
-      }
-      if (!cancelled) setIsHydrated(true);
-    };
-
-    void restore();
-    return () => {
-      cancelled = true;
-    };
-  }, [initialLocale, router]);
+  // A remembered English choice still takes the visitor to the English tree, but by
+  // navigating rather than by rendering English inside an Arabic page.
+  useEffect(() => {
+    if (pathLocale !== DEFAULT_LOCALE) return;
+    if (getStoredLocale() !== 'en') return;
+    const search = typeof window === 'undefined' ? '' : window.location.search;
+    const hash = typeof window === 'undefined' ? '' : window.location.hash;
+    router.replace(`${localizePath(pathname ?? '/', 'en')}${search}${hash}`);
+  }, [pathLocale, pathname, router]);
 
   useEffect(() => {
-    if (!isHydrated) return;
     const meta = localeMeta[locale];
     document.documentElement.lang = meta.lang;
     document.documentElement.dir = meta.dir;
@@ -89,7 +78,7 @@ export function LanguageProvider({ children, initialLocale = DEFAULT_LOCALE }: L
     document.body.dir = meta.dir;
     document.body.dataset.locale = locale;
     persistLocale(locale);
-  }, [locale, isHydrated]);
+  }, [locale]);
 
   const value = useMemo<LanguageContextValue>(() => {
     const dir = localeMeta[locale].dir;
@@ -101,7 +90,7 @@ export function LanguageProvider({ children, initialLocale = DEFAULT_LOCALE }: L
       // other tree. The cookie stays as the remembered preference.
       const search = typeof window === 'undefined' ? '' : window.location.search;
       const hash = typeof window === 'undefined' ? '' : window.location.hash;
-      router.push(`${localizePath(pathname, nextLocale)}${search}${hash}`);
+      router.push(`${localizePath(pathname ?? '/', nextLocale)}${search}${hash}`);
     };
 
     return {
