@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { localizePath } from "@/lib/i18n/paths";
+import { setRequestLocale } from "@/lib/i18n/server";
 
 /**
  * English-tree metadata helpers.
@@ -65,10 +66,22 @@ export function withEnglishCanonical(base: Metadata, fallbackPath: string): Meta
  */
 export function englishRouteMetadata(routeModule: RouteModule, fallbackPath: string) {
   return async function generateMetadata(props: RouteProps): Promise<Metadata> {
+    setRequestLocale("en");
     const generate = routeModule.generateMetadata as
       | ((props: RouteProps) => Metadata | Promise<Metadata>)
       | undefined;
     const base = typeof generate === "function" ? await generate(props) : (routeModule.metadata ?? {});
     return withEnglishCanonical(base, fallbackPath);
+  };
+}
+
+/**
+ * Wrap an Arabic page so it renders English. The locale comes from the URL tree,
+ * not from headers or cookies, which keeps the English page cacheable.
+ */
+export function withEnglishLocale<Props, Result>(Page: (props: Props) => Result) {
+  return function EnglishPage(props: Props): Result {
+    setRequestLocale("en");
+    return Page(props);
   };
 }

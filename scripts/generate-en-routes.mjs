@@ -55,10 +55,17 @@ function buildMirror(rel) {
   const lines = [
     HEADER,
     `import * as arabicPage from "${modulePath}";`,
-    `import { englishRouteMetadata } from "@/lib/i18n/en-route";`,
+    `import ArabicPage from "${modulePath}";`,
+    `import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";`,
     "",
-    `export { default } from "${modulePath}";`,
+    `export default withEnglishLocale(ArabicPage);`,
   ];
+  // Route segment config must be a literal export in the file Next reads, so a
+  // mirror repeats the Arabic page's caching settings instead of re-exporting them.
+  for (const name of ["revalidate", "dynamic", "dynamicParams"]) {
+    const match = source.match(new RegExp(`^export const ${name}\\s*=\\s*([^;\\n]+);?\\s*$`, "m"));
+    if (match) lines.push(`export const ${name} = ${match[1].trim()};`);
+  }
   if (hasStaticParams) {
     lines.push(`export { generateStaticParams } from "${modulePath}";`);
   }

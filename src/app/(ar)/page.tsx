@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { HomeHeroArt } from '@/features/home/components/home-hero-art';
-import { cookies } from 'next/headers';
+import { getRequestLocale } from '@/lib/i18n/server';
 import { Container } from '@/components/ui/container';
 import { getSiteSetting, getSectionVisibility, getSectionDisplayOrder } from '@/features/site-content/services/site-content';
 import { getArticles } from '@/features/articles/services/articles';
@@ -13,7 +13,7 @@ import AndroidReleaseCard from '@/components/platform/android-release-card';
 
 export const metadata: import("next").Metadata = { alternates: { canonical: "/" } };
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 600;
 
 const QUICK_ACTIONS = [
   { href: '/quran', ar: 'القرآن', en: 'Quran', icon: 'BookOpen', tone: 'قراءة وتلاوة', toneEn: 'Read and listen' },
@@ -98,8 +98,7 @@ function safeThumbnailBackground(value: string | undefined): string | null {
 const dailyVerse = 'إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ';
 
 export default async function HomePage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get('zikr-locale')?.value === 'en' ? 'en' : 'ar';
+  const locale = await getRequestLocale();
   const isEnglish = locale === 'en';
   const dir = isEnglish ? 'ltr' : 'rtl';
   const [homepageSetting, socialSetting, sectionVisibility, sectionOrder] = await Promise.all([
