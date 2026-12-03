@@ -1,6 +1,6 @@
 {
-  "version": "20261203-20261203132302",
-  "generatedAt": "2026-12-03T13:23:02.956Z",
+  "version": "20261203-20261203171752",
+  "generatedAt": "2026-12-03T17:17:52.585Z",
   "source": "Zikr Supabase public-content snapshot; the exporter retains the last validated tafsir corpus only if live quran_tafsir falls below its safety floor",
   "licenseNote": "Quran and hadith records retain source attribution. Editorial records are Zikr content. External audio remains a reference unless the file is explicitly packaged locally.",
   "staleDatasets": [],
