@@ -1,6 +1,6 @@
 {
- "migrationCount": 493,
- "latestMigration": "20261202193000_quran_ayahs_audio_url_index",
+ "migrationCount": 494,
+ "latestMigration": "20261203030000_kids_catalog_age_bounds_and_game_metadata",
  "tables": [
   {
    "table": "admin_audit_events",
