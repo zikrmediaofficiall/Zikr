@@ -223,3 +223,9 @@ assert.match(job, /const recoveredAt = buildNextRowVersionUpdatedAt\(row\.update
   "stale queue recovery must not reuse the expired worker's row-version token");
 assert.match(job, /const completedUpdatedAt = buildNextRowVersionUpdatedAt\(claimUpdatedAt, new Date\(completedAt\)\)/,
   "queue completion must advance the exact processing lease version");
+
+const socialWorkflow = readFileSync(".github/workflows/publish-social.yml", "utf8");
+assert.ok(
+  socialWorkflow.includes("pnpm content:publish"),
+  "the reliable 15-minute social workflow must also drain due site content when GitHub drops the dedicated schedule",
+);

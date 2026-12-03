@@ -31,17 +31,28 @@ assert.ok(script.includes("cloudinaryDestroy({ cloudName, apiKey, apiSecret, pub
 assert.ok(script.includes('const OWN_PROVENANCE_SOURCES = new Set(["flow_manual", "owned_original"])'),
   "only footage the project produces or owns may skip human review");
 assert.ok(script.includes('status: ownProvenance ? "approved" : "pending"'),
-  "own-provenance assets register approved; externally sourced footage stays pending");
-const ownProvenanceLine = script.split("\n").find((line) => line.includes("const OWN_PROVENANCE_SOURCES")) || "";
-assert.ok(ownProvenanceLine && !ownProvenanceLine.includes("stock_licensed") && !ownProvenanceLine.includes("other_documented"),
-  "externally sourced footage must never be auto-approved");
-assert.ok(script.includes("recordAutoApprovalAudit"),
-  "every automatic approval must write an audit row naming the rule and the asset");
-assert.ok(script.includes('action: "video.clip.auto_approve"'),
-  "the automatic approval audit action must be explicit");
+  "a clip registers approved only through ownProvenance; everything else stays pending");
+assert.ok(script.includes('env.CLIP_AUTO_APPROVAL_DISABLED') && script.includes('&& !AUTO_APPROVAL_DISABLED'),
+  "a kill switch must be able to force every clip back to pending");
+assert.ok(script.includes('const AUTO_APPROVAL_ENABLED = (env.CLIP_AUTO_APPROVAL ?? "").trim() === "1"'),
+  "auto-approval must be off unless the operator sets CLIP_AUTO_APPROVAL=1");
+assert.ok(script.includes("&& AUTO_APPROVAL_ENABLED && !AUTO_APPROVAL_DISABLED"),
+  "own provenance alone must never approve a clip; the explicit switch is required");
+assert.ok(script.includes("recordAutoApprovalAudit") && script.includes('action: "video.clip.auto_approve"'),
+  "every automatic approval must write an audit row naming the policy and the asset");
 assert.ok(script.includes("actor_user_id: null"),
   "an automatic approval must not be attributed to a human actor");
+assert.ok(script.includes("AUTO_APPROVAL_POLICY") && script.includes("off by default, requires CLIP_AUTO_APPROVAL=1"),
+  "the automatic approval must record that the switch was off by default and what turned it on");
+assert.ok(!script.includes("owner-rule-2026-12-02"),
+  "the retired unattributed owner rule must not come back");
 assert.ok(!script.includes("CLIP_LIBRARY_ENABLED"), "manual ingestion must not turn on the production provider");
 assert.ok(!script.includes("publishToYoutube") && !script.includes("publishToFacebook"), "upload must never publish externally");
 
 console.log("Manual clip upload contract passed: pinned action, exact release asset, media normalization, no-overwrite Cloudinary upload, DB reconciliation and safe compensation.");
+
+const clipWorkflow = readFileSync(".github/workflows/upload-library-clip.yml", "utf8");
+assert.ok(
+  clipWorkflow.includes('CLIP_AUTO_APPROVAL: "1"'),
+  "the manual clip workflow must enable the owner-approved automatic approval switch",
+);

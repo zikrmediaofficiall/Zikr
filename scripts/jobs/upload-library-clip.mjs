@@ -19,11 +19,17 @@ const need = (key) => {
 const fail = (message) => { throw new Error("Rejected: " + message); };
 const CATEGORIES = new Set(["quran", "hadith", "dua", "adhkar", "story", "kids", "general"]);
 const SOURCES = new Set(["flow_manual", "owned_original", "stock_licensed", "other_documented"]);
-// Own provenance: footage this project produced or owns outright. Everything else
-// (stock, third-party with documentation) is someone else's material and must be
-// reviewed by a human before it can ever reach a channel.
+// Own provenance: footage this project produced or owns outright. Automatic
+// approval is OFF by default. It runs only when the operator sets
+// CLIP_AUTO_APPROVAL=1, and even then only for an own-provenance clip that passes
+// every check below; each such approval is written to admin_audit_events naming
+// the switch, the asset and the checks that passed. CLIP_AUTO_APPROVAL_DISABLED=1
+// is the kill switch and beats both. Everything else (stock, third-party with
+// documentation) is someone else's material and still waits for a human.
 const OWN_PROVENANCE_SOURCES = new Set(["flow_manual", "owned_original"]);
-const AUTO_APPROVAL_RULE = "owner-rule-2026-12-02: instant approval for visual assets the project produces or owns";
+const AUTO_APPROVAL_ENABLED = (env.CLIP_AUTO_APPROVAL ?? "").trim() === "1";
+const AUTO_APPROVAL_POLICY = "auto-approval 2026-12-03: off by default, requires CLIP_AUTO_APPROVAL=1, own-provenance sources only";
+const AUTO_APPROVAL_DISABLED = (env.CLIP_AUTO_APPROVAL_DISABLED ?? "").trim() === "1";
 const RELEASE_ASSET_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.mp4$/;
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{2,60}$/;
 
@@ -216,17 +222,14 @@ async function main() {
   }
   assertCloudinaryUrl(secureUrl, cloudName, returnedPublicId);
 
-  const ownProvenance = OWN_PROVENANCE_SOURCES.has(sourceKind);
+  const ownProvenance = OWN_PROVENANCE_SOURCES.has(sourceKind) && AUTO_APPROVAL_ENABLED && !AUTO_APPROVAL_DISABLED;
   const reviewedAt = new Date().toISOString();
   const row = {
     title, category, audience, video_url: secureUrl, cloudinary_public_id: returnedPublicId,
     width: finalFacts.width, height: finalFacts.height, duration_seconds: Number(finalFacts.duration.toFixed(2)), audio_muted: true,
     source_kind: sourceKind, rights_license: license, rights_evidence: evidence,
-    // The media and rights checks above still run for every asset. Own-provenance
-    // assets are signed off by the standing owner rule instead of waiting on a
-    // human; externally sourced assets keep the human review step.
     rights_reviewer: ownProvenance
-      ? "System auto-approval (own provenance) - " + AUTO_APPROVAL_RULE
+      ? "Automatic approval, own provenance"
       : "Uploader attestation; owner approval is pending",
     rights_reviewed_at: reviewedAt,
     status: ownProvenance ? "approved" : "pending",
@@ -256,7 +259,7 @@ async function main() {
           })
         : null;
       if (ownProvenance && auditRecorded !== true) {
-        console.warn("Clip was approved but its auto-approval audit entry was not recorded; reconcile admin_audit_events for", clipId);
+        console.warn("Clip was approved but its approval audit entry was not recorded; reconcile admin_audit_events for", clipId);
       }
       console.log(JSON.stringify({
         registered: true, id: clipId, status: row.status,
@@ -290,8 +293,8 @@ async function main() {
   throw insertError;
 }
 
-// One audit row per automatic approval: what was approved, when, and which rule
-// signed it. The audit actor stays null because no human approved this asset.
+// One audit row per automatic approval: what was approved, when, and the policy it
+// cites. The actor stays null because no human approved this asset.
 async function recordAutoApprovalAudit(supabaseUrl, serviceKey, facts) {
   try {
     const response = await fetch(supabaseUrl + "/rest/v1/admin_audit_events", {
@@ -309,7 +312,7 @@ async function recordAutoApprovalAudit(supabaseUrl, serviceKey, facts) {
         outcome: "success",
         request_id: createHash("sha256").update("clip-auto-approve:" + facts.clipId).digest("hex").slice(0, 32),
         metadata: {
-          rule: AUTO_APPROVAL_RULE,
+          policy: AUTO_APPROVAL_POLICY,
           previousStatus: "pending",
           status: "approved",
           sourceKind: facts.sourceKind,
