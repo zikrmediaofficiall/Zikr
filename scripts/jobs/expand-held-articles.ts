@@ -17,7 +17,11 @@ import { checkExpansion, type Expansion } from "../lib/article-expansion";
 const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, "");
 const SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 const GEMINI_KEY = (process.env.GEMINI_API_KEY || "").trim();
-const MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite";
+const MODELS = [
+  process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite",
+  process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-2.5-flash",
+].filter((model, index, all) => model && all.indexOf(model) === index);
+const MODEL = MODELS[0];
 
 const BATCH_SIZE = clamp(Number(process.env.EXPAND_BATCH_SIZE ?? 4), 1, 10);
 const MIN_CHARS = clamp(Number(process.env.EXPAND_MIN_CHARS ?? 1800), 800, 6000);
@@ -86,21 +90,26 @@ function isTransient(error: unknown) {
 }
 
 async function expandWithRetry(article: HeldArticle, previous?: Expansion): Promise<Expansion> {
-  const delays = [0, 8000, 20000];
+  // A provider-wide demand spike is not a content failure. Try the primary model twice
+  // with backoff, then fall back to a second model before giving the article up for the
+  // day; a non-transient failure (a bad response, a failed quality rule) throws at once.
+  const delays = [0, 12000];
   let lastError: unknown = null;
-  for (const delay of delays) {
-    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
-    try {
-      return await expand(article, previous);
-    } catch (error) {
-      lastError = error;
-      if (!isTransient(error)) throw error;
+  for (const model of MODELS) {
+    for (const delay of delays) {
+      if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+      try {
+        return await expand(article, previous, model);
+      } catch (error) {
+        lastError = error;
+        if (!isTransient(error)) throw error;
+      }
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
-async function expand(article: HeldArticle, previous?: Expansion): Promise<Expansion> {
+async function expand(article: HeldArticle, previous?: Expansion, model: string = MODEL): Promise<Expansion> {
   const metadata = article.metadata ?? {};
   const references = Array.isArray((metadata as { references?: unknown }).references)
     ? ((metadata as { references: Array<{ url?: string; title_ar?: string; source_type?: string }> }).references)
@@ -124,7 +133,7 @@ async function expand(article: HeldArticle, previous?: Expansion): Promise<Expan
     } : {}),
   });
   const response = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent?key=" + encodeURIComponent(GEMINI_KEY),
+    "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(GEMINI_KEY),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -141,7 +150,7 @@ async function expand(article: HeldArticle, previous?: Expansion): Promise<Expan
   const text = body.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("\n").trim() ?? "";
   if (!text) fail("Gemini returned empty text.");
   const parsed = JSON.parse(text.replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "")) as Expansion;
-  return parsed;
+  return { ...parsed, modelUsed: model } as Expansion & { modelUsed: string };
 }
 
 async function main() {
@@ -199,7 +208,7 @@ async function main() {
             ...metadata,
             expansion: {
               at: now.toISOString(),
-              model: MODEL,
+              model: (expansion as { modelUsed?: string }).modelUsed ?? MODEL,
               chars: content.length,
               contentHash: createHash("sha256").update(content).digest("hex"),
               quality: {
