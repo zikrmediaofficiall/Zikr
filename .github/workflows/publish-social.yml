@@ -224,6 +224,16 @@ jobs:
           pnpm scheduler:check
           pnpm social:publish:check
 
+      - name: Publish due site content
+        # GitHub drops scheduled ticks under load (the watchdog missed its own
+        # 09:13Z and 09:43Z runs on 2026-12-03), so the site publisher also rides
+        # this workflow's schedule and workflow_run triggers. Its own queue claim
+        # is atomic, so overlapping passes are safe.
+        continue-on-error: true
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: pnpm content:publish
+
       - name: Run automated-QA social queue
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
