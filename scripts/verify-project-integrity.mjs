@@ -220,8 +220,11 @@ for (const route of offlineManifest.routes || []) {
   if (/^\/(api|auth|admin|profile|favorites|settings|account|dashboard)(\/|$)/.test(route)) failures.push('Private route must not be in offline manifest: ' + route);
 }
 
+const swSource = read('public/sw.js');
+const swCacheVersion = swSource.match(/const CACHE_NAME = "([^"]+)"/)?.[1] ?? '';
+if (!/^zikr-v\d+$/.test(swCacheVersion)) failures.push('Service worker must declare a versioned app-shell cache name');
 requireText('public/sw.js', [
-  'const CACHE_NAME = "zikr-v16"',
+  `const CACHE_NAME = "${swCacheVersion}"`,
   'APP_SHELL_CACHE_PATTERN = /^zikr-v\\d+$/',
   'APP_SHELL_CACHE_PATTERN.test(cacheName)',
   'CACHE_OFFLINE_ROUTES',

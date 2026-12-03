@@ -2,12 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { Session, User } from "@supabase/supabase-js";
 import { usePathname } from "next/navigation";
 import * as Icons from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { logoutAction } from "@/app/(ar)/auth/actions";
-import { createClient } from "@/lib/supabase/client";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
 
@@ -73,9 +71,6 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
     const bOrder = Math.min(...b.items.map((item) => sectionOrderIndex.get(getCatalogItemKey(item.href)) ?? Number.MAX_SAFE_INTEGER));
     return aOrder - bOrder;
   }), [hiddenHrefSet, sectionOrderIndex, labelOverrides]);
-  const [user, setUser] = useState<User | null>(null);
-  const [authResolved, setAuthResolved] = useState(false);
-
   const activeGroupId = useMemo(
     () =>
       catalogGroups.find((group) =>
@@ -131,44 +126,6 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
   }, []);
 
   useEffect(() => {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!supabaseUrl || !supabaseAnonKey) {
-      setAuthResolved(true);
-      return;
-    }
-
-    const supabase = createClient();
-    let alive = true;
-
-    const syncUser = async () => {
-      try {
-        const { data: { user: currentUser } } = await supabase.auth.getUser();
-        if (alive) setUser(currentUser);
-      } catch {
-        if (alive) setUser(null);
-      } finally {
-        if (alive) setAuthResolved(true);
-      }
-    };
-
-    void syncUser();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event: string, session: Session | null) => {
-        if (!alive) return;
-        setUser(session?.user ?? null);
-        setAuthResolved(true);
-      },
-    );
-
-    return () => {
-      alive = false;
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     const menuButton = menuButtonRef.current;
@@ -207,7 +164,9 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
     };
   }, [open]);
 
-  const showAuthenticated = authResolved ? Boolean(user) : isAuthenticated;
+  // Opening the menu must never wait for a Supabase session request. Auth actions
+  // are handled by the dedicated auth controls; this navigation remains instant.
+  const showAuthenticated = isAuthenticated;
   const isNavigationExcluded =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/auth") ||

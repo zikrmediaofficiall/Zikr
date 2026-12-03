@@ -81,15 +81,22 @@ function resolveIcon(name: string): LucideIcon {
 
 const dailyVerse = 'إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ';
 
+function withTimeout<T>(promise: Promise<T>, fallback: T, timeoutMs = 4000): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), timeoutMs)),
+  ]);
+}
+
 export default async function HomePage() {
   const locale = await getRequestLocale();
   const isEnglish = locale === 'en';
   const dir = isEnglish ? 'ltr' : 'rtl';
   const [homepageSetting, socialSetting, sectionVisibility, sectionOrder] = await Promise.all([
-    getSiteSetting('homepage'),
-    getSiteSetting('social'),
-    getSectionVisibility(),
-    getSectionDisplayOrder(),
+    withTimeout(getSiteSetting('homepage'), null),
+    withTimeout(getSiteSetting('social'), null),
+    withTimeout(getSectionVisibility(), {}),
+    withTimeout(getSectionDisplayOrder(), []),
   ]);
   const isSectionVisible = (href: string) => sectionVisibility[getCatalogItemKey(href)] !== false;
   const orderIndex = new Map(sectionOrder.map((key, index) => [key, index]));
@@ -167,7 +174,7 @@ export default async function HomePage() {
       return aOrder - bOrder;
     });
 
-  const articles = await getArticles(undefined, 9);
+  const articles = await withTimeout(getArticles(undefined, 9), []);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-brand-emeraldDeep text-brand-cream">

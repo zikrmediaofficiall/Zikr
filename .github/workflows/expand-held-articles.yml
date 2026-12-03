@@ -28,7 +28,7 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       GEMINI_MODEL: gemini-3.1-flash-lite
       EXPAND_BATCH_SIZE: "4"
-      EXPAND_MIN_CHARS: "1800"
+      EXPAND_MIN_CHARS: "2900"
       EXPAND_SPACING_HOURS: "6"
     steps:
       - uses: actions/checkout@v7
