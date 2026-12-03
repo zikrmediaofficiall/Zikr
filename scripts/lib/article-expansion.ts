@@ -14,6 +14,13 @@ export type Expansion = { title: string; summary: string; content: string };
 
 export const EXPANSION_LIMITS = { minChars: 1800, maxChars: 6000, minTitle: 8, maxTitle: 90 };
 
+/**
+ * What the model is actually asked for. It systematically undershoots the number it is
+ * told to hit (measured: 1,758 characters when asked for "1800-3000"), so the prompt band
+ * sits above the hard depth bar and the bar stays where the editorial standard is.
+ */
+export const EXPANSION_TARGET = { minChars: 2400, maxChars: 3000 };
+
 const ATTRIBUTION_PATTERN = /(قال\s+الله|قال\s+رسول\s+الله|صلى\s+الله\s+عليه\s+وسلم|روى\s+(?:البخاري|مسلم)|عن\s+النبي)/;
 
 /**
