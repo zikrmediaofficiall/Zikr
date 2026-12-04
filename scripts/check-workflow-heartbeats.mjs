@@ -19,7 +19,9 @@ const ref = process.env.WATCHDOG_REF?.trim() || "main";
 
 /** Expected maximum minutes between runs, with headroom over each cron. */
 export const WATCHDOG_TARGETS = Object.freeze([
-  { workflow: "publish-social.yml", name: "Social publisher", maxGapMinutes: 20 },
+  // The publisher runs every five minutes and a due slot may not wait: a gap longer
+  // than eight minutes means the scheduler dropped ticks, so dispatch it now.
+  { workflow: "publish-social.yml", name: "Social publisher", maxGapMinutes: 8 },
   { workflow: "auto-publish-android-release.yml", name: "Android release poll", maxGapMinutes: 35 },
   { workflow: "generate-ai-video.yml", name: "AI video worker", maxGapMinutes: 7 * 60 },
   { workflow: "generate-written-content.yml", name: "Site content generator", maxGapMinutes: 7 * 60 },

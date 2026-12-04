@@ -4,9 +4,13 @@ name: ZIKR Scheduler Watchdog
 # critical scheduled workflow against its expected window and dispatches the
 # ones the scheduler missed. It never changes what a workflow does; it only
 # starts the run the schedule already owed.
+#
+# It runs every five minutes, offset a few minutes after the publisher's own ticks,
+# so a slot the scheduler dropped is picked up inside the same window rather than
+# half an hour later.
 on:
   schedule:
-    - cron: "13,43 * * * *"
+    - cron: "4,9,14,19,24,29,34,39,44,49,54,59 * * * *"
   workflow_dispatch:
 
 permissions:
