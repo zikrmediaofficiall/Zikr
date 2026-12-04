@@ -22,6 +22,7 @@ assert.ok(approval.includes("record(content?.videoTechnicalQa)?.digest"), "the p
 assert.ok(adminUi.includes("function VideoTechnicalQaPanel"), "the reviewer modal must expose a readable P08 report");
 assert.ok(adminUi.includes("اجتاز الفحص الآلي") && adminUi.includes("أسباب الرفض"), "the reviewer must see pass/fail state and rejection reasons");
 assert.ok(adminUi.includes("إطارات سوداء") && adminUi.includes("تشابه متتالٍ") && adminUi.includes("قمة الصوت"), "the reviewer must see frame and audio metrics");
-assert.ok(adminUi.includes("<VideoTechnicalQaPanel content={details.content} />"), "the report must appear inside each request's detail modal");
+assert.ok(adminUi.includes("<VideoTechnicalQaPanel content={details.content}"), "the report must appear inside each request's detail modal");
+assert.ok(adminUi.includes("parseTechnicalQaRejection(errorText)"), "a rejected render must show its saved P08 rejection report instead of the no-report note");
 
 console.log("P08 worker integration passed: pre-Cloudinary technical checks, sampled frames, verified report and digest-bound approval.");

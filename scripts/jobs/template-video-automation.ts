@@ -89,6 +89,7 @@ import {
   type QaSnapshot,
   type VideoMediaFacts,
 } from "../../src/features/videos/services/video-frame-diversity";
+import { formatTechnicalQaRejection } from "../../src/features/videos/services/video-technical-qa-report";
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
@@ -752,11 +753,17 @@ async function createVideoTechnicalQaSnapshot(
   excludedTextBands?: readonly ExcludedBand[],
 ): Promise<QaSnapshot> {
   throwIfVideoLeaseAborted(signal);
+  // A rejection must leave a durable record: the gate runs before any render state is
+  // written, so without this the row keeps only a sentence and the review screen reads
+  // "no P08 report", as if the render had predated the gate.
+  const reject: (stage: string, message: string, facts: Record<string, unknown>, reasons: string[]) => never = (stage, message, facts, reasons) => {
+    throw new Error(message + " " + formatTechnicalQaRejection({ stage, at: new Date().toISOString(), reasons, facts }));
+  };
   const [probe, fileStats] = await Promise.all([probeMedia(videoPath, signal), stat(videoPath)]);
   const videoStream = probe.streams?.find((stream) => stream.codec_type === "video");
   const audioStream = probe.streams?.find((stream) => stream.codec_type === "audio");
   if (!videoStream || !audioStream) {
-    throw new Error("P08 technical QA rejected the render: MP4 must contain both video and audio streams.");
+    reject("streams", "P08 technical QA rejected the render: MP4 must contain both video and audio streams.", { videoStream: Boolean(videoStream), audioStream: Boolean(audioStream) }, ["missing video or audio stream"]);
   }
 
   const frameRateValue = videoStream.avg_frame_rate || videoStream.r_frame_rate || "0/1";
@@ -769,7 +776,7 @@ async function createVideoTechnicalQaSnapshot(
   ], { maxBuffer: 2 * 1024 * 1024, signal });
   const volume = parseVolumeDetectOutput(String(volumeProbe.stderr ?? ""));
   if (!volume) {
-    throw new Error("P08 technical QA rejected the render: FFmpeg did not return finite mean and peak audio levels.");
+    reject("audio-levels", "P08 technical QA rejected the render: FFmpeg did not return finite mean and peak audio levels.", {}, ["audio levels unavailable"]);
   }
 
   const media: VideoMediaFacts = {
@@ -788,10 +795,13 @@ async function createVideoTechnicalQaSnapshot(
     String(media.width) + "x" + String(media.height) + " at " + String(media.frameRate) + " FPS, " +
     String(media.durationSeconds) + "s and " + String(media.sizeBytes) + " bytes (" + media.containerFormat + ").";
   if (!isVideoMediaFactsValid(media)) {
-    throw new Error(
+    reject(
+      "media-facts",
       "P08 technical QA rejected the render: expected MP4/MOV H.264 + AAC, at least 720p, 15–60 FPS, " +
       "1 KiB–50 MiB, at most 135 seconds, mean audio above -55 dBFS and peak below -0.1 dBFS. Detected " +
       detectedMediaDescription,
+      { media },
+      ["media facts outside the accepted envelope"],
     );
   }
 
@@ -814,9 +824,12 @@ async function createVideoTechnicalQaSnapshot(
     const raw = await readFile(framePath);
     await rm(framePath, { force: true });
     if (raw.byteLength !== 256) {
-      throw new Error(
+      reject(
+        "frame-sample",
         "P08 visual QA rejected the render: frame sample " + String(index + 1) + " at " +
         String(timestamp) + "s returned " + String(raw.byteLength) + " bytes instead of 256.",
+        { frameIndex: index + 1, timestampSeconds: timestamp, bytes: raw.byteLength },
+        ["frame sample could not be read"],
       );
     }
     frames.push({ timeSeconds: timestamp, pixels: Array.from(raw) });
@@ -847,7 +860,7 @@ async function createVideoTechnicalQaSnapshot(
   }
   const textReport = detectBurnedInText(textFrames, { mode: visualMode, excludedBands: excludedTextBands });
   if (!textReport.passed) {
-    throw new Error("P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "));
+    reject("burned-in-text", "P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "), { textReport }, textReport.reasons);
   }
   if (textReport.warnings.length > 0) {
     console.warn("[template-video] P08 text warnings for " + canaryId + ": " + textReport.warnings.join("; "));
@@ -857,11 +870,11 @@ async function createVideoTechnicalQaSnapshot(
     console.warn("[template-video] P08 visual warnings for " + canaryId + ": " + report.warnings.join("; "));
   }
   if (!report.passed) {
-    throw new Error("P08 visual diversity QA rejected the render: " + report.reasons.join("; "));
+    reject("frame-diversity", "P08 visual diversity QA rejected the render: " + report.reasons.join("; "), { report, media }, report.reasons);
   }
   const snapshot = createQaSnapshot(canaryId, report, new Date().toISOString(), media);
   if (!verifyQaSnapshot(snapshot)) {
-    throw new Error("P08 technical QA could not verify its own versioned SHA-256 snapshot.");
+    reject("snapshot", "P08 technical QA could not verify its own versioned SHA-256 snapshot.", { canaryId }, ["snapshot verification failed"]);
   }
   return snapshot;
 }
