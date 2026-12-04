@@ -1107,15 +1107,20 @@ async function getFridayQuranRow(): Promise<QuranRow> {
   return row;
 }
 
-async function getFridayHadithRow(): Promise<HadithRow> {
+async function getFridayHadithRow(fallbackIndex: number): Promise<HadithRow> {
+  // Search the library server-side: the Friday hadiths are a handful among thousands,
+  // so scanning only the oldest rows never reached them and the whole run failed.
+  const fridayFilter = encodeURIComponent("(text_ar.ilike.*الجمعة*,text_ar.ilike.*جمعة*)");
   const rows = await supabaseServerAdminRequest<HadithRow[]>(
-    "/rest/v1/hadiths?select=id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&order=created_at.asc&limit=500",
+    `/rest/v1/hadiths?select=id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
   );
   const eligible = (rows ?? []).filter((row) =>
     row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim() &&
     /(الجمعة|جمعة|يوم الجمعة|ساعة الإجابة|الصلاة على النبي)/.test(row.text_ar),
   );
-  if (!eligible.length) throw new Error("No verified Friday hadith is available.");
+  // A missing Friday-specific hadith must not stop the day's program: fall back to the
+  // verified daily hadith so the slot still ships with a sourced, graded narration.
+  if (!eligible.length) return getHadithRow(fallbackIndex);
   return eligible[0];
 }
 
@@ -1714,7 +1719,7 @@ export async function seedAutomatedVideoRequests(
     } else if (mode === 1) {
       key = fridayProgramEnabled ? `friday-hadith:${cairoDateKeyFor(now)}` : `hadith:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = fridayProgramEnabled ? await getFridayHadithRow() : await getHadithRow(day * 16 + slot);
+      const row = fridayProgramEnabled ? await getFridayHadithRow(day * 16 + slot) : await getHadithRow(day * 16 + slot);
       const sourceUrl = row.ref ? `https://sunnah.com/${encodeURIComponent(row.ref)}` : "https://sunnah.com";
       payload = {
         title: fridayProgramEnabled ? "حديث الجمعة — فضل يوم الجمعة" : `حديث اليوم — رقم ${row.hadith_number || "مرجعي"}`,
