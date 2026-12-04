@@ -617,6 +617,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           auditRecorded?: boolean;
           workerDispatched?: boolean;
           workerDispatchFailed?: boolean;
+          workerDispatchError?: string | null;
           queueUpdateFailed?: boolean;
           affected?: number;
           preserved?: number;
@@ -633,7 +634,9 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
         if (!response.ok) throw new Error(payload.error || "تعذر تنفيذ الإجراء.");
         const auditWarning = payload.auditRecorded === false ? " تحذير: تم تنفيذ الإجراء لكن تعذر حفظ سجل التدقيق؛ لا تعِد تنفيذه." : "";
         const dispatchWarning = payload.workerDispatchFailed
-          ? " تم حفظ العناصر في الطابور لكن تعذر تشغيل العامل فورًا؛ تحقّق من تفعيل الناشر المجدول قبل إعادة المحاولة. لا تعِد تنفيذ الإجراء."
+          ? " تم حفظ العناصر في الطابور لكن تعذر تشغيل العامل فورًا" +
+            (payload.workerDispatchError ? ` (السبب: ${payload.workerDispatchError})` : "") +
+            "؛ تحقّق من تفعيل الناشر المجدول قبل إعادة المحاولة. لا تعِد تنفيذ الإجراء."
           : "";
         if (action === "publish_now") {
           setMessage(

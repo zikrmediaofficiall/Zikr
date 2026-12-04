@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dispatchSocialWorkerSafely } from "../../src/features/social/services/social-worker-dispatch";
+import { dispatchSocialWorkerSafely, socialWorkerDispatchErrorText } from "../../src/features/social/services/social-worker-dispatch";
 import { resolve } from "node:path";
 import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconciliationPlatforms, getRetryableSocialPlatforms, getUnavailableSocialPlatforms, isAmbiguousProviderOutcome, isAuthBlocked, isPermanentSocialFailure, mergeAuthBlockedPlatforms, normalizeSocialAttemptCount, normalizeSocialPlatformResults, parseRequestedSocialPlatforms } from "../../src/features/social/services/platform-availability";
 import { DEFAULT_SOCIAL_PUBLISH_AFTER, buildFacebookQueueRecoveryFilter, buildFacebookQueueRecoveryPatch, resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
@@ -35,7 +35,18 @@ const failedDispatch = await dispatchSocialWorkerSafely(async () => {
 assert.equal(failedDispatch.workerDispatched, false);
 assert.equal(failedDispatch.worker, null);
 assert.equal(failedDispatch.error, failedDispatchError);
-assert.equal(safeDispatchCalls, 2, "dispatch outcomes must be tested with injected functions, never the production GitHub workflow");
+assert.equal(safeDispatchCalls, 3, "dispatch outcomes must be tested with injected functions, never the production GitHub workflow");
+let retryDispatchCalls = 0;
+const recoveredDispatch = await dispatchSocialWorkerSafely(async () => {
+  retryDispatchCalls += 1;
+  if (retryDispatchCalls === 1) throw new Error("transient dispatch failure");
+  return { workflowFile: "publish-social.yml" };
+});
+assert.equal(recoveredDispatch.workerDispatched, true, "a manual publish must retry a transient dispatch failure before giving up");
+assert.equal(recoveredDispatch.error, null);
+assert.equal(retryDispatchCalls, 2);
+assert.equal(socialWorkerDispatchErrorText(new Error("  GitHub dispatch unavailable  ")), "GitHub dispatch unavailable", "the admin must see a trimmed, actionable dispatch reason");
+assert.equal(socialWorkerDispatchErrorText({ weird: true }), "", "an unknown dispatch error must not leak an object into the admin UI");
 
 const facebookRecoveryCandidate = {
   id: "queue-row-123",
