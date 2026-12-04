@@ -1,6 +1,6 @@
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
-import { effectiveVideoDailyTarget } from "../../src/features/videos/config/daily-target";
+import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
 import { createHash } from "node:crypto";
 import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/features/videos/services/video-media-url";
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
@@ -1622,7 +1622,7 @@ export async function seedAutomatedVideoRequests(
   const todaysRows = quotaInventoryRows.filter((row) => !row.automation_key?.startsWith("layl-weekly:") && !row.automation_key?.startsWith("hady-weekly:"));
   const dailyQuota = calculateDailyVideoQuotaState(todaysRows);
   // Enforce a hard three-short-video daily ceiling, including urgent admin dispatches.
-  const dailyTarget = effectiveVideoDailyTarget(process.env.DAILY_VIDEO_TARGET);
+  const dailyTarget = resolveWorkerDailyTarget(process.env.DAILY_VIDEO_TARGET);
   const promoDailyCapacity = Math.max(0, Math.min(batchSize, dailyTarget - dailyQuota.reservedCount));
   const templateCatalog = dailyQuota.reservedCount < dailyTarget && batchSize > 0
     ? await loadTemplateSelectionCatalog(now)
