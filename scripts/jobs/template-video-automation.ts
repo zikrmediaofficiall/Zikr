@@ -1098,6 +1098,54 @@ async function getDuaRow(index: number): Promise<DuaRow> {
   return eligible[index % eligible.length];
 }
 
+async function getFridayQuranRow(): Promise<QuranRow> {
+  const rows = await supabaseServerAdminRequest<QuranRow[]>(
+    "/rest/v1/quran_ayahs?surah_id=eq.62&ayah_number=in.(9,10,11)&select=surah_id,ayah_number,text_ar,text_uthmani&order=ayah_number.asc&limit=3",
+  );
+  const row = rows?.[0];
+  if (!row) throw new Error("No verified Friday Quran ayah is available.");
+  return row;
+}
+
+async function getFridayHadithRow(): Promise<HadithRow> {
+  const rows = await supabaseServerAdminRequest<HadithRow[]>(
+    "/rest/v1/hadiths?select=id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&order=created_at.asc&limit=500",
+  );
+  const eligible = (rows ?? []).filter((row) =>
+    row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim() &&
+    /(الجمعة|جمعة|يوم الجمعة|ساعة الإجابة|الصلاة على النبي)/.test(row.text_ar),
+  );
+  if (!eligible.length) throw new Error("No verified Friday hadith is available.");
+  return eligible[0];
+}
+
+async function getFridayDuaRow(index: number): Promise<DuaRow> {
+  const rows = await supabaseServerAdminRequest<DuaRow[]>(
+    "/rest/v1/duas?select=id,slug,title_ar,text_ar,occasion_ar,source_ar&published=eq.true&source_ar=not.is.null&order=created_at.asc&limit=500",
+  );
+  const eligible = (rows ?? []).filter((row) =>
+    row.text_ar.trim().length >= 8 && row.text_ar.length <= 360 && row.source_ar?.trim() &&
+    /(الجمعة|جمعة|يوم الجمعة|ساعة الإجابة)/.test([row.title_ar, row.occasion_ar, row.text_ar].filter(Boolean).join(" ")),
+  );
+  if (eligible.length) return eligible[index % eligible.length];
+  // These are explicitly editorial, general supplications—not attributed hadith.
+  const editorialFridayDuas: DuaRow[] = [
+    {
+      id: "editorial-friday-dua-mercy", slug: "friday-dua-mercy", title_ar: "دعاء الجمعة بالرحمة والمغفرة",
+      text_ar: "اللهم في يوم الجمعة ارحمنا واغفر لنا، واهدنا لما تحب وترضى، واجعل هذا اليوم سكينةً وخيرًا وبركةً لنا ولأهلنا.",
+      occasion_ar: "دعاء عام بصياغة تحريرية مناسبة ليوم الجمعة، غير منسوب إلى حديث.",
+      source_ar: "دعاء عام غير منسوب إلى حديث — صياغة تحريرية من ذِكر",
+    },
+    {
+      id: "editorial-friday-dua-acceptance", slug: "friday-dua-acceptance", title_ar: "دعاء الجمعة بالقبول والتوفيق",
+      text_ar: "اللهم في يوم الجمعة تقبل دعاءنا، وأصلح قلوبنا، وبارك في أعمالنا، وارزقنا نفعًا وخيرًا، واغفر لنا ولوالدينا.",
+      occasion_ar: "دعاء عام بصياغة تحريرية مناسبة ليوم الجمعة، غير منسوب إلى حديث.",
+      source_ar: "دعاء عام غير منسوب إلى حديث — صياغة تحريرية من ذِكر",
+    },
+  ];
+  return editorialFridayDuas[index % editorialFridayDuas.length];
+}
+
 async function findByAutomationKey(table: string, key: string) {
   const rows = await supabaseServerAdminRequest<ExistingRow[]>(
     `/rest/v1/${table}?automation_key=eq.${encodeURIComponent(key)}&select=id,status,automation_key&limit=1`,
@@ -1506,11 +1554,23 @@ async function lastQuranReciterCode(): Promise<string | null> {
   }
 }
 
-function programScheduledAtForSlot(slot: number): string {
+function cairoDateKeyFor(value: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(value);
+}
+
+function isCairoFriday(value: Date): boolean {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(value) === "Fri";
+}
+
+function programScheduledAtForSlot(slot: number, friday = false): string {
   const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
   const date = formatter.format(new Date());
   const [year, month, day] = date.split("-").map(Number);
-  const times = [[8, 0], [6, 30], [20, 0], [18, 0]] as const;
+  const times = friday
+    ? ([[8, 0], [11, 30], [13, 30], [16, 0]] as const)
+    : ([[8, 0], [6, 30], [20, 0], [18, 0]] as const);
   const [hour, minute] = times[slot] ?? times[0];
   // Cairo is UTC+02:00 in the configured production schedule; the publisher still validates the slot.
   return new Date(Date.UTC(year, month - 1, day, hour - 2, minute)).toISOString();
@@ -1528,6 +1588,7 @@ export async function seedAutomatedVideoRequests(
   const quotaTimeZone = process.env.PROMO_VIDEO_TIMEZONE?.trim() || DEFAULT_PROMO_VIDEO_TIME_ZONE;
   const quotaWindow = resolveZonedDailyVideoQuotaWindow(now, quotaTimeZone);
   const day = resolveSeriesDayIndex(now, quotaWindow.dayIndex);
+  const fridayProgramEnabled = seriesProgramEnabled && isCairoFriday(now);
   let created = seriesProgramEnabled ? 0 : await seedWeeklyLaylEpisodeRequest(now);
   if (!seriesProgramEnabled) created += await seedWeeklyHadyEpisodeRequest(now);
 
@@ -1594,7 +1655,9 @@ export async function seedAutomatedVideoRequests(
     if (await isVideoGenerationPaused()) break;
     const slot = dailyQuota.nextSlot + i;
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
-    const mode = allTypes ? ALL_TYPE_VIDEO_MODES[i] : resolveAutomatedVideoMode(day * 3 + slot);
+    const mode = allTypes
+      ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : ALL_TYPE_VIDEO_MODES[i])
+      : resolveAutomatedVideoMode(day * 3 + slot);
 
     let payload: Record<string, unknown>;
     let key = "";
@@ -1606,17 +1669,19 @@ export async function seedAutomatedVideoRequests(
       const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
       const quranSlot = seriesProgram ? (slot === 2 ? 1 : 0) : slot;
       const quranOrdinal = seriesProgram ? day * 2 + quranSlot : day * 16 + slot;
-      key = seriesProgramEnabled ? `quran-khatmah:${day}:${quranOrdinal}` : `quran:${day}:${slot}`;
+      key = fridayProgramEnabled
+        ? `friday-quran:${cairoDateKeyFor(now)}`
+        : seriesProgramEnabled ? `quran-khatmah:${day}:${quranOrdinal}` : `quran:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = await getQuranRow(quranOrdinal, seriesProgram);
+      const row = fridayProgramEnabled ? await getFridayQuranRow() : await getQuranRow(quranOrdinal, seriesProgram);
       const surahName = await getSurahName(row.surah_id);
       const sourceUrl = `https://quran.com/${row.surah_id}/${row.ayah_number}`;
       // Every Quran video takes the next reciter in the verified rotation, so a
       // batch uses different voices and the choice is recorded on the request.
       const reciter = pickNextQuranReciter(await lastQuranReciterCode());
       payload = {
-        title: buildQuranVideoTitle({ surahName, surahId: row.surah_id, ayahNumber: row.ayah_number, ayahText: row.text_uthmani || row.text_ar }),
-        description: `فيديو آلي يعرض آية موثقة من ${surahName} مع تصميم ذِكر ومصدر مباشر.`,
+        title: fridayProgramEnabled ? `آية الجمعة — سورة ${surahName} — الآية ${row.ayah_number}` : buildQuranVideoTitle({ surahName, surahId: row.surah_id, ayahNumber: row.ayah_number, ayahText: row.text_uthmani || row.text_ar }),
+        description: fridayProgramEnabled ? "آية مرتبطة بيوم الجمعة من سورة الجمعة، مع مصدر قرآني مباشر." : `فيديو آلي يعرض آية موثقة من ${surahName} مع تصميم ذِكر ومصدر مباشر.`,
         category: "quran",
         content: {
           renderer: "template",
@@ -1638,20 +1703,22 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "quran_reciter",
-          ...(seriesProgram ? { programScheduledAt: programScheduledAtForSlot(slot), seriesOrdinal: quranOrdinal } : {}),
+          ...(fridayProgramEnabled
+            ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true }
+            : seriesProgram ? { programScheduledAt: programScheduledAtForSlot(slot), seriesOrdinal: quranOrdinal } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
         automation_key: key,
       };
     } else if (mode === 1) {
-      key = `hadith:${day}:${slot}`;
+      key = fridayProgramEnabled ? `friday-hadith:${cairoDateKeyFor(now)}` : `hadith:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = await getHadithRow(day * 16 + slot);
+      const row = fridayProgramEnabled ? await getFridayHadithRow() : await getHadithRow(day * 16 + slot);
       const sourceUrl = row.ref ? `https://sunnah.com/${encodeURIComponent(row.ref)}` : "https://sunnah.com";
       payload = {
-        title: `حديث اليوم — رقم ${row.hadith_number || "مرجعي"}`,
-        description: "فيديو آلي لحديث منشور في مكتبة ذِكر مع نص الحديث ودرجته ومرجع البحث.",
+        title: fridayProgramEnabled ? "حديث الجمعة — فضل يوم الجمعة" : `حديث اليوم — رقم ${row.hadith_number || "مرجعي"}`,
+        description: fridayProgramEnabled ? "حديث موثق مرتبط بيوم الجمعة مع درجته ومرجعه." : "فيديو آلي لحديث منشور في مكتبة ذِكر مع نص الحديث ودرجته ومرجع البحث.",
         category: "hadith",
         content: {
           renderer: "template",
@@ -1667,19 +1734,22 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
+          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
         automation_key: key,
       };
     } else if (mode === 2) {
-      key = `dua:${day}:${slot}`;
+      key = fridayProgramEnabled ? `friday-dua:${cairoDateKeyFor(now)}:${slot}` : `dua:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = await getDuaRow(day * 16 + slot);
-      const sourceUrl = `${siteUrl()}/dua/${row.slug}`;
+      const row = fridayProgramEnabled ? await getFridayDuaRow(slot - 2) : await getDuaRow(day * 16 + slot);
+      const sourceUrl = fridayProgramEnabled && row.id.startsWith("editorial-")
+        ? `${siteUrl()}/adhkar`
+        : `${siteUrl()}/dua/${row.slug}`;
       payload = {
-        title: buildDuaVideoTitle({ titleAr: row.title_ar, occasionAr: row.occasion_ar }),
-        description: row.occasion_ar || "دعاء موثق من مكتبة ذِكر.",
+        title: fridayProgramEnabled ? `دعاء الجمعة — ${row.title_ar}` : buildDuaVideoTitle({ titleAr: row.title_ar, occasionAr: row.occasion_ar }),
+        description: fridayProgramEnabled ? "دعاء موثق مرتبط بيوم الجمعة من مكتبة ذِكر." : row.occasion_ar || "دعاء موثق من مكتبة ذِكر.",
         category: "dua",
         content: {
           renderer: "template",
@@ -1690,11 +1760,12 @@ export async function seedAutomatedVideoRequests(
           sourceLabel: row.source_ar || "دعاء من مكتبة ذِكر",
           textAr: row.text_ar,
           occasionAr: row.occasion_ar,
-          publicPath: `/dua/${row.slug}`,
+          publicPath: fridayProgramEnabled && row.id.startsWith("editorial-") ? "/adhkar" : `/dua/${row.slug}`,
           automationKey: key,
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "documentary_male_msa",
+          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -3858,7 +3929,7 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     const promoSlot = content.type === "promotional_product_video"
       ? new Date(String(content.promoScheduledAt ?? ""))
       : null;
-    const programSlot = content.type === "quran" || content.type === "adhkar"
+    const programSlot = content.type === "quran" || content.type === "adhkar" || content.fridayProgram === true
       ? new Date(String(content.programScheduledAt ?? ""))
       : null;
     if (
