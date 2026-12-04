@@ -7,7 +7,7 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { getServerEnv } from "@/lib/env";
 import { buildNextRowVersionUpdatedAt } from "@/lib/supabase/row-version";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
-import { dispatchSocialWorkerSafely } from "@/features/social/services/social-worker-dispatch";
+import { dispatchSocialWorkerSafely, socialWorkerDispatchErrorText } from "@/features/social/services/social-worker-dispatch";
 import {
   adoptServerConfiguredFacebookPageToken,
   getFacebookPageConnectionHealth,
@@ -245,7 +245,12 @@ async function dispatchQueuedSocialWorker() {
       outcome.error,
     );
   }
-  return { worker: outcome.worker, workerDispatched: outcome.workerDispatched };
+  return {
+    worker: outcome.worker,
+    workerDispatched: outcome.workerDispatched,
+    // The administrator needs the actual reason, not only "the worker failed".
+    workerDispatchError: outcome.workerDispatched ? null : socialWorkerDispatchErrorText(outcome.error),
+  };
 }
 
 export async function GET() {
@@ -894,15 +899,15 @@ export async function POST(request: NextRequest) {
       const affected = retryResult.affected;
       const dispatch = affected > 0
         ? await dispatchQueuedSocialWorker()
-        : { worker: null, workerDispatched: false };
-      const { worker, workerDispatched } = dispatch;
+        : { worker: null, workerDispatched: false, workerDispatchError: null };
+      const { worker, workerDispatched, workerDispatchError } = dispatch;
       const auditRecorded = await recordSocialAuditEvent({
         action: "social.queue.publish_now",
         permission: "social.publish",
         resourceType: "social_publish_queue",
         metadata: { requestedIds: ids.length, affected, approvalBlocked: blocked.length, sourceMediaMissingSkipped: retryResult.sourceMediaMissingSkipped, staleSkipped: retryResult.staleSkipped, workerDispatched },
       });
-      return NextResponse.json({ ok: true, affected, blocked, manualReconciliationSkipped: retryResult.manualReconciliationSkipped, sourceMediaMissingSkipped: retryResult.sourceMediaMissingSkipped, staleSkipped: retryResult.staleSkipped, worker, workerDispatched, workerDispatchFailed: affected > 0 && !workerDispatched, auditRecorded });
+      return NextResponse.json({ ok: true, affected, blocked, manualReconciliationSkipped: retryResult.manualReconciliationSkipped, sourceMediaMissingSkipped: retryResult.sourceMediaMissingSkipped, staleSkipped: retryResult.staleSkipped, worker, workerDispatched, workerDispatchFailed: affected > 0 && !workerDispatched, workerDispatchError, auditRecorded });
     }
 
     if (action === "retry_all_failed") {
@@ -910,15 +915,15 @@ export async function POST(request: NextRequest) {
       const affected = retryResult.affected;
       const dispatch = affected > 0
         ? await dispatchQueuedSocialWorker()
-        : { worker: null, workerDispatched: false };
-      const { worker, workerDispatched } = dispatch;
+        : { worker: null, workerDispatched: false, workerDispatchError: null };
+      const { worker, workerDispatched, workerDispatchError } = dispatch;
       const auditRecorded = await recordSocialAuditEvent({
         action: "social.queue.retry_all_failed",
         permission: "social.publish",
         resourceType: "social_publish_queue",
         metadata: { requestedIds: ids.length, affected, manualReconciliationSkipped: retryResult.manualReconciliationSkipped, sourceMediaMissingSkipped: retryResult.sourceMediaMissingSkipped, staleSkipped: retryResult.staleSkipped, workerDispatched },
       });
-      return NextResponse.json({ ok: true, affected, manualReconciliationSkipped: retryResult.manualReconciliationSkipped, sourceMediaMissingSkipped: retryResult.sourceMediaMissingSkipped, staleSkipped: retryResult.staleSkipped, worker, workerDispatched, workerDispatchFailed: affected > 0 && !workerDispatched, auditRecorded });
+      return NextResponse.json({ ok: true, affected, manualReconciliationSkipped: retryResult.manualReconciliationSkipped, sourceMediaMissingSkipped: retryResult.sourceMediaMissingSkipped, staleSkipped: retryResult.staleSkipped, worker, workerDispatched, workerDispatchFailed: affected > 0 && !workerDispatched, workerDispatchError, auditRecorded });
     }
 
     const filter = ids.map(encodeURIComponent).join(",");
@@ -931,8 +936,8 @@ export async function POST(request: NextRequest) {
       const affected = retryResult.affected;
       const dispatch = affected > 0
         ? await dispatchQueuedSocialWorker()
-        : { worker: null, workerDispatched: false };
-      const { worker, workerDispatched } = dispatch;
+        : { worker: null, workerDispatched: false, workerDispatchError: null };
+      const { worker, workerDispatched, workerDispatchError } = dispatch;
       const auditRecorded = await recordSocialAuditEvent({
         action: "social.queue.retry",
         permission: "social.publish",
@@ -947,7 +952,7 @@ export async function POST(request: NextRequest) {
           workerDispatched,
         },
       });
-      return NextResponse.json({ ok: true, affected, manualReconciliationSkipped: retryResult.manualReconciliationSkipped, sourceMediaMissingSkipped: retryResult.sourceMediaMissingSkipped, staleSkipped: retryResult.staleSkipped, worker, workerDispatched, workerDispatchFailed: affected > 0 && !workerDispatched, auditRecorded });
+      return NextResponse.json({ ok: true, affected, manualReconciliationSkipped: retryResult.manualReconciliationSkipped, sourceMediaMissingSkipped: retryResult.sourceMediaMissingSkipped, staleSkipped: retryResult.staleSkipped, worker, workerDispatched, workerDispatchFailed: affected > 0 && !workerDispatched, workerDispatchError, auditRecorded });
     }
 
     if (action === "delete" || action === "delete_failed") {
