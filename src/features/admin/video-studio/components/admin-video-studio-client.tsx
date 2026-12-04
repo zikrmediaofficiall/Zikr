@@ -13,6 +13,7 @@ import {
   VIDEO_VOICE_PROFILES,
   getDefaultVideoVoiceProfile,
 } from "@/features/videos/services/voice-profiles";
+import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 
 type Category = "quran" | "hadith" | "story" | "dua" | "adhkar" | "other";
 type Format = "horizontal" | "vertical";
@@ -82,7 +83,9 @@ const AUDIO_TYPES = [
 ];
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 const DAILY_SHORT_VIDEO_CAP = 4;
-const PUBLISH_SLOTS = ["11:22", "14:22", "17:52", "20:52"];
+const PUBLISH_SLOTS = VIDEO_PUBLISH_SLOTS.map(
+  (slot) => `${String(slot.hour).padStart(2, "0")}:${String(slot.minute).padStart(2, "0")}`,
+);
 const MIX_LABELS = [
   "القرآن 4/14",
   "الدعاء 4/14",

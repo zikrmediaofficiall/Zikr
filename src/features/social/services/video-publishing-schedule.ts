@@ -3,10 +3,11 @@ export const VIDEO_PUBLISH_SLOTS = [
   // Four posts a day (raised from two on 2026-12-01 at the owner's request, Telegram 44995136),
   // spread across late morning to evening Cairo time and aligned with the publisher's
   // :07/:22/:37/:52 cron. Order matters: slots must stay sorted by time.
-  { hour: 11, minute: 22 },
-  { hour: 14, minute: 22 },
-  { hour: 17, minute: 52 },
-  { hour: 20, minute: 52 },
+  // Daily Quran/Adhkar program: morning adhkar, Quran morning, evening adhkar, Quran night.
+  { hour: 6, minute: 30 },
+  { hour: 8, minute: 0 },
+  { hour: 18, minute: 0 },
+  { hour: 20, minute: 0 },
 ] as const;
 export const VIDEO_PUBLISH_DAILY_PLATFORM_LIMIT = VIDEO_PUBLISH_SLOTS.length;
 const SLOT_MATCH_TOLERANCE_MS = 90 * 60 * 1000;

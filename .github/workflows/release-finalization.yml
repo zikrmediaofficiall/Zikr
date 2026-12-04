@@ -408,6 +408,9 @@ jobs:
         env:
           VERCEL_TOKEN: ${{ secrets.ZIKR_VERCEL_TOKEN || secrets.VERCEL_DEPLOY_TOKEN || secrets.VERCEL_TOKEN }}
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          # A prebuilt deploy from CI carries no git branch, which made the admin
+          # workflow-dispatch policy reject every manual publish as "not production main".
+          VERCEL_GIT_COMMIT_REF: main
         run: vercel build --prod --scope "${VERCEL_ORG_ID}"
 
       - name: Recheck approved main SHA immediately before production database changes
@@ -555,6 +558,9 @@ jobs:
         env:
           VERCEL_TOKEN: ${{ secrets.ZIKR_VERCEL_TOKEN || secrets.VERCEL_DEPLOY_TOKEN || secrets.VERCEL_TOKEN }}
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          # Keep the production deployment recognisable as a main branch deployment so the
+          # admin workflow-dispatch policy does not reject every manual publish.
+          VERCEL_GIT_COMMIT_REF: main
         run: |
           set -euo pipefail
           url="$(vercel deploy --prebuilt --archive=tgz --prod --yes --scope "${VERCEL_ORG_ID}")"

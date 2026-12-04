@@ -40,7 +40,11 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
   const isAdmin = false;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-brand-gold/15 bg-brand-emeraldDeep/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-brand-gold/15">
+      {/* The blur lives on an inner layer: a backdrop-filter on the header itself would make it the
+          containing block for the fixed mobile drawer and bottom bar, pinning them to the header
+          instead of the viewport (the menu then opened behind the header strip). */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-brand-emeraldDeep/95 backdrop-blur-md" />
       <Container className="flex min-h-16 items-center justify-between gap-3 py-2">
         <Link
           href="/"

@@ -1,3 +1,4 @@
+import { ROUTE_FALLBACK_GUARD_SHA256 } from "@/lib/route-fallback-guard-hash";
 import type { Metadata, Viewport } from "next";
 import { adsenseAccountMetaForDeployment } from "@/lib/ads/adsense-meta";
 import { serializeJsonLd } from "@/lib/json-ld";
@@ -185,7 +186,12 @@ export async function RootDocument({
         {/* Same-origin, so it survives a blocked inline script or a failed hydration: if the
             route fallback is still on screen after a full load, it reloads once, then offers
             a real retry instead of an endless spinner. */}
-        <script src="/loading-guard.js" defer />
+        <script
+          src="/loading-guard.js"
+          integrity={ROUTE_FALLBACK_GUARD_SHA256}
+          crossOrigin="anonymous"
+          defer
+        />
         {themeCss ? <style dangerouslySetInnerHTML={{ __html: themeCss }} /> : null}
       </head>
       <body className={locale === "ar" ? "font-arabic antialiased" : "font-sans antialiased"}>

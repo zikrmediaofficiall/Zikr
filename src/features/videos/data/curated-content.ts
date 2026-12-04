@@ -83,7 +83,25 @@ export const CURATED_GENERAL_MESSAGES: CuratedVideoSource[] = [
   { id: "curated-message-balanced-learning", category: "other", title: "تعلم بتدرج", text: "اجمع بين القراءة والاستماع والتطبيق. اقرأ النص الأصلي عندما يكون متاحاً، ثم استخدم الشرح لفهم السياق، واكتب سؤالاً واضحاً عند وجود مسألة تحتاج إلى عالم أو مختص بدلاً من تحويل مقطع قصير إلى فتوى.", sourceLabel: "مادة تحريرية من ذِكر — ليست آية ولا حديثاً", sourceUrl: `${ZIKR}/about`, editorialNote: "رسالة عامة غير منسوبة إلى نص ديني." },
 ];
 
-export const CURATED_VIDEO_SOURCES: CuratedVideoSource[] = [...CURATED_STORY_SOURCES, ...CURATED_KIDS_STORY_SOURCES, ...CURATED_ADHKAR_SOURCES, ...CURATED_GENERAL_MESSAGES];
+/** Editorial Friday supplications. These are general duas written in-house and are never
+ *  attributed to a hadith; the Friday video program and the curated source registry both read
+ *  this one definition so the resolved source text always matches the rendered narration. */
+export const EDITORIAL_FRIDAY_DUAS = [
+  { id: "editorial-friday-dua-mercy", slug: "friday-dua-mercy", titleAr: "دعاء الجمعة بالرحمة والمغفرة", textAr: "اللهم في يوم الجمعة ارحمنا واغفر لنا، واهدنا لما تحب وترضى، واجعل هذا اليوم سكينةً وخيرًا وبركةً لنا ولأهلنا.", occasionAr: "دعاء عام بصياغة تحريرية مناسبة ليوم الجمعة، غير منسوب إلى حديث.", sourceAr: "دعاء عام غير منسوب إلى حديث — صياغة تحريرية من ذِكر" },
+  { id: "editorial-friday-dua-acceptance", slug: "friday-dua-acceptance", titleAr: "دعاء الجمعة بالقبول والتوفيق", textAr: "اللهم في يوم الجمعة تقبل دعاءنا، وأصلح قلوبنا، وبارك في أعمالنا، وارزقنا نفعًا وخيرًا، واغفر لنا ولوالدينا.", occasionAr: "دعاء عام بصياغة تحريرية مناسبة ليوم الجمعة، غير منسوب إلى حديث.", sourceAr: "دعاء عام غير منسوب إلى حديث — صياغة تحريرية من ذِكر" },
+] as const;
+
+export const CURATED_DUA_SOURCES: CuratedVideoSource[] = EDITORIAL_FRIDAY_DUAS.map((item) => ({
+  id: item.id,
+  category: "dua",
+  title: item.titleAr,
+  text: item.textAr,
+  sourceLabel: item.sourceAr,
+  sourceUrl: `${ZIKR}/adhkar`,
+  editorialNote: item.occasionAr,
+}));
+
+export const CURATED_VIDEO_SOURCES: CuratedVideoSource[] = [...CURATED_STORY_SOURCES, ...CURATED_DUA_SOURCES, ...CURATED_KIDS_STORY_SOURCES, ...CURATED_ADHKAR_SOURCES, ...CURATED_GENERAL_MESSAGES];
 
 export function listCuratedVideoSources(category: VideoSourceCategory | "other") {
   return CURATED_VIDEO_SOURCES.filter(item => item.category === category);

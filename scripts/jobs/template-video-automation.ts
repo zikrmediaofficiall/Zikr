@@ -1,6 +1,6 @@
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
-import { effectiveVideoDailyTarget } from "../../src/features/videos/config/daily-target";
+import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
 import { createHash } from "node:crypto";
 import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/features/videos/services/video-media-url";
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
@@ -20,7 +20,7 @@ import { containsKidsPersonalDataSolicitation } from "../../src/features/social/
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
-import { listCuratedVideoSources, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot, validateGeneratedKidsEpisode } from "../../src/features/videos/data/kids-story-factory";
 import { buildKidsVideoProductionManifest, validateKidsVideoProductionManifest, buildKidsCharacterSceneSvg, type KidsVideoProductionManifest } from "../../src/features/videos/services/kids-video-production";
@@ -89,6 +89,7 @@ import {
   type QaSnapshot,
   type VideoMediaFacts,
 } from "../../src/features/videos/services/video-frame-diversity";
+import { formatTechnicalQaRejection } from "../../src/features/videos/services/video-technical-qa-report";
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
@@ -743,7 +744,7 @@ async function probeMedia(pathname: string, signal?: AbortSignal) {
  * locally rendered MP4 before any Cloudinary write, so invalid files never
  * enter durable media storage or the publishing queue.
  */
-async function createVideoTechnicalQaSnapshot(
+export async function createVideoTechnicalQaSnapshot(
   videoPath: string,
   canaryId: string,
   tempDirectory: string,
@@ -752,11 +753,17 @@ async function createVideoTechnicalQaSnapshot(
   excludedTextBands?: readonly ExcludedBand[],
 ): Promise<QaSnapshot> {
   throwIfVideoLeaseAborted(signal);
+  // A rejection must leave a durable record: the gate runs before any render state is
+  // written, so without this the row keeps only a sentence and the review screen reads
+  // "no P08 report", as if the render had predated the gate.
+  const reject: (stage: string, message: string, facts: Record<string, unknown>, reasons: string[]) => never = (stage, message, facts, reasons) => {
+    throw new Error(message + " " + formatTechnicalQaRejection({ stage, at: new Date().toISOString(), reasons, facts }));
+  };
   const [probe, fileStats] = await Promise.all([probeMedia(videoPath, signal), stat(videoPath)]);
   const videoStream = probe.streams?.find((stream) => stream.codec_type === "video");
   const audioStream = probe.streams?.find((stream) => stream.codec_type === "audio");
   if (!videoStream || !audioStream) {
-    throw new Error("P08 technical QA rejected the render: MP4 must contain both video and audio streams.");
+    reject("streams", "P08 technical QA rejected the render: MP4 must contain both video and audio streams.", { videoStream: Boolean(videoStream), audioStream: Boolean(audioStream) }, ["missing video or audio stream"]);
   }
 
   const frameRateValue = videoStream.avg_frame_rate || videoStream.r_frame_rate || "0/1";
@@ -769,7 +776,7 @@ async function createVideoTechnicalQaSnapshot(
   ], { maxBuffer: 2 * 1024 * 1024, signal });
   const volume = parseVolumeDetectOutput(String(volumeProbe.stderr ?? ""));
   if (!volume) {
-    throw new Error("P08 technical QA rejected the render: FFmpeg did not return finite mean and peak audio levels.");
+    reject("audio-levels", "P08 technical QA rejected the render: FFmpeg did not return finite mean and peak audio levels.", {}, ["audio levels unavailable"]);
   }
 
   const media: VideoMediaFacts = {
@@ -788,10 +795,13 @@ async function createVideoTechnicalQaSnapshot(
     String(media.width) + "x" + String(media.height) + " at " + String(media.frameRate) + " FPS, " +
     String(media.durationSeconds) + "s and " + String(media.sizeBytes) + " bytes (" + media.containerFormat + ").";
   if (!isVideoMediaFactsValid(media)) {
-    throw new Error(
+    reject(
+      "media-facts",
       "P08 technical QA rejected the render: expected MP4/MOV H.264 + AAC, at least 720p, 15–60 FPS, " +
       "1 KiB–50 MiB, at most 135 seconds, mean audio above -55 dBFS and peak below -0.1 dBFS. Detected " +
       detectedMediaDescription,
+      { media },
+      ["media facts outside the accepted envelope"],
     );
   }
 
@@ -814,9 +824,12 @@ async function createVideoTechnicalQaSnapshot(
     const raw = await readFile(framePath);
     await rm(framePath, { force: true });
     if (raw.byteLength !== 256) {
-      throw new Error(
+      reject(
+        "frame-sample",
         "P08 visual QA rejected the render: frame sample " + String(index + 1) + " at " +
         String(timestamp) + "s returned " + String(raw.byteLength) + " bytes instead of 256.",
+        { frameIndex: index + 1, timestampSeconds: timestamp, bytes: raw.byteLength },
+        ["frame sample could not be read"],
       );
     }
     frames.push({ timeSeconds: timestamp, pixels: Array.from(raw) });
@@ -847,7 +860,7 @@ async function createVideoTechnicalQaSnapshot(
   }
   const textReport = detectBurnedInText(textFrames, { mode: visualMode, excludedBands: excludedTextBands });
   if (!textReport.passed) {
-    throw new Error("P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "));
+    reject("burned-in-text", "P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "), { textReport }, textReport.reasons);
   }
   if (textReport.warnings.length > 0) {
     console.warn("[template-video] P08 text warnings for " + canaryId + ": " + textReport.warnings.join("; "));
@@ -857,11 +870,11 @@ async function createVideoTechnicalQaSnapshot(
     console.warn("[template-video] P08 visual warnings for " + canaryId + ": " + report.warnings.join("; "));
   }
   if (!report.passed) {
-    throw new Error("P08 visual diversity QA rejected the render: " + report.reasons.join("; "));
+    reject("frame-diversity", "P08 visual diversity QA rejected the render: " + report.reasons.join("; "), { report, media }, report.reasons);
   }
   const snapshot = createQaSnapshot(canaryId, report, new Date().toISOString(), media);
   if (!verifyQaSnapshot(snapshot)) {
-    throw new Error("P08 technical QA could not verify its own versioned SHA-256 snapshot.");
+    reject("snapshot", "P08 technical QA could not verify its own versioned SHA-256 snapshot.", { canaryId }, ["snapshot verification failed"]);
   }
   return snapshot;
 }
@@ -1049,11 +1062,12 @@ function makeAss(
     "",
   ].join("\n");
 }
-async function getQuranRow(index: number): Promise<QuranRow> {
+async function getQuranRow(index: number, strict = false): Promise<QuranRow> {
   const total = await supabaseServerAdminCount("quran_ayahs");
   if (!total) throw new Error("quran_ayahs is empty; cannot create an automatic video.");
+  if (strict && (index < 0 || index >= total)) throw new Error(`Quran series complete: no ayah at ordinal ${index}.`);
   for (let attempt = 0; attempt < Math.min(total, 40); attempt += 1) {
-    const offset = (index + attempt * 97) % total;
+    const offset = strict ? index : (index + attempt * 97) % total;
     const rows = await supabaseServerAdminRequest<QuranRow[]>(
       `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&order=surah_id.asc,ayah_number.asc&offset=${offset}&limit=1`,
     );
@@ -1061,6 +1075,16 @@ async function getQuranRow(index: number): Promise<QuranRow> {
     if (row && (row.text_uthmani || row.text_ar).length <= 300) return row;
   }
   throw new Error("No short Quran ayah is available for an automated social video.");
+}
+
+function resolveSeriesDayIndex(now: Date, fallback: number): number {
+  const start = process.env.QURAN_SERIES_START_DATE?.trim();
+  if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return fallback;
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(now);
+  const elapsed = Math.floor((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000);
+  return Math.max(0, elapsed);
 }
 async function getSurahName(surahId: number) {
   const rows = await supabaseServerAdminRequest<Array<{ name_ar: string }>>(
@@ -1085,6 +1109,53 @@ async function getDuaRow(index: number): Promise<DuaRow> {
   const eligible = (rows ?? []).filter((row) => row.text_ar.trim().length >= 8 && row.text_ar.length <= 360 && row.source_ar?.trim());
   if (!eligible.length) throw new Error("No short published dua with a recorded source is available.");
   return eligible[index % eligible.length];
+}
+
+async function getFridayQuranRow(): Promise<QuranRow> {
+  const rows = await supabaseServerAdminRequest<QuranRow[]>(
+    "/rest/v1/quran_ayahs?surah_id=eq.62&ayah_number=in.(9,10,11)&select=surah_id,ayah_number,text_ar,text_uthmani&order=ayah_number.asc&limit=3",
+  );
+  const row = rows?.[0];
+  if (!row) throw new Error("No verified Friday Quran ayah is available.");
+  return row;
+}
+
+async function getFridayHadithRow(fallbackIndex: number): Promise<HadithRow> {
+  // Search the library server-side: the Friday hadiths are a handful among thousands,
+  // so scanning only the oldest rows never reached them and the whole run failed.
+  const fridayFilter = encodeURIComponent("(text_ar.ilike.*الجمعة*,text_ar.ilike.*جمعة*)");
+  const rows = await supabaseServerAdminRequest<HadithRow[]>(
+    `/rest/v1/hadiths?select=id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
+  );
+  const eligible = (rows ?? []).filter((row) =>
+    row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim() &&
+    /(الجمعة|جمعة|يوم الجمعة|ساعة الإجابة|الصلاة على النبي)/.test(row.text_ar),
+  );
+  // A missing Friday-specific hadith must not stop the day's program: fall back to the
+  // verified daily hadith so the slot still ships with a sourced, graded narration.
+  if (!eligible.length) return getHadithRow(fallbackIndex);
+  return eligible[0];
+}
+
+async function getFridayDuaRow(index: number): Promise<DuaRow> {
+  const rows = await supabaseServerAdminRequest<DuaRow[]>(
+    "/rest/v1/duas?select=id,slug,title_ar,text_ar,occasion_ar,source_ar&published=eq.true&source_ar=not.is.null&order=created_at.asc&limit=500",
+  );
+  const eligible = (rows ?? []).filter((row) =>
+    row.text_ar.trim().length >= 8 && row.text_ar.length <= 360 && row.source_ar?.trim() &&
+    /(الجمعة|جمعة|يوم الجمعة|ساعة الإجابة)/.test([row.title_ar, row.occasion_ar, row.text_ar].filter(Boolean).join(" ")),
+  );
+  if (eligible.length) return eligible[index % eligible.length];
+  // These are explicitly editorial, general supplications—not attributed hadith.
+  const editorialFridayDuas: DuaRow[] = EDITORIAL_FRIDAY_DUAS.map((item) => ({
+    id: item.id,
+    slug: item.slug,
+    title_ar: item.titleAr,
+    text_ar: item.textAr,
+    occasion_ar: item.occasionAr,
+    source_ar: item.sourceAr,
+  }));
+  return editorialFridayDuas[index % editorialFridayDuas.length];
 }
 
 async function findByAutomationKey(table: string, key: string) {
@@ -1474,7 +1545,9 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
  * (2026-12-02 owner instruction). The order is fixed so a batch always produces
  * Quran, Hadith, Dua, Adhkar, a verified story and a kids episode.
  */
-export const ALL_TYPE_VIDEO_MODES = [0, 1, 2, 3, 4, 5] as const;
+export const ALL_TYPE_VIDEO_MODES = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series"
+  ? [0, 3, 0, 3] as const
+  : [0, 1, 2, 3, 4, 5] as const;
 
 /**
  * The most recent Quran request's reciter, so the rotation continues where the
@@ -1493,19 +1566,43 @@ async function lastQuranReciterCode(): Promise<string | null> {
   }
 }
 
+function cairoDateKeyFor(value: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(value);
+}
+
+function isCairoFriday(value: Date): boolean {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(value) === "Fri";
+}
+
+function programScheduledAtForSlot(slot: number, friday = false): string {
+  const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
+  const date = formatter.format(new Date());
+  const [year, month, day] = date.split("-").map(Number);
+  const times = friday
+    ? ([[8, 0], [11, 30], [13, 30], [16, 0]] as const)
+    : ([[8, 0], [6, 30], [20, 0], [18, 0]] as const);
+  const [hour, minute] = times[slot] ?? times[0];
+  // Cairo is UTC+02:00 in the configured production schedule; the publisher still validates the slot.
+  return new Date(Date.UTC(year, month - 1, day, hour - 2, minute)).toISOString();
+}
+
 export async function seedAutomatedVideoRequests(
   batchSize = BATCH_SIZE,
   options: { allTypes?: boolean } = {},
 ) {
   const allTypes = options.allTypes === true;
+  const seriesProgramEnabled = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
   if (process.env.AUTO_VIDEO_ENABLED?.toLowerCase() === "false") return 0;
   if (await isVideoGenerationPaused()) return 0;
   const now = new Date();
   const quotaTimeZone = process.env.PROMO_VIDEO_TIMEZONE?.trim() || DEFAULT_PROMO_VIDEO_TIME_ZONE;
   const quotaWindow = resolveZonedDailyVideoQuotaWindow(now, quotaTimeZone);
-  const day = quotaWindow.dayIndex;
-  let created = await seedWeeklyLaylEpisodeRequest(now);
-  created += await seedWeeklyHadyEpisodeRequest(now);
+  const day = resolveSeriesDayIndex(now, quotaWindow.dayIndex);
+  const fridayProgramEnabled = seriesProgramEnabled && isCairoFriday(now);
+  let created = seriesProgramEnabled ? 0 : await seedWeeklyLaylEpisodeRequest(now);
+  if (!seriesProgramEnabled) created += await seedWeeklyHadyEpisodeRequest(now);
 
   // Daily quota keys and inventory are scoped to the resolved Cairo local day so UTC
   // midnight cannot reset the generation cap early or late.
@@ -1537,12 +1634,12 @@ export async function seedAutomatedVideoRequests(
   const todaysRows = quotaInventoryRows.filter((row) => !row.automation_key?.startsWith("layl-weekly:") && !row.automation_key?.startsWith("hady-weekly:"));
   const dailyQuota = calculateDailyVideoQuotaState(todaysRows);
   // Enforce a hard three-short-video daily ceiling, including urgent admin dispatches.
-  const dailyTarget = effectiveVideoDailyTarget(process.env.DAILY_VIDEO_TARGET);
+  const dailyTarget = resolveWorkerDailyTarget(process.env.DAILY_VIDEO_TARGET);
   const promoDailyCapacity = Math.max(0, Math.min(batchSize, dailyTarget - dailyQuota.reservedCount));
   const templateCatalog = dailyQuota.reservedCount < dailyTarget && batchSize > 0
     ? await loadTemplateSelectionCatalog(now)
     : { candidates: [], usage: [] };
-  const promoCreated = templateCatalog.candidates.length
+  const promoCreated = !seriesProgramEnabled && templateCatalog.candidates.length
     ? await seedWeeklyPromotionalVideoRequests(now, promoDailyCapacity, templateCatalog)
     : 0;
   created += promoCreated;
@@ -1570,7 +1667,9 @@ export async function seedAutomatedVideoRequests(
     if (await isVideoGenerationPaused()) break;
     const slot = dailyQuota.nextSlot + i;
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
-    const mode = allTypes ? ALL_TYPE_VIDEO_MODES[i] : resolveAutomatedVideoMode(day * 3 + slot);
+    const mode = allTypes
+      ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : ALL_TYPE_VIDEO_MODES[i])
+      : resolveAutomatedVideoMode(day * 3 + slot);
 
     let payload: Record<string, unknown>;
     let key = "";
@@ -1579,17 +1678,22 @@ export async function seedAutomatedVideoRequests(
       slot % 2 === 0 ? ("hf_ltx_fast" as const) : ("hf_wan" as const);
 
     if (mode === 0) {
-      key = `quran:${day}:${slot}`;
+      const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
+      const quranSlot = seriesProgram ? (slot === 2 ? 1 : 0) : slot;
+      const quranOrdinal = seriesProgram ? day * 2 + quranSlot : day * 16 + slot;
+      key = fridayProgramEnabled
+        ? `friday-quran:${cairoDateKeyFor(now)}`
+        : seriesProgramEnabled ? `quran-khatmah:${day}:${quranOrdinal}` : `quran:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = await getQuranRow(day * 16 + slot);
+      const row = fridayProgramEnabled ? await getFridayQuranRow() : await getQuranRow(quranOrdinal, seriesProgram);
       const surahName = await getSurahName(row.surah_id);
       const sourceUrl = `https://quran.com/${row.surah_id}/${row.ayah_number}`;
       // Every Quran video takes the next reciter in the verified rotation, so a
       // batch uses different voices and the choice is recorded on the request.
       const reciter = pickNextQuranReciter(await lastQuranReciterCode());
       payload = {
-        title: buildQuranVideoTitle({ surahName, surahId: row.surah_id, ayahNumber: row.ayah_number, ayahText: row.text_uthmani || row.text_ar }),
-        description: `فيديو آلي يعرض آية موثقة من ${surahName} مع تصميم ذِكر ومصدر مباشر.`,
+        title: fridayProgramEnabled ? `آية الجمعة — سورة ${surahName} — الآية ${row.ayah_number}` : buildQuranVideoTitle({ surahName, surahId: row.surah_id, ayahNumber: row.ayah_number, ayahText: row.text_uthmani || row.text_ar }),
+        description: fridayProgramEnabled ? "آية مرتبطة بيوم الجمعة من سورة الجمعة، مع مصدر قرآني مباشر." : `فيديو آلي يعرض آية موثقة من ${surahName} مع تصميم ذِكر ومصدر مباشر.`,
         category: "quran",
         content: {
           renderer: "template",
@@ -1611,19 +1715,22 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "quran_reciter",
+          ...(fridayProgramEnabled
+            ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true }
+            : seriesProgram ? { programScheduledAt: programScheduledAtForSlot(slot), seriesOrdinal: quranOrdinal } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
         automation_key: key,
       };
     } else if (mode === 1) {
-      key = `hadith:${day}:${slot}`;
+      key = fridayProgramEnabled ? `friday-hadith:${cairoDateKeyFor(now)}` : `hadith:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = await getHadithRow(day * 16 + slot);
+      const row = fridayProgramEnabled ? await getFridayHadithRow(day * 16 + slot) : await getHadithRow(day * 16 + slot);
       const sourceUrl = row.ref ? `https://sunnah.com/${encodeURIComponent(row.ref)}` : "https://sunnah.com";
       payload = {
-        title: `حديث اليوم — رقم ${row.hadith_number || "مرجعي"}`,
-        description: "فيديو آلي لحديث منشور في مكتبة ذِكر مع نص الحديث ودرجته ومرجع البحث.",
+        title: fridayProgramEnabled ? "حديث الجمعة — فضل يوم الجمعة" : `حديث اليوم — رقم ${row.hadith_number || "مرجعي"}`,
+        description: fridayProgramEnabled ? "حديث موثق مرتبط بيوم الجمعة مع درجته ومرجعه." : "فيديو آلي لحديث منشور في مكتبة ذِكر مع نص الحديث ودرجته ومرجع البحث.",
         category: "hadith",
         content: {
           renderer: "template",
@@ -1639,19 +1746,22 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
+          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
         automation_key: key,
       };
     } else if (mode === 2) {
-      key = `dua:${day}:${slot}`;
+      key = fridayProgramEnabled ? `friday-dua:${cairoDateKeyFor(now)}:${slot}` : `dua:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = await getDuaRow(day * 16 + slot);
-      const sourceUrl = `${siteUrl()}/dua/${row.slug}`;
+      const row = fridayProgramEnabled ? await getFridayDuaRow(slot - 2) : await getDuaRow(day * 16 + slot);
+      const sourceUrl = fridayProgramEnabled && row.id.startsWith("editorial-")
+        ? `${siteUrl()}/adhkar`
+        : `${siteUrl()}/dua/${row.slug}`;
       payload = {
-        title: buildDuaVideoTitle({ titleAr: row.title_ar, occasionAr: row.occasion_ar }),
-        description: row.occasion_ar || "دعاء موثق من مكتبة ذِكر.",
+        title: fridayProgramEnabled ? `دعاء الجمعة — ${row.title_ar}` : buildDuaVideoTitle({ titleAr: row.title_ar, occasionAr: row.occasion_ar }),
+        description: fridayProgramEnabled ? "دعاء موثق مرتبط بيوم الجمعة من مكتبة ذِكر." : row.occasion_ar || "دعاء موثق من مكتبة ذِكر.",
         category: "dua",
         content: {
           renderer: "template",
@@ -1662,18 +1772,21 @@ export async function seedAutomatedVideoRequests(
           sourceLabel: row.source_ar || "دعاء من مكتبة ذِكر",
           textAr: row.text_ar,
           occasionAr: row.occasion_ar,
-          publicPath: `/dua/${row.slug}`,
+          publicPath: fridayProgramEnabled && row.id.startsWith("editorial-") ? "/adhkar" : `/dua/${row.slug}`,
           automationKey: key,
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "documentary_male_msa",
+          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
         automation_key: key,
       };
     } else if (mode === 3) {
-      key = `adhkar:${day}:${slot}`;
+      const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
+      const adhkarType = seriesProgram ? (slot === 1 ? "morning" : "evening") : "general";
+      key = seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
       const sources = await listVideoSources("adhkar");
       const pool = sources.length ? sources : listCuratedVideoSources("adhkar");
@@ -1700,6 +1813,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
+          ...(seriesProgram ? { adhkarType, programScheduledAt: programScheduledAtForSlot(slot) } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -3827,17 +3941,20 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     const promoSlot = content.type === "promotional_product_video"
       ? new Date(String(content.promoScheduledAt ?? ""))
       : null;
+    const programSlot = content.type === "quran" || content.type === "adhkar" || content.fridayProgram === true
+      ? new Date(String(content.programScheduledAt ?? ""))
+      : null;
     if (
-      promoSlot &&
-      Number.isFinite(promoSlot.getTime()) &&
+      (promoSlot || programSlot) &&
+      Number.isFinite((promoSlot || programSlot)!.getTime()) &&
       canReserveVideoPublishAt({
-        scheduledAt: promoSlot,
+        scheduledAt: (promoSlot || programSlot)!,
         now: new Date(),
         rows: rows ?? [],
         targetPlatforms: queueTargets,
         minimumLeadMinutes: 15,
       })
-    ) return promoSlot.toISOString();
+    ) return (promoSlot || programSlot)!.toISOString();
 
     const scheduledAt = resolveNextVideoPublishAt({
       now: new Date(),
@@ -4180,6 +4297,93 @@ export async function recoverPendingVideoSocialQueueEnqueues(
   return { recovered, deferred };
 }
 
+/**
+ * Measures renders that predate the P08 gate.
+ *
+ * A completed request with a stored MP4 but no verified snapshot used to sit forever
+ * as "no P08 report", which reads like the render is simply old and leaves the owner
+ * with nothing to act on. The stored file is measured with the same gate: a pass
+ * persists the snapshot so approval can proceed, and a genuine failure queues a fresh
+ * render only when nothing was ever published for that request.
+ */
+export async function revalidateLegacyRendersWithP08(
+  limit = 3,
+): Promise<{ checked: number; passed: number; requeued: number; failed: number }> {
+  const rows = await supabaseServerAdminRequest<Array<{
+    id: string;
+    video_url: string | null;
+    updated_at: string | null;
+    content: Record<string, unknown> | null;
+  }>>(
+    "/rest/v1/video_generation_requests?status=eq.completed&video_url=not.is.null&content->videoTechnicalQa=is.null" +
+      "&select=id,video_url,updated_at,content&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
+  );
+  let checked = 0;
+  let passed = 0;
+  let requeued = 0;
+  let failed = 0;
+  for (const row of rows ?? []) {
+    if (!row?.id || !row.video_url || !row.updated_at) continue;
+    checked += 1;
+    const temp = await mkdtemp(tmpdir() + "/zikr-p08-revalidate-");
+    try {
+      const response = await fetch(row.video_url);
+      if (!response.ok) throw new Error("The stored MP4 could not be downloaded: HTTP " + String(response.status) + ".");
+      const bytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
+      const filePath = path.join(temp, "legacy.mp4");
+      await writeFile(filePath, bytes);
+      const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp);
+      const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
+          "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at) +
+          "&content->videoTechnicalQa=is.null",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({
+            content: { ...(row.content ?? {}), videoTechnicalQa: snapshot, videoTechnicalQaStatus: "passed" },
+            updated_at: new Date().toISOString(),
+          }),
+        },
+      );
+      if (updated?.[0]?.id) passed += 1;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      // Only a request that never reached a platform is safe to render again; anything
+      // already public keeps its file, and its measured rejection reason is recorded.
+      const publishedRows = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        "/rest/v1/social_publish_queue?content_id=eq." + encodeURIComponent(row.id) +
+          "&status=in.(published,partial)&select=id&limit=1",
+      ).catch(() => [] as Array<{ id: string }>);
+      if ((publishedRows ?? []).length > 0) {
+        failed += 1;
+        console.warn("[template-video] P08 revalidation kept an already-published render for " + row.id + ": " + message);
+        continue;
+      }
+      const requeuedRows = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
+          "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at),
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({
+            status: "pending",
+            next_retry_at: null,
+            error_message: "إعادة رندر: الفحص الفني P08 رفض الملف المنشور سابقًا.",
+            error_details: message.slice(0, 2000),
+            updated_at: new Date().toISOString(),
+          }),
+        },
+      ).catch(() => [] as Array<{ id: string }>);
+      if (requeuedRows?.[0]?.id) requeued += 1;
+      else failed += 1;
+    } finally {
+      await rm(temp, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+  return { checked, passed, requeued, failed };
+}
+
 export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?: number) {
   if (engineConfig().dryRun) {
     console.log(`[template-video] dry-run enabled; no video generation, upload, or publishing will occur (limit=${limit}).`);
@@ -4188,6 +4392,16 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
   if (await isVideoGenerationPaused()) {
     console.log("[template-video] generation lock is active; no queue rows will be claimed.");
     return { processed: 0, succeeded: 0, failed: 0, skipped: 0 };
+  }
+  // Pre-gate renders are measured before any new row is claimed. A failure here must
+  // never stop the queue, so it is contained and logged.
+  try {
+    const p08Revalidation = await revalidateLegacyRendersWithP08(3);
+    if (p08Revalidation.checked > 0) {
+      console.info("[template-video] P08 revalidation of pre-gate renders:", JSON.stringify(p08Revalidation));
+    }
+  } catch (error) {
+    console.error("[template-video] P08 revalidation pass failed; the render queue continues:", error);
   }
   const staleBefore = new Date(Date.now() - engineConfig().staleAfterMinutes * 60_000).toISOString();
   const socialQueueRecovery = await recoverPendingVideoSocialQueueEnqueues(

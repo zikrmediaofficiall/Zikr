@@ -1,4 +1,4 @@
-import { MAX_VIDEO_DAILY_TARGET, effectiveVideoDailyTarget } from "../src/features/videos/config/daily-target";
+import { MAX_VIDEO_DAILY_TARGET, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay } from "../src/features/videos/config/daily-target";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { processTemplateVideoQueue, seedAutomatedVideoRequests } from "./jobs/template-video-automation";
@@ -62,9 +62,18 @@ function parseRunNowRequest(value: unknown): VideoAutomationRunNow | null {
   };
 }
 
+function cairoDateKey(value: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(value);
+}
+
 async function getVideoAutomationSettings(): Promise<VideoAutomationSettings> {
   const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown }>>(
-    "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_automation_batch_size,video_automation_ai_enabled,video_automation_auto_publish,video_automation_daily_target,video_automation_ai_attempts_per_run,video_automation_video_seconds,video_automation_run_now,video_custom_spaces)&select=key,value",
+    "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_automation_batch_size,video_automation_ai_enabled,video_automation_auto_publish,video_automation_daily_target,video_automation_daily_target_override_date,video_automation_daily_target_override_value,video_automation_ai_attempts_per_run,video_automation_video_seconds,video_automation_run_now,video_custom_spaces)&select=key,value",
   ).catch((error) => {
     console.error("[background-jobs] Could not read Admin video settings; video automation will remain disabled:", error);
     return [];
@@ -86,11 +95,18 @@ async function getVideoAutomationSettings(): Promise<VideoAutomationSettings> {
     ),
     aiEnabled: parseBoolSetting(values.video_automation_ai_enabled, true),
     autoPublish: parseBoolSetting(values.video_automation_auto_publish, false),
-    dailyTarget: parseBoundedNumberSetting(
-      values.video_automation_daily_target,
-      effectiveVideoDailyTarget(process.env.DAILY_VIDEO_TARGET),
-      1,
-      MAX_VIDEO_DAILY_TARGET,
+    dailyTarget: effectiveVideoDailyTargetForDay(
+      parseBoundedNumberSetting(
+        values.video_automation_daily_target,
+        effectiveVideoDailyTarget(process.env.DAILY_VIDEO_TARGET),
+        1,
+        MAX_VIDEO_DAILY_TARGET,
+      ),
+      {
+        date: values.video_automation_daily_target_override_date,
+        value: values.video_automation_daily_target_override_value,
+        today: cairoDateKey(new Date()),
+      },
     ),
     aiAttemptsPerRun: parseBoundedNumberSetting(
       values.video_automation_ai_attempts_per_run,
