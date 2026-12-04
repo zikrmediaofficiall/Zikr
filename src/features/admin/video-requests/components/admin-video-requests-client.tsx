@@ -12,6 +12,7 @@ import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-g
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 import type { VideoGenerationRequest } from "@/features/videos/services/video-automation";
 import { prepareGeneratedVideoContentForDeletion } from "@/features/videos/services/video-request-deletion";
+import { parseTechnicalQaRejection } from "@/features/videos/services/video-technical-qa-report";
 
 type Status = "pending" | "processing" | "retry_wait" | "completed" | "failed" | "cancelled";
 type QueueFilter = "all" | "review" | Status;
@@ -66,9 +67,51 @@ function formatBytes(value: number | null): string {
   return value >= 1024 * 1024 ? (value / 1024 / 1024).toFixed(1) + " MiB" : Math.round(value / 1024) + " KiB";
 }
 
-function VideoTechnicalQaPanel({ content }: { content: unknown }) {
+function VideoTechnicalQaPanel({ content, errorText }: { content: unknown; errorText?: string | null }) {
   const qa = readVideoTechnicalQa(content);
   if (!qa) {
+    // A render rejected by the gate keeps its measured facts in error_details, so the
+    // reviewer sees why it was refused instead of a bare "no report" line.
+    const rejection = parseTechnicalQaRejection(errorText);
+    if (rejection) {
+      const facts: Array<[string, string]> = [];
+      const pushScalars = (prefix: string, value: unknown) => {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return;
+        for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+          if (typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean") {
+            facts.push([prefix ? prefix + "." + key : key, String(entry)]);
+          }
+        }
+      };
+      pushScalars("", rejection.facts);
+      pushScalars("media", rejection.facts.media);
+      pushScalars("frames", rejection.facts.report);
+      return (
+        <section className="mt-5 space-y-3 rounded-2xl border border-red-400/20 bg-red-400/5 p-4" dir="rtl">
+          <h3 className="font-semibold text-red-200">فحص P08 رفض هذا الرندر</h3>
+          <p className="text-[11px] text-brand-cream/45">
+            المرحلة: {rejection.stage || "غير محددة"}
+            {rejection.at ? " · " + new Date(rejection.at).toLocaleString("ar-EG-u-nu-latn") : ""}
+          </p>
+          {rejection.reasons.length > 0 && (
+            <ul className="list-disc space-y-1 pe-5 text-sm leading-6 text-brand-cream/75">
+              {rejection.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
+            </ul>
+          )}
+          {facts.length > 0 && (
+            <dl className="grid grid-cols-2 gap-2 text-[11px] text-brand-cream/60 sm:grid-cols-3">
+              {facts.slice(0, 12).map(([key, value]) => (
+                <div key={key} className="rounded-lg border border-brand-gold/10 bg-black/20 px-2 py-1">
+                  <dt className="text-brand-cream/35">{key}</dt>
+                  <dd className="mt-0.5 break-all">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <p className="text-[11px] text-brand-cream/40">هذا تقرير الرفض المحفوظ مع الطلب؛ أعد الرندر بعد معالجة السبب أعلاه.</p>
+        </section>
+      );
+    }
     return (
       <section className="mt-5 rounded-2xl border border-amber-300/15 bg-amber-300/5 p-4">
         <h3 className="font-semibold text-amber-100">فحص P08</h3>
@@ -1021,7 +1064,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
               <div><dt className="text-brand-cream/35">تاريخ الإنشاء</dt><dd className="mt-1 text-brand-cream/75">{new Date(details.created_at).toLocaleString("ar-EG-u-nu-latn")}</dd></div>
               <div><dt className="text-brand-cream/35">آخر تحديث</dt><dd className="mt-1 text-brand-cream/75">{new Date(details.updated_at).toLocaleString("ar-EG-u-nu-latn")}</dd></div>
             </dl>
-            <VideoTechnicalQaPanel content={details.content} />
+            <VideoTechnicalQaPanel content={details.content} errorText={details.error_details ?? details.error_message ?? null} />
             {details.video_url && (
               <div className="mt-5 space-y-3">
                 <video controls preload="metadata" src={details.video_url} className="max-h-[55vh] w-full rounded-xl border border-brand-gold/15 bg-black" aria-label="معاينة الفيديو قبل النشر">
