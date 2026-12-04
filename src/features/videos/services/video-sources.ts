@@ -180,7 +180,13 @@ async function hadithSource(
   };
 }
 
+const UUID_SOURCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 async function duaSource(id: string): Promise<VideoSource | null> {
+  // A curated or editorial dua id is not a uuid; filtering the uuid column with it makes
+  // PostgREST reject the whole request (22P02), which failed the render instead of letting
+  // the curated registry resolve the source.
+  if (!UUID_SOURCE_ID.test(id)) return null;
   const rows = await supabaseServerAdminRequest<DuaRow[]>(
     `/rest/v1/duas?id=eq.${encodeURIComponent(id)}&published=eq.true&select=id,slug,title_ar,text_ar,occasion_ar,source_ar,published&limit=1`
   );

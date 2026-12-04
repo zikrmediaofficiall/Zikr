@@ -20,7 +20,7 @@ import { containsKidsPersonalDataSolicitation } from "../../src/features/social/
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
-import { listCuratedVideoSources, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot, validateGeneratedKidsEpisode } from "../../src/features/videos/data/kids-story-factory";
 import { buildKidsVideoProductionManifest, validateKidsVideoProductionManifest, buildKidsCharacterSceneSvg, type KidsVideoProductionManifest } from "../../src/features/videos/services/kids-video-production";
@@ -1134,20 +1134,14 @@ async function getFridayDuaRow(index: number): Promise<DuaRow> {
   );
   if (eligible.length) return eligible[index % eligible.length];
   // These are explicitly editorial, general supplications—not attributed hadith.
-  const editorialFridayDuas: DuaRow[] = [
-    {
-      id: "editorial-friday-dua-mercy", slug: "friday-dua-mercy", title_ar: "دعاء الجمعة بالرحمة والمغفرة",
-      text_ar: "اللهم في يوم الجمعة ارحمنا واغفر لنا، واهدنا لما تحب وترضى، واجعل هذا اليوم سكينةً وخيرًا وبركةً لنا ولأهلنا.",
-      occasion_ar: "دعاء عام بصياغة تحريرية مناسبة ليوم الجمعة، غير منسوب إلى حديث.",
-      source_ar: "دعاء عام غير منسوب إلى حديث — صياغة تحريرية من ذِكر",
-    },
-    {
-      id: "editorial-friday-dua-acceptance", slug: "friday-dua-acceptance", title_ar: "دعاء الجمعة بالقبول والتوفيق",
-      text_ar: "اللهم في يوم الجمعة تقبل دعاءنا، وأصلح قلوبنا، وبارك في أعمالنا، وارزقنا نفعًا وخيرًا، واغفر لنا ولوالدينا.",
-      occasion_ar: "دعاء عام بصياغة تحريرية مناسبة ليوم الجمعة، غير منسوب إلى حديث.",
-      source_ar: "دعاء عام غير منسوب إلى حديث — صياغة تحريرية من ذِكر",
-    },
-  ];
+  const editorialFridayDuas: DuaRow[] = EDITORIAL_FRIDAY_DUAS.map((item) => ({
+    id: item.id,
+    slug: item.slug,
+    title_ar: item.titleAr,
+    text_ar: item.textAr,
+    occasion_ar: item.occasionAr,
+    source_ar: item.sourceAr,
+  }));
   return editorialFridayDuas[index % editorialFridayDuas.length];
 }
 
