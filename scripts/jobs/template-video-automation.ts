@@ -1049,11 +1049,12 @@ function makeAss(
     "",
   ].join("\n");
 }
-async function getQuranRow(index: number): Promise<QuranRow> {
+async function getQuranRow(index: number, strict = false): Promise<QuranRow> {
   const total = await supabaseServerAdminCount("quran_ayahs");
   if (!total) throw new Error("quran_ayahs is empty; cannot create an automatic video.");
+  if (strict && (index < 0 || index >= total)) throw new Error(`Quran series complete: no ayah at ordinal ${index}.`);
   for (let attempt = 0; attempt < Math.min(total, 40); attempt += 1) {
-    const offset = (index + attempt * 97) % total;
+    const offset = strict ? index : (index + attempt * 97) % total;
     const rows = await supabaseServerAdminRequest<QuranRow[]>(
       `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&order=surah_id.asc,ayah_number.asc&offset=${offset}&limit=1`,
     );
@@ -1061,6 +1062,16 @@ async function getQuranRow(index: number): Promise<QuranRow> {
     if (row && (row.text_uthmani || row.text_ar).length <= 300) return row;
   }
   throw new Error("No short Quran ayah is available for an automated social video.");
+}
+
+function resolveSeriesDayIndex(now: Date, fallback: number): number {
+  const start = process.env.QURAN_SERIES_START_DATE?.trim();
+  if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return fallback;
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(now);
+  const elapsed = Math.floor((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000);
+  return Math.max(0, elapsed);
 }
 async function getSurahName(surahId: number) {
   const rows = await supabaseServerAdminRequest<Array<{ name_ar: string }>>(
@@ -1474,7 +1485,9 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
  * (2026-12-02 owner instruction). The order is fixed so a batch always produces
  * Quran, Hadith, Dua, Adhkar, a verified story and a kids episode.
  */
-export const ALL_TYPE_VIDEO_MODES = [0, 1, 2, 3, 4, 5] as const;
+export const ALL_TYPE_VIDEO_MODES = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series"
+  ? [0, 3, 0, 3] as const
+  : [0, 1, 2, 3, 4, 5] as const;
 
 /**
  * The most recent Quran request's reciter, so the rotation continues where the
@@ -1493,19 +1506,30 @@ async function lastQuranReciterCode(): Promise<string | null> {
   }
 }
 
+function programScheduledAtForSlot(slot: number): string {
+  const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
+  const date = formatter.format(new Date());
+  const [year, month, day] = date.split("-").map(Number);
+  const times = [[8, 0], [6, 30], [20, 0], [18, 0]] as const;
+  const [hour, minute] = times[slot] ?? times[0];
+  // Cairo is UTC+02:00 in the configured production schedule; the publisher still validates the slot.
+  return new Date(Date.UTC(year, month - 1, day, hour - 2, minute)).toISOString();
+}
+
 export async function seedAutomatedVideoRequests(
   batchSize = BATCH_SIZE,
   options: { allTypes?: boolean } = {},
 ) {
   const allTypes = options.allTypes === true;
+  const seriesProgramEnabled = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
   if (process.env.AUTO_VIDEO_ENABLED?.toLowerCase() === "false") return 0;
   if (await isVideoGenerationPaused()) return 0;
   const now = new Date();
   const quotaTimeZone = process.env.PROMO_VIDEO_TIMEZONE?.trim() || DEFAULT_PROMO_VIDEO_TIME_ZONE;
   const quotaWindow = resolveZonedDailyVideoQuotaWindow(now, quotaTimeZone);
-  const day = quotaWindow.dayIndex;
-  let created = await seedWeeklyLaylEpisodeRequest(now);
-  created += await seedWeeklyHadyEpisodeRequest(now);
+  const day = resolveSeriesDayIndex(now, quotaWindow.dayIndex);
+  let created = seriesProgramEnabled ? 0 : await seedWeeklyLaylEpisodeRequest(now);
+  if (!seriesProgramEnabled) created += await seedWeeklyHadyEpisodeRequest(now);
 
   // Daily quota keys and inventory are scoped to the resolved Cairo local day so UTC
   // midnight cannot reset the generation cap early or late.
@@ -1542,7 +1566,7 @@ export async function seedAutomatedVideoRequests(
   const templateCatalog = dailyQuota.reservedCount < dailyTarget && batchSize > 0
     ? await loadTemplateSelectionCatalog(now)
     : { candidates: [], usage: [] };
-  const promoCreated = templateCatalog.candidates.length
+  const promoCreated = !seriesProgramEnabled && templateCatalog.candidates.length
     ? await seedWeeklyPromotionalVideoRequests(now, promoDailyCapacity, templateCatalog)
     : 0;
   created += promoCreated;
@@ -1579,9 +1603,12 @@ export async function seedAutomatedVideoRequests(
       slot % 2 === 0 ? ("hf_ltx_fast" as const) : ("hf_wan" as const);
 
     if (mode === 0) {
-      key = `quran:${day}:${slot}`;
+      const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
+      const quranSlot = seriesProgram ? (slot === 2 ? 1 : 0) : slot;
+      const quranOrdinal = seriesProgram ? day * 2 + quranSlot : day * 16 + slot;
+      key = seriesProgramEnabled ? `quran-khatmah:${day}:${quranOrdinal}` : `quran:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = await getQuranRow(day * 16 + slot);
+      const row = await getQuranRow(quranOrdinal, seriesProgram);
       const surahName = await getSurahName(row.surah_id);
       const sourceUrl = `https://quran.com/${row.surah_id}/${row.ayah_number}`;
       // Every Quran video takes the next reciter in the verified rotation, so a
@@ -1611,6 +1638,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "quran_reciter",
+          ...(seriesProgram ? { programScheduledAt: programScheduledAtForSlot(slot), seriesOrdinal: quranOrdinal } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -1673,7 +1701,9 @@ export async function seedAutomatedVideoRequests(
         automation_key: key,
       };
     } else if (mode === 3) {
-      key = `adhkar:${day}:${slot}`;
+      const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
+      const adhkarType = seriesProgram ? (slot === 1 ? "morning" : "evening") : "general";
+      key = seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
       const sources = await listVideoSources("adhkar");
       const pool = sources.length ? sources : listCuratedVideoSources("adhkar");
@@ -1700,6 +1730,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
+          ...(seriesProgram ? { adhkarType, programScheduledAt: programScheduledAtForSlot(slot) } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -3827,17 +3858,20 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     const promoSlot = content.type === "promotional_product_video"
       ? new Date(String(content.promoScheduledAt ?? ""))
       : null;
+    const programSlot = content.type === "quran" || content.type === "adhkar"
+      ? new Date(String(content.programScheduledAt ?? ""))
+      : null;
     if (
-      promoSlot &&
-      Number.isFinite(promoSlot.getTime()) &&
+      (promoSlot || programSlot) &&
+      Number.isFinite((promoSlot || programSlot)!.getTime()) &&
       canReserveVideoPublishAt({
-        scheduledAt: promoSlot,
+        scheduledAt: (promoSlot || programSlot)!,
         now: new Date(),
         rows: rows ?? [],
         targetPlatforms: queueTargets,
         minimumLeadMinutes: 15,
       })
-    ) return promoSlot.toISOString();
+    ) return (promoSlot || programSlot)!.toISOString();
 
     const scheduledAt = resolveNextVideoPublishAt({
       now: new Date(),
