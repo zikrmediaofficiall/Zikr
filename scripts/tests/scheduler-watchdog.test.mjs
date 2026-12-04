@@ -20,6 +20,8 @@ const cronWorkflows = [
   "audit-video-media.yml",
 ];
 const watched = new Set(WATCHDOG_TARGETS.map((target) => target.workflow));
+const publisherTarget = WATCHDOG_TARGETS.find((target) => target.workflow === "publish-social.yml");
+assert.ok(publisherTarget && publisherTarget.maxGapMinutes <= 10, "the publisher must be dispatched within one five-minute window, not half an hour later");
 for (const workflow of cronWorkflows) {
   assert.ok(watched.has(workflow), "watchdog must cover " + workflow);
 }
@@ -27,7 +29,7 @@ for (const workflow of cronWorkflows) {
 // Gaps must be positive and must leave room past the cron interval.
 for (const target of WATCHDOG_TARGETS) {
   assert.ok(Number.isInteger(target.maxGapMinutes) && target.maxGapMinutes > 0, "invalid gap for " + target.workflow);
-  assert.ok(target.maxGapMinutes >= 15, "gap must exceed the tightest cron interval for " + target.workflow);
+  assert.ok(target.maxGapMinutes >= 8, "gap must exceed the tightest cron interval for " + target.workflow);
 }
 
 // Staleness is a pure function of the last run and the window.
@@ -41,6 +43,6 @@ assert.equal(isStale("not-a-date", 30, now), true, "an unparseable timestamp is 
 assert.match(watchdog, /actions: write/);
 assert.doesNotMatch(watchdog, /contents: write/);
 assert.match(watchdog, /node scripts\/check-workflow-heartbeats\.mjs/);
-assert.match(watchdog, /cron: "13,43 \* \* \* \*"/);
+assert.match(watchdog, /cron: "4,9,14,19,24,29,34,39,44,49,54,59 \* \* \* \*"/);
 
 console.log("scheduler-watchdog: ok");
