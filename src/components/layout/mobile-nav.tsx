@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Icons from "lucide-react";
@@ -176,7 +177,9 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
 
   return (
     <>
-      {open ? (
+      {/* The drawer is portalled to <body>: rendered inside the sticky header its fixed geometry
+          was resolved against the header box, so the overlay covered only the header strip. */}
+      {open ? createPortal(
         <>
           <button
             type="button"
@@ -364,7 +367,8 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
               ) : null}
             </div>
           </nav>
-        </>
+        </>,
+        document.body,
       ) : null}
 
       <nav

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Command, Search, X } from "lucide-react";
 import { matchesAdminSearch } from "@/features/admin/utils/admin-search";
 
@@ -48,7 +49,7 @@ export function AdminCommandPalette({ groups }: { groups: AdminCommandGroup[] })
         <span className="hidden sm:inline">بحث سريع</span>
         <kbd className="rounded border border-brand-gold/15 px-1.5 py-0.5 text-[10px] text-brand-cream/30">Ctrl K</kbd>
       </button>
-      {open ? (
+      {open ? createPortal(
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/65 px-4 pt-[12vh] backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setOpen(false); }}>
           <section className="w-full max-w-2xl overflow-hidden rounded-2xl border border-brand-gold/20 bg-brand-emeraldDeep shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="admin-command-title" dir="rtl">
             <div className="flex items-center gap-3 border-b border-brand-gold/10 px-4 py-3">
@@ -67,7 +68,8 @@ export function AdminCommandPalette({ groups }: { groups: AdminCommandGroup[] })
             </div>
             <p className="border-t border-brand-gold/10 px-4 py-2 text-[10px] text-brand-cream/30">اضغط Escape للإغلاق · البحث يلتزم بالصفحات المتاحة لدورك</p>
           </section>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );
