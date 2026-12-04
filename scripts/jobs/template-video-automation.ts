@@ -744,7 +744,7 @@ async function probeMedia(pathname: string, signal?: AbortSignal) {
  * locally rendered MP4 before any Cloudinary write, so invalid files never
  * enter durable media storage or the publishing queue.
  */
-async function createVideoTechnicalQaSnapshot(
+export async function createVideoTechnicalQaSnapshot(
   videoPath: string,
   canaryId: string,
   tempDirectory: string,
@@ -4297,6 +4297,93 @@ export async function recoverPendingVideoSocialQueueEnqueues(
   return { recovered, deferred };
 }
 
+/**
+ * Measures renders that predate the P08 gate.
+ *
+ * A completed request with a stored MP4 but no verified snapshot used to sit forever
+ * as "no P08 report", which reads like the render is simply old and leaves the owner
+ * with nothing to act on. The stored file is measured with the same gate: a pass
+ * persists the snapshot so approval can proceed, and a genuine failure queues a fresh
+ * render only when nothing was ever published for that request.
+ */
+export async function revalidateLegacyRendersWithP08(
+  limit = 3,
+): Promise<{ checked: number; passed: number; requeued: number; failed: number }> {
+  const rows = await supabaseServerAdminRequest<Array<{
+    id: string;
+    video_url: string | null;
+    updated_at: string | null;
+    content: Record<string, unknown> | null;
+  }>>(
+    "/rest/v1/video_generation_requests?status=eq.completed&video_url=not.is.null&content->videoTechnicalQa=is.null" +
+      "&select=id,video_url,updated_at,content&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
+  );
+  let checked = 0;
+  let passed = 0;
+  let requeued = 0;
+  let failed = 0;
+  for (const row of rows ?? []) {
+    if (!row?.id || !row.video_url || !row.updated_at) continue;
+    checked += 1;
+    const temp = await mkdtemp(tmpdir() + "/zikr-p08-revalidate-");
+    try {
+      const response = await fetch(row.video_url);
+      if (!response.ok) throw new Error("The stored MP4 could not be downloaded: HTTP " + String(response.status) + ".");
+      const bytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
+      const filePath = path.join(temp, "legacy.mp4");
+      await writeFile(filePath, bytes);
+      const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp);
+      const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
+          "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at) +
+          "&content->videoTechnicalQa=is.null",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({
+            content: { ...(row.content ?? {}), videoTechnicalQa: snapshot, videoTechnicalQaStatus: "passed" },
+            updated_at: new Date().toISOString(),
+          }),
+        },
+      );
+      if (updated?.[0]?.id) passed += 1;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      // Only a request that never reached a platform is safe to render again; anything
+      // already public keeps its file, and its measured rejection reason is recorded.
+      const publishedRows = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        "/rest/v1/social_publish_queue?content_id=eq." + encodeURIComponent(row.id) +
+          "&status=in.(published,partial)&select=id&limit=1",
+      ).catch(() => [] as Array<{ id: string }>);
+      if ((publishedRows ?? []).length > 0) {
+        failed += 1;
+        console.warn("[template-video] P08 revalidation kept an already-published render for " + row.id + ": " + message);
+        continue;
+      }
+      const requeuedRows = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
+          "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at),
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({
+            status: "pending",
+            next_retry_at: null,
+            error_message: "إعادة رندر: الفحص الفني P08 رفض الملف المنشور سابقًا.",
+            error_details: message.slice(0, 2000),
+            updated_at: new Date().toISOString(),
+          }),
+        },
+      ).catch(() => [] as Array<{ id: string }>);
+      if (requeuedRows?.[0]?.id) requeued += 1;
+      else failed += 1;
+    } finally {
+      await rm(temp, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+  return { checked, passed, requeued, failed };
+}
+
 export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?: number) {
   if (engineConfig().dryRun) {
     console.log(`[template-video] dry-run enabled; no video generation, upload, or publishing will occur (limit=${limit}).`);
@@ -4305,6 +4392,16 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
   if (await isVideoGenerationPaused()) {
     console.log("[template-video] generation lock is active; no queue rows will be claimed.");
     return { processed: 0, succeeded: 0, failed: 0, skipped: 0 };
+  }
+  // Pre-gate renders are measured before any new row is claimed. A failure here must
+  // never stop the queue, so it is contained and logged.
+  try {
+    const p08Revalidation = await revalidateLegacyRendersWithP08(3);
+    if (p08Revalidation.checked > 0) {
+      console.info("[template-video] P08 revalidation of pre-gate renders:", JSON.stringify(p08Revalidation));
+    }
+  } catch (error) {
+    console.error("[template-video] P08 revalidation pass failed; the render queue continues:", error);
   }
   const staleBefore = new Date(Date.now() - engineConfig().staleAfterMinutes * 60_000).toISOString();
   const socialQueueRecovery = await recoverPendingVideoSocialQueueEnqueues(
