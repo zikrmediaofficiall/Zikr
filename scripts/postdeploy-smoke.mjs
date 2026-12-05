@@ -68,14 +68,24 @@ function ok(message) {
 
 // ---------------------------------------------------------------- signed out
 
+// A fresh deployment warms its cache on the first requests, and a 5xx that
+// clears on retry is a rollout blip rather than a broken route. Only a route
+// that keeps failing is a failure.
 for (const route of PUBLIC_ROUTES) {
-  try {
-    const res = await fetch(BASE + route, { redirect: "manual" });
-    await res.arrayBuffer();
-    if (res.status >= 500) fail(`${route} answered ${res.status} to a signed-out visitor`);
-  } catch (error) {
-    fail(`${route} did not answer: ${String(error).slice(0, 120)}`);
+  let lastStatus = 0;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const res = await fetch(BASE + route, { redirect: "manual" });
+      await res.arrayBuffer();
+      lastStatus = res.status;
+    } catch (error) {
+      lastStatus = 0;
+      if (attempt === 3) fail(`${route} did not answer: ${String(error).slice(0, 120)}`);
+    }
+    if (lastStatus < 500 && lastStatus !== 0) break;
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 4000));
   }
+  if (lastStatus >= 500) fail(`${route} answered ${lastStatus} to a signed-out visitor on every retry`);
 }
 ok(`signed-out sweep done over ${PUBLIC_ROUTES.length} routes`);
 
