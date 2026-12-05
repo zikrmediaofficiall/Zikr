@@ -44,7 +44,20 @@ function hasRepeatedParagraph(content: string): boolean {
   return false;
 }
 
-const ATTRIBUTION_PATTERN = /(قال\s+الله|قال\s+رسول\s+الله|صلى\s+الله\s+عليه\s+وسلم|روى\s+(?:البخاري|مسلم)|عن\s+النبي)/;
+const ATTRIBUTION_PATTERN = /(قال\s+الله|قال\s+رسول\s+الله|روى\s+(?:البخاري|مسلم)|عن\s+النبي)/;
+
+/**
+ * The honourific is not an attribution. «صلى الله عليه وسلم» blesses the Prophet, it does not
+ * put words in his mouth, so it is stripped before the attributions are counted: a bare
+ * honourific counts as nothing, while «قال رسول الله صلى الله عليه وسلم» still counts through
+ * the phrase that carries the attribution. Every other rule is untouched.
+ */
+const HONOURIFIC_PATTERN = /(?:صلى\s+الله\s+عليه\s+و\s*آله\s+و?\s*سلم|صلى\s+الله\s+عليه\s+وسلم|ﷺ)/g;
+
+function countAttributions(text: string): number {
+  const stripped = text.replace(HONOURIFIC_PATTERN, " ");
+  return (stripped.match(new RegExp(ATTRIBUTION_PATTERN.source, "g")) ?? []).length;
+}
 
 /**
  * The generator's rules, applied to an expansion:
@@ -68,8 +81,8 @@ export function checkExpansion(
   if (arabic / content.length < 0.55) return { ok: false, reason: "not_arabic" };
   if (hasRepeatedParagraph(content)) return { ok: false, reason: "repetitive_body" };
   const originalText = (original.content ?? "") + "\n" + (original.title ?? "");
-  const introduced = (content.match(new RegExp(ATTRIBUTION_PATTERN.source, "g")) ?? []).length;
-  const originalAttributions = (originalText.match(new RegExp(ATTRIBUTION_PATTERN.source, "g")) ?? []).length;
+  const introduced = countAttributions(content);
+  const originalAttributions = countAttributions(originalText);
   if (introduced > originalAttributions) return { ok: false, reason: "new_religious_attribution" };
   for (const reference of references) {
     if (!content.includes(reference.url)) return { ok: false, reason: "missing_reference:" + reference.url };
