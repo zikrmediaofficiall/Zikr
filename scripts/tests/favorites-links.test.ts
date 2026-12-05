@@ -59,8 +59,19 @@ assert.match(favoritesPage, /typeLabels:\s*Record<FavoriteItemType,\s*string>/);
 assert.match(favoritesPage, /type FavoriteItemType/);
 assert.doesNotMatch(favoritesPage, /\b(?:article|video):\s*['"]/);
 
+// The surah reader is retired (it redirects to the Mushaf page), so the surah
+// favourite now lives in the Mushaf reader and must declare its item type there.
+const mushafReader = readFileSync("src/features/quran/components/mushaf-reader.tsx", "utf8");
+assert.ok(
+  mushafReader.includes('item_type: "quran"'),
+  "the Mushaf reader must pass its explicit favorite item type",
+);
+assert.ok(
+  !readFileSync("src/app/(ar)/quran/[surah]/page.tsx", "utf8").includes("itemType="),
+  "the retired surah page must not keep a favourite control",
+);
+
 for (const [path, expectedType] of [
-  ["src/app/(ar)/quran/[surah]/page.tsx", 'itemType="quran"'],
   ["src/app/(ar)/quran/[surah]/[ayah]/page.tsx", 'itemType="quran"'],
   ["src/app/(ar)/hadith/[book]/[id]/page.tsx", 'itemType="hadith"'],
 ] as const) {
