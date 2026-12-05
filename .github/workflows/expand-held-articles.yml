@@ -9,6 +9,21 @@ on:
   schedule:
     - cron: "23 6 * * *"
   workflow_dispatch:
+    inputs:
+      scope:
+        description: "held (Nov 6 drafts), published_short (below the word floor) or published_band (inside a word band)"
+        required: true
+        default: "held"
+        type: choice
+        options:
+          - held
+          - published_short
+          - published_band
+      batch_size:
+        description: "How many articles this run rewrites (1-10)"
+        required: true
+        default: "4"
+        type: string
 
 permissions:
   contents: read
@@ -27,9 +42,12 @@ jobs:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       GEMINI_MODEL: gemini-3.1-flash-lite
-      EXPAND_BATCH_SIZE: "4"
-      EXPAND_MIN_CHARS: "2900"
+      EXPAND_SCOPE: ${{ inputs.scope || 'held' }}
+      EXPAND_BATCH_SIZE: ${{ inputs.batch_size || '4' }}
+      EXPAND_MIN_CHARS: "4850"
       EXPAND_SPACING_HOURS: "6"
+      EXPAND_PUBLISHED_MIN_WORDS: "500"
+      EXPAND_PUBLISHED_MAX_WORDS: "700"
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
