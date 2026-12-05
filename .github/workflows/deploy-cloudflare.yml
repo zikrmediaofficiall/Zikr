@@ -65,6 +65,32 @@ jobs:
           fi
           npx wrangler deploy
 
+      # Warm the cache and prove the deploy is healthy before anything else runs.
+      # A cold Worker on the free plan (10ms CPU/request against a 16-19ms p50)
+      # answers a burst with Error 1102, which is what visitors were seeing in the
+      # minutes after each deploy. The guard warms the key routes and the newest
+      # content pages, then re-checks every one of them and fails on any 5xx.
+      - name: Warm cache and health-check the deploy
+        id: guard
+        if: success()
+        env:
+          GUARD_BASE_URL: https://zikrmediaofficial.dpdns.org
+        run: node scripts/postdeploy-guard.mjs "$GUARD_BASE_URL"
+
+      # A deploy that cannot serve its own routes is rolled back on the spot,
+      # without waiting for a human: the previous version is still in Cloudflare.
+      - name: Roll back when the deploy fails its health check
+        if: failure() && steps.guard.outcome == 'failure'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          echo "Post-deploy guard failed; rolling back to the previous Worker version."
+          npx wrangler rollback --name zikr --yes --message "auto-rollback: post-deploy guard failed on ${GITHUB_SHA:0:8}"
+          sleep 15
+          node scripts/postdeploy-guard.mjs https://zikrmediaofficial.dpdns.org --warm-only
+          echo "::error::Deploy ${GITHUB_SHA:0:8} was rolled back after a failed health check."
+
       # Burst check against the live worker: 50 concurrent requests on the public
       # routes, and the run fails on any 5xx so a regression cannot ship quietly.
       - name: Post-deploy load check
