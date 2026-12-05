@@ -10,9 +10,10 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const STATE_COOKIE = "zikr-youtube-oauth-state";
-// Redirect target comes from the canonical origin helper, which reads
-// NEXT_PUBLIC_SITE_URL, so a moved deployment never points at a dead host.
-const siteOrigin = () => PRODUCTION_URL;
+// Canonical origin comes from configuration (NEXT_PUBLIC_SITE_URL), so a moved
+// deployment never points the OAuth redirect at a dead host.
+const CANONICAL_SITE_ORIGIN = PRODUCTION_URL;
+const siteOrigin = () => CANONICAL_SITE_ORIGIN;
 const YOUTUBE_REDIRECT_URI = siteOrigin() + "/api/admin/social/youtube/callback";
 const REQUIRED_SCOPES = [
   "https://www.googleapis.com/auth/youtube.upload",
@@ -31,7 +32,7 @@ function adminStatusRedirect(status: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const canonicalRedirect = buildCanonicalOAuthStartRedirect(request.url, siteOrigin());
+  const canonicalRedirect = buildCanonicalOAuthStartRedirect(request.url, CANONICAL_SITE_ORIGIN);
   if (canonicalRedirect) {
     const response = NextResponse.redirect(canonicalRedirect, 307);
     response.headers.set("Cache-Control", "private, no-store, max-age=0");
