@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { asWrittenRecord } from "../../src/features/social/services/written-content";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { buildWrittenArticleBackfillCreatedAtFilter, buildWrittenBackfillQueuePayload, countUniqueWrittenContentReservations, buildWrittenPost, buildWrittenSocialQueuePayload, chooseWrittenSourceKind, shouldBackfillKidsWrittenPost, scheduleKidsBackfillWithinUtcDay, containsKidsPersonalDataSolicitation, createWrittenAutomationKey, createWrittenSocialAutomationKey, isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isKidsWrittenSourceReservation, isSafeWrittenBackfillSource, normalizeWrittenCategory, validateWrittenPostDraft, type CurrentKidsStory, type WrittenContentSource, type WrittenPostDraft } from "../../src/features/social/services/written-content";
+import { buildWrittenArticleBackfillCreatedAtFilter, buildWrittenBackfillQueuePayload, countUniqueWrittenContentReservations, buildWrittenPost, buildWrittenSocialQueuePayload, chooseWrittenSourceKind, shouldBackfillKidsWrittenPost, scheduleKidsBackfillWithinUtcDay, containsKidsPersonalDataSolicitation, createWrittenAutomationKey, createWrittenSocialAutomationKey, isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isKidsWrittenSourceReservation, isSafeWrittenBackfillSource, normalizeWrittenCategory, validateWrittenArticleBody, validateWrittenPostDraft, type CurrentKidsStory, type WrittenContentSource, type WrittenPostDraft } from "../../src/features/social/services/written-content";
 
 type Row = Record<string, unknown>;
 const str=(v:unknown)=>typeof v==="string"?v.trim():"";
@@ -111,15 +111,18 @@ const WRITTEN_CONTENT_SYSTEM_INSTRUCTION = [
   "إذا كان source.quoteRequired=true فحافظ على النص الديني كما هو حرفيًا؛ لا تعِد صياغته ولا تضف آية أو حديثًا أو حكمًا أو فضلًا غير موجود في المصدر. اكتب تأملًا عامًا لا تفسيرًا متخصصًا ولا فتوى.",
   "إذا كان source.kind=kids_story فاستخدم لغة بسيطة ودافئة تناسب source.ageGroup، وفكرة إيجابية واحدة فقط. لا تطلب من الطفل اسمه أو صورته أو هاتفه أو عنوانه أو مدرسته أو موقعه، ولا تذكر مراسلة خاصة أو أسرارًا. لا تضف أحداثًا أو شخصيات غير موجودة. أعد eligible=false إذا تعذر إنشاء منشور آمن.",
   "لجميع الأنواع: لا تخترع حقائق أو أقوالًا أو اقتباسات أو أحكامًا، ولا تنسب كلامًا إلى الله أو النبي أو العلماء. إذا كان المصدر غير كافٍ أو غير آمن فأعد eligible=false.",
-  "أعد JSON فقط بالمفاتيح eligible boolean, title, hook, reflection, question. العنوان 8-90 حرفًا، المقدمة 12-260، reflection 70-900، والسؤال اختياري بحد أقصى 240 حرفًا.",
+  "أعد JSON فقط بالمفاتيح eligible boolean, title, hook, reflection, question, article. العنوان 8-90 حرفًا، المقدمة 12-260، reflection 70-900، والسؤال اختياري بحد أقصى 240 حرفًا.",
+  "أضف أيضًا article: متن مقالي كامل بالعربية الفصحى السهلة بين ٥٦٠٠ و٦٨٠٠ حرف، لمقال منشور على الموقع. المتن الأقل من ٤٨٥٠ حرف مرفوض ويعاد.",
+  "ابنِ المتن على المصدر المرفق فقط: مقدمة قصيرة، ثم أقسام بعناوين فرعية، ثم خلاصة عملية، دون حشو ودون تكرار فقرة أو جملة، ودون مقدمة طويلة فارغة.",
+  "article للبالغين فقط: إن كان source.kind=kids_story فأعد article نصًا فارغًا.",
   "لا تضع نص المصدر داخل reflection؛ سيضاف كما هو في موضع مستقل."
 ].join("\n");
 
-async function makeDraft(source:WrittenContentSource,key:string):Promise<WrittenPostDraft>{
+async function requestDraft(source:WrittenContentSource,key:string,extendFrom?:string):Promise<WrittenPostDraft>{
  const model=process.env.GEMINI_MODEL?.trim()||"gemini-3.1-flash-lite";
  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
  const userPayload=JSON.stringify({
-  task:"Create one Arabic Facebook written post from the supplied ZIKR source.",
+  task:"Create one Arabic Facebook written post and one long-form site article from the supplied ZIKR source.",
   source:{
    kind:source.kind,
    categoryLabel:source.categoryLabel,
@@ -129,13 +132,14 @@ async function makeDraft(source:WrittenContentSource,key:string):Promise<Written
    quoteRequired:source.quoteRequired,
    ageGroup:source.kind==="kids_story"?(source.ageGroup||null):null,
   },
-  outputContract:{eligible:"boolean",title:"string",hook:"string",reflection:"string",question:"string or empty"},
+  outputContract:{eligible:"boolean",title:"string",hook:"string",reflection:"string",question:"string or empty",article:"string"},
+  ...(extendFrom?{previousArticle:{chars:extendFrom.trim().length,draft:extendFrom,note:"أكمل هذا المتن نفسه ووسّعه حتى يتجاوز ٥٦٠٠ حرف: أبقِ كل ما فيه وأضف أقسامًا وتفصيلًا من نفس المصدر فقط، ولا تضف آية ولا حديثًا ولا قولًا لعالم."}}:{}),
  });
  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
   systemInstruction:{parts:[{text:WRITTEN_CONTENT_SYSTEM_INSTRUCTION}]},
   contents:[{role:"user",parts:[{text:userPayload}]}],
-  generationConfig:{temperature:0.45,responseMimeType:"application/json"},
- }),signal:AbortSignal.timeout(60000)});
+  generationConfig:{temperature:0.45,responseMimeType:"application/json",maxOutputTokens:8192},
+ }),signal:AbortSignal.timeout(90000)});
  if(!res.ok)throw new Error("Gemini HTTP "+res.status+": "+(await res.text().catch(()=>"")).slice(0,350));
  const payload=await res.json() as {candidates?:Array<{content?:{parts?:Array<{text?:string}>}}>} ;
  const generatedText=payload.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("\n").trim()||"";
@@ -144,6 +148,21 @@ async function makeDraft(source:WrittenContentSource,key:string):Promise<Written
  const draft=JSON.parse(normalizedText) as WrittenPostDraft;
  const valid=validateWrittenPostDraft(draft);if(!valid.ok)throw new Error("Quality gate: "+valid.reason);
  if(source.kind==="kids_story"&&containsKidsPersonalDataSolicitation([draft.title,draft.hook,draft.reflection,draft.question||""].join(" ")))throw new Error("Kids safety gate: personal-data solicitation or unsafe contact language.");
+ return draft;
+}
+
+async function makeDraft(source:WrittenContentSource,key:string):Promise<WrittenPostDraft>{
+ let draft=await requestDraft(source,key);
+ // Kids stories keep their short, simple body: they never become site articles.
+ if(source.kind==="kids_story")return draft;
+ let check=validateWrittenArticleBody(draft.article,source.sourceText);
+ // A short body is a calibration miss, not a content failure: extend the same body once
+ // (which keeps its grounding) instead of asking for a fresh article from zero.
+ if(!check.ok&&check.reason==="article_below_depth"){
+  draft=await requestDraft(source,key,draft.article??"");
+  check=validateWrittenArticleBody(draft.article,source.sourceText);
+ }
+ if(!check.ok)throw new Error("Quality gate: "+check.reason);
  return draft;
 }
 
@@ -160,7 +179,12 @@ export function buildWrittenArticlePayload(
  now: string,
 ) {
  const post=buildWrittenPost(source,draft);
- const body=post.body.trim();
+ const articleBody=(draft.article??"").trim();
+ // The long body carries the article; the source quotation stays literal and the reference
+ // stays visible, exactly as the short post kept them.
+ const body=articleBody
+  ? [articleBody, source.quoteRequired?source.sourceText.trim():"", "المرجع: "+source.reference].filter(Boolean).join("\n\n")
+  : post.body.trim();
  return {
   title: post.title,
   title_ar: post.title,
@@ -186,7 +210,7 @@ export function buildWrittenArticlePayload(
    },
    quality: {
     passed: true,
-    checks: ["reviewed_source", "arabic_text", "bounded_length", "no_unattributed_religious_quote", "site_only"],
+    checks: ["reviewed_source", "arabic_text", "bounded_length", "article_depth", "no_unattributed_religious_quote", "site_only"],
    },
    source: {
     type: source.kind,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import {asWrittenRecord,buildPublicKidsWrittenPost,countUniqueWrittenContentReservations,parseWrittenGenerationRequest,buildWrittenArticleBackfillCreatedAtFilter,buildWrittenBackfillQueuePayload,buildWrittenPost,buildWrittenSocialQueuePayload,chooseWrittenSourceKind,shouldBackfillKidsWrittenPost,scheduleKidsBackfillWithinUtcDay,containsKidsPersonalDataSolicitation,createWrittenAutomationKey,createWrittenSocialAutomationKey,isEligibleKidsWrittenPostForPublishing,isKidsAudience,isKidsWrittenPostCandidate,isKidsWrittenSourceReservation,isWrittenPostVisibleToSocialManager,isUnclassifiedKidsSocialQueueItem,isSafeWrittenBackfillSource,normalizeWrittenCategory,validateWrittenPostDraft,type CurrentKidsStory,type KidsWrittenQueueRow,type WrittenContentSource,type WrittenPostDraft} from "../../src/features/social/services/written-content";
+import {asWrittenRecord,buildPublicKidsWrittenPost,countUniqueWrittenContentReservations,parseWrittenGenerationRequest,buildWrittenArticleBackfillCreatedAtFilter,buildWrittenBackfillQueuePayload,buildWrittenPost,buildWrittenSocialQueuePayload,chooseWrittenSourceKind,shouldBackfillKidsWrittenPost,scheduleKidsBackfillWithinUtcDay,containsKidsPersonalDataSolicitation,createWrittenAutomationKey,createWrittenSocialAutomationKey,isEligibleKidsWrittenPostForPublishing,isKidsAudience,isKidsWrittenPostCandidate,isKidsWrittenSourceReservation,isWrittenPostVisibleToSocialManager,isUnclassifiedKidsSocialQueueItem,isSafeWrittenBackfillSource,normalizeWrittenCategory,validateWrittenArticleBody,WRITTEN_ARTICLE_LIMITS,validateWrittenPostDraft,type CurrentKidsStory,type KidsWrittenQueueRow,type WrittenContentSource,type WrittenPostDraft} from "../../src/features/social/services/written-content";
 assert.deepEqual(asWrittenRecord({ automationPublicationHold: true }), { automationPublicationHold: true }, "object metadata must be preserved for publication-hold checks");
 assert.deepEqual(asWrittenRecord(null), {}, "missing metadata must normalize to an empty record");
 assert.deepEqual(asWrittenRecord(["invalid"]), {}, "array metadata must not be treated as a metadata record");
@@ -130,6 +130,20 @@ assert.equal(validateWrittenPostDraft({...draft,eligible:"false" as unknown as b
 assert.equal(validateWrittenPostDraft({...draft,eligible:undefined as unknown as boolean}).ok,false,"AI drafts must explicitly mark the source eligible");
 assert.equal(validateWrittenPostDraft(null).ok,false,"a non-object AI response must fail validation without throwing");
 assert.equal(validateWrittenPostDraft([]).ok,false,"an array response must not be accepted as a draft");
+
+// The site article body carries its own floor: 4,850 characters is 700 Arabic words, and a
+// short body is a calibration miss that the job extends rather than publishes.
+const longParagraph=(i:number)=>"الفقرة "+i+" عن الصبر والعمل والأمل في حياة المسلم. "+"كلام عربي مفيد عن تنظيم اليوم والمراجعة اليومية والصبر على الطاعة. ".repeat(17);
+const longBody=[1,2,3,4,5].map(longParagraph).join("\n\n");
+assert.ok(longBody.length>=WRITTEN_ARTICLE_LIMITS.minChars,"the fixture must clear the article floor");
+assert.equal(validateWrittenArticleBody(longBody,source.sourceText).ok,true,"a deep, grounded Arabic body must pass");
+assert.equal(validateWrittenArticleBody(longBody.slice(0,WRITTEN_ARTICLE_LIMITS.minChars-60),source.sourceText).reason,"article_below_depth","a body under 700 words must not publish");
+assert.equal(validateWrittenArticleBody(longBody+"\n\nقال رسول الله صلى الله عليه وسلم: نص غير موجود في المصدر.",source.sourceText).reason,"article_new_attribution","an article may not add an attribution the source does not carry");
+assert.equal(validateWrittenArticleBody([1,2,2,3,4].map(longParagraph).join("\n\n"),source.sourceText).reason,"article_repetitive","a repeated paragraph is padding, not depth");
+assert.equal(validateWrittenArticleBody(undefined,source.sourceText).reason,"article_missing","a missing body must be reported, not published");
+assert.equal(validateWrittenArticleBody(("english body only. ").repeat(300),source.sourceText).reason,"article_not_arabic","the body must be Arabic prose");
+assert.equal(validateWrittenArticleBody(longBody+"\n\nقال رسول الله صلى الله عليه وسلم: نص من المصدر.","قال رسول الله صلى الله عليه وسلم: نص من المصدر.").ok,true,"an attribution already present in the source is allowed");
+
 const post=buildWrittenPost(source,draft);assert.ok(post.body.includes(source.sourceText));assert.ok(post.body.includes(source.reference));assert.equal(post.publicPath,source.publicPath);
 assert.ok(buildWrittenPost({...source,kind:"story",quoteRequired:false},draft).body.includes(draft.reflection));
 const socialKey=createWrittenSocialAutomationKey(source.kind,source.id);
