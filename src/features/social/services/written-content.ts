@@ -37,7 +37,12 @@ export function parseWrittenGenerationRequest(value: unknown):
 export type WrittenCategory = "auto" | "quran" | "hadith" | "dua" | "adhkar" | "story" | "prophets" | "companions" | "knowledge" | "kids";
 export type WrittenSourceKind = Exclude<WrittenCategory, "auto" | "kids"> | "kids_story";
 export type WrittenContentSource = { kind: WrittenSourceKind; id:string; title:string; sourceText:string; reference:string; publicPath:string; categoryLabel:string; sourceVerified:boolean; quoteRequired:boolean; ageGroup?: string };
-export type WrittenPostDraft = { eligible:boolean; title:string; hook:string; reflection:string; question?:string | null };
+export type WrittenPostDraft = { eligible:boolean; title:string; hook:string; reflection:string; question?:string | null; article?:string | null };
+
+// A site article must be deep enough to stand on its own. 4,850 characters is 700 words at the
+// measured 6.93 characters per Arabic word in the published corpus, so the floor is stated in
+// characters and verified here rather than left to whatever the model produced.
+export const WRITTEN_ARTICLE_LIMITS = { minChars:4850, maxChars:7000 };
 export function normalizeWrittenCategory(value:string):WrittenCategory { const v=value.trim().toLowerCase(); return (["auto","quran","hadith","dua","adhkar","story","prophets","companions","knowledge","kids"] as string[]).includes(v)?v as WrittenCategory:"auto"; }
 export function createWrittenAutomationKey(kind:string,id:string){return `written-v1:${kind}:${id}`;}
 export function chooseWrittenSourceKind(
@@ -145,6 +150,31 @@ export function validateWrittenPostDraft(value:unknown):{ok:boolean;reason?:stri
  // Low-effort drafts repeat the same words in several fields; they read as filler and do not earn clicks.
  if(squash(title)===squash(hook)||squash(hook)===squash(reflection)||(question&&squash(question)===squash(hook)))return {ok:false,reason:"duplicate_fields"};
  if(/(?:قال\s+(?:رسول\s+الله|النبي|تعالى)|رواه|روى\s+\S+|حديث\s+قدسي|فتوى\s+قاطعة)/u.test(generatedText))return {ok:false,reason:"unattributed_religious_quote"};
+ return {ok:true};
+}
+
+/**
+ * The long-form body of a site article. Same editorial rules as the post contract, but the
+ * body may carry the source's own quotations, so an attribution may only appear as often as
+ * it already appears in the source text.
+ */
+export function validateWrittenArticleBody(value:unknown, sourceText:string):{ok:boolean;reason?:string}{
+ if(typeof value!=="string")return {ok:false,reason:"article_missing"};
+ const body=value.trim();
+ if(body.length<WRITTEN_ARTICLE_LIMITS.minChars)return {ok:false,reason:"article_below_depth"};
+ if(body.length>WRITTEN_ARTICLE_LIMITS.maxChars)return {ok:false,reason:"article_above_cap"};
+ const arabic=(body.match(/[\u0600-\u06FF]/g)??[]).length;
+ if(arabic/body.length<0.55)return {ok:false,reason:"article_not_arabic"};
+ const seen=new Set<string>();
+ for(const paragraph of body.split(/\n{2,}|\r?\n/)){
+  const normalized=paragraph.replace(/\s+/g," ").trim();
+  if(normalized.length<80)continue;
+  if(seen.has(normalized))return {ok:false,reason:"article_repetitive"};
+  seen.add(normalized);
+ }
+ const attribution=/(?:قال\s+الله|قال\s+رسول\s+الله|صلى\s+الله\s+عليه\s+وسلم|روى\s+(?:البخاري|مسلم)|عن\s+النبي)/gu;
+ const allowed=((sourceText||"").match(attribution)??[]).length;
+ if((body.match(attribution)??[]).length>allowed)return {ok:false,reason:"article_new_attribution"};
  return {ok:true};
 }
 
