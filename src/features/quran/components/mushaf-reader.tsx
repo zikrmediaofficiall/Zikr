@@ -4,9 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { MushafPage } from "@/lib/content/mushaf";
+import { MarkSurahRead } from "./mark-surah-read";
+import { downloadQuranAudio, isQuranAudioDownloaded } from "@/features/quran/services/offline-audio";
 
 type Reciter = { code: string; name: string; template: string };
 type TafsirRow = { s: number; a: number; t: string };
+
+type SurahMeta = { id: number; name: string; ayahs: number };
 
 type ReaderProps = {
   initialPage: MushafPage;
@@ -14,6 +18,7 @@ type ReaderProps = {
   nextPage: MushafPage | null;
   totalPages: number;
   reciters: Reciter[];
+  surahsIndex: SurahMeta[];
 };
 
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
@@ -23,9 +28,16 @@ const toArabicNumber = (value: number) =>
     .map((digit) => ARABIC_DIGITS[Number(digit)] ?? digit)
     .join("");
 
+const formatClock = (seconds: number) => {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0:00";
+  const total = Math.floor(seconds);
+  const minutes = Math.floor(total / 60);
+  return `${minutes}:${String(total % 60).padStart(2, "0")}`;
+};
+
 type Pending = { page: MushafPage; direction: "next" | "prev" };
 
-export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reciters }: ReaderProps) {
+export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reciters, surahsIndex }: ReaderProps) {
   const [page, setPage] = useState<MushafPage>(initialPage);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,9 +45,17 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   const [selected, setSelected] = useState<{ s: number; a: number; text: string } | null>(null);
   const [reciter, setReciter] = useState(reciters[0]?.code ?? "");
   const [playing, setPlaying] = useState(false);
+  const [audioTime, setAudioTime] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
+  const [favorite, setFavorite] = useState<"unknown" | "saved" | "not-saved">("unknown");
+  const [offline, setOffline] = useState<"unknown" | "saved" | "not-saved">("unknown");
+  const [saving, setSaving] = useState<number | null>(null);
   const cache = useRef(new Map<number, MushafPage>());
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const pageSurah = page.ayahs[0]?.s ?? 1;
+  const pageSurahMeta = surahsIndex.find((row) => row.id === pageSurah);
+  const surahForAudio = selected?.s ?? pageSurah;
 
   const currentReciter = useMemo(() => reciters.find((row) => row.code === reciter) ?? reciters[0], [reciter, reciters]);
 
@@ -125,6 +145,74 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
     if (!tafsir) await loadTafsir(page.page);
   };
 
+  useEffect(() => {
+    let active = true;
+    const ref = `surah:${pageSurah}`;
+    void fetch(`/api/user/favorites?item_type=quran&item_ref=${encodeURIComponent(ref)}`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        if (!response.ok || !active) return;
+        const rows = (await response.json()) as Array<{ item_ref?: string }>;
+        setFavorite(rows.some((row) => row.item_ref === ref) ? "saved" : "not-saved");
+      })
+      .catch(() => {
+        if (active) setFavorite("not-saved");
+      });
+    return () => {
+      active = false;
+    };
+  }, [pageSurah]);
+
+  useEffect(() => {
+    let active = true;
+    setOffline("unknown");
+    void isQuranAudioDownloaded(surahForAudio, currentReciter?.code ?? "")
+      .then((value) => {
+        if (active) setOffline(value ? "saved" : "not-saved");
+      })
+      .catch(() => {
+        if (active) setOffline("not-saved");
+      });
+    return () => {
+      active = false;
+    };
+  }, [surahForAudio, currentReciter?.code]);
+
+  const saveOffline = async () => {
+    if (!audioUrl || !currentReciter) return;
+    setSaving(null);
+    try {
+      await downloadQuranAudio(audioUrl, surahForAudio, currentReciter.code, (percent) => setSaving(percent));
+      setOffline("saved");
+    } catch {
+      setOffline("not-saved");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const toggleFavorite = async () => {
+    const ref = `surah:${pageSurah}`;
+    const nextSaved = favorite !== "saved";
+    try {
+      const response = nextSaved
+        ? await fetch("/api/user/favorites", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ item_type: "quran", item_ref: ref }),
+          })
+        : await fetch(`/api/user/favorites?item_type=quran&item_ref=${encodeURIComponent(ref)}`, {
+            method: "DELETE",
+          });
+      if (!response.ok) throw new Error("favorite request failed");
+      setFavorite(nextSaved ? "saved" : "not-saved");
+    } catch {
+      setFavorite(nextSaved ? "not-saved" : "saved");
+    }
+  };
+
   const toggleAudio = () => {
     const element = audio.current;
     if (!element) return;
@@ -137,7 +225,6 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
     }
   };
 
-  const surahForAudio = selected?.s ?? page.ayahs[0]?.s ?? 1;
   const audioUrl = currentReciter
     ? `${currentReciter.template}/${String(surahForAudio).padStart(3, "0")}.mp3`
     : null;
@@ -161,16 +248,14 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
 
   return (
     <div className="mx-auto max-w-3xl px-3 pt-4">
-      <div className="mb-3 flex items-center justify-between gap-2 text-xs text-brand-cream/60">
-        <Link href="/mushaf" className="rounded-full border border-brand-gold/25 px-3 py-1.5 text-brand-gold transition-colors hover:border-brand-gold/60">
-          فهرس المصحف
+      <div className="mb-3 flex items-center justify-between gap-2 text-[11px] text-brand-cream/60">
+        <Link href="/mushaf" aria-label="فهرس المصحف" className="shrink-0 rounded-full border border-brand-gold/25 px-3 py-1.5 text-brand-gold transition-colors hover:border-brand-gold/60">
+          الفهرس
         </Link>
-        <span>
-          جزء {toArabicNumber(page.juz ?? 0)} · صفحة {toArabicNumber(page.page)} من {toArabicNumber(totalPages)}
+        <span className="min-w-0 truncate text-center tabular-nums">
+          {page.surahs.map((row) => row.name).join(" · ")} — جزء {toArabicNumber(page.juz ?? 0)} · صفحة {toArabicNumber(page.page)} / {toArabicNumber(totalPages)}
         </span>
-        <Link href={`/quran/${page.surahs[0]?.id ?? 1}`} className="rounded-full border border-brand-cream/15 px-3 py-1.5 transition-colors hover:border-brand-gold/40 hover:text-brand-gold">
-          السورة كاملة
-        </Link>
+        <span className="w-9 shrink-0" aria-hidden="true" />
       </div>
 
       <div className="mushaf-stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
@@ -204,39 +289,99 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
         </button>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-brand-gold/20 bg-[#0a1512] p-3 text-sm">
-        <button
-          type="button"
-          onClick={toggleAudio}
-          className="rounded-full bg-brand-gold/15 px-4 py-2 text-brand-gold transition-colors hover:bg-brand-gold/25"
-        >
-          {playing ? "إيقاف التلاوة" : `تلاوة سورة ${page.surahs.find((row) => row.id === surahForAudio)?.name ?? ""}`}
-        </button>
-        <select
-          value={reciter}
-          onChange={(event) => {
-            setReciter(event.target.value);
-            setPlaying(false);
-            audio.current?.pause();
-          }}
-          className="min-w-0 flex-1 rounded-full border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream/80"
-        >
-          {reciters.map((row) => (
-            <option key={row.code} value={row.code} className="bg-[#0a1512]">
-              {row.name}
-            </option>
-          ))}
-        </select>
+      <div className="mt-4 space-y-3 rounded-2xl border border-brand-gold/20 bg-[#0a1512] p-3 text-sm">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleAudio}
+            className="shrink-0 rounded-full bg-brand-gold/15 px-4 py-2 text-brand-gold transition-colors hover:bg-brand-gold/25"
+          >
+            {playing ? "إيقاف" : "تلاوة"}
+          </button>
+          <select
+            value={reciter}
+            onChange={(event) => {
+              setReciter(event.target.value);
+              setPlaying(false);
+              setAudioTime(0);
+              setAudioDuration(0);
+              audio.current?.pause();
+            }}
+            className="min-w-0 flex-1 rounded-full border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream/80"
+          >
+            {reciters.map((row) => (
+              <option key={row.code} value={row.code} className="bg-[#0a1512]">
+                {row.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] text-brand-cream/50">
+          <span className="w-10 shrink-0 tabular-nums">{formatClock(audioTime)}</span>
+          <input
+            type="range"
+            min={0}
+            max={audioDuration || 100}
+            value={Math.min(audioTime, audioDuration || 100)}
+            onChange={(event) => {
+              const element = audio.current;
+              if (!element) return;
+              element.currentTime = Number(event.target.value);
+              setAudioTime(Number(event.target.value));
+            }}
+            aria-label="موضع التلاوة"
+            className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-brand-gold/20 accent-[#c7a86b]"
+          />
+          <span className="w-10 shrink-0 text-start tabular-nums">{formatClock(audioDuration)}</span>
+        </div>
+        <p className="truncate text-[11px] text-brand-cream/45">
+          تلاوة سورة {surahsIndex.find((row) => row.id === surahForAudio)?.name ?? ""}
+        </p>
         {audioUrl ? (
           <audio
             ref={audio}
             src={audioUrl}
-            preload="none"
-            onEnded={() => setPlaying(false)}
+            preload="metadata"
+            onEnded={() => {
+              setPlaying(false);
+              setAudioTime(0);
+            }}
             onPause={() => setPlaying(false)}
+            onPlay={() => setPlaying(true)}
+            onTimeUpdate={(event) => setAudioTime(event.currentTarget.currentTime)}
+            onLoadedMetadata={(event) => {
+              const value = event.currentTarget.duration;
+              if (Number.isFinite(value) && value > 0) setAudioDuration(value);
+            }}
+            onDurationChange={(event) => {
+              const value = event.currentTarget.duration;
+              if (Number.isFinite(value) && value > 0) setAudioDuration(value);
+            }}
             className="hidden"
           />
         ) : null}
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-brand-cream/10 pt-3 text-xs">
+          <MarkSurahRead surahId={pageSurah} lastAyah={pageSurahMeta?.ayahs ?? 1} />
+          <Link href="/wird" className="rounded-full border border-brand-cream/15 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold">
+            وردي اليومي وختمتي
+          </Link>
+          <button
+            type="button"
+            onClick={() => void toggleFavorite()}
+            className="rounded-full border border-brand-cream/15 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold"
+          >
+            {favorite === "saved" ? "★ في المفضلة" : "☆ مفضلة"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void saveOffline()}
+            disabled={saving !== null || offline === "saved"}
+            className="rounded-full border border-brand-cream/15 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold disabled:opacity-60"
+          >
+            {offline === "saved" ? "✓ محفوظة بدون إنترنت" : saving !== null ? `جاري الحفظ ${saving}%` : "حفظ بدون إنترنت"}
+          </button>
+        </div>
       </div>
 
       {selected ? (

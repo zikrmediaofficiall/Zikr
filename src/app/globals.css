@@ -520,7 +520,9 @@ footer {
   padding: 22px 20px 12px;
   display: flex;
   flex-direction: column;
-  min-height: 68vh;
+  /* Short pages (Al-Fatiha) used to leave a big empty block under the text;
+     hugging the content keeps the leaf looking like a page, not a panel. */
+  min-height: 46vh;
 }
 
 .mushaf-text {

@@ -5,6 +5,7 @@ import { MushafReader } from "@/features/quran/components/mushaf-reader";
 import {
   MUSHAF_TOTAL_PAGES,
   isValidPage,
+  readMushafIndex,
   readMushafPage,
   readMushafReciters,
   type MushafPage,
@@ -47,11 +48,12 @@ export default async function MushafPageRoute({ params }: PageProps) {
   const number = Number(page);
   if (!isValidPage(number)) notFound();
 
-  const [data, prev, next, reciters] = await Promise.all([
+  const [data, prev, next, reciters, index] = await Promise.all([
     readMushafPage(number),
     number > 1 ? readMushafPage(number - 1) : Promise.resolve(null),
     number < MUSHAF_TOTAL_PAGES ? readMushafPage(number + 1) : Promise.resolve(null),
     readMushafReciters(),
+    readMushafIndex(),
   ]);
 
   return (
@@ -62,6 +64,7 @@ export default async function MushafPageRoute({ params }: PageProps) {
         nextPage={next}
         totalPages={MUSHAF_TOTAL_PAGES}
         reciters={reciters}
+        surahsIndex={index.surahs.map((row) => ({ id: row.id, name: row.name, ayahs: row.ayahs }))}
       />
     </main>
   );
