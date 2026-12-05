@@ -10,6 +10,7 @@ import { getPublicEnv } from "@/lib/env";
 import { normalizedText } from "@/lib/content-quality";
 import type { ArticleCategory, Article } from "@/features/articles/types/articles";
 import { staticArticles, type StaticArticle } from "@/features/articles/data/articles";
+import { readArticleFiles, findArticleFileBySlug } from "@/lib/content/articles-files";
 import { adsenseEditorialArticles } from "@/features/articles/data/adsense-editorial";
 import { resolveCanonicalPublished } from "@/lib/data/content-merge";
 import { extendedEditorialArticles } from "@/features/articles/data/extended-editorial";
@@ -81,6 +82,68 @@ function mapStaticArticle(item: StaticArticle, locale: Locale): Article {
     contentLocale: locale,
     createdAt: item.created_at,
   };
+}
+
+
+/**
+ * Phase 1: the published catalogue is served from content/articles/*.json.
+ * The database keeps runtime data only (views and counters), which is merged
+ * where it is displayed. Set CONTENT_SOURCE=database to fall back to the old
+ * database read path.
+ */
+function fileArticleToArticle(row: Awaited<ReturnType<typeof readArticleFiles>>[number], locale: Locale): Article {
+  return {
+    id: row.id,
+    title: locale === "en" ? row.title_en ?? "" : row.title_ar,
+    slug: row.slug,
+    summary: locale === "en" ? row.summary_en ?? undefined : row.summary_ar ?? undefined,
+    content: locale === "en" ? row.content_en ?? undefined : row.content_ar ?? undefined,
+    author: row.author ?? undefined,
+    featuredImageUrl: row.featured_image_url ?? undefined,
+    views: 0,
+    published: row.published === true,
+    categoryId: row.category_id ?? undefined,
+    tags: row.tags ?? undefined,
+    metadata: row.metadata ?? undefined,
+    contentLocale: locale,
+    createdAt: row.created_at ?? new Date(0).toISOString(),
+  };
+}
+
+function usesFileContent(): boolean {
+  return process.env.CONTENT_SOURCE !== "database";
+}
+
+/** Views stay in the database; the article body does not. */
+const viewsCache = new Map<string, number>();
+
+async function loadViews(ids: string[]): Promise<Map<string, number>> {
+  if (!hasSupabaseConfig() || ids.length === 0) return viewsCache;
+  try {
+    const rows = await supabaseServerAnonRequest<Array<{ id: string; views: number | null }>>(
+      `/rest/v1/articles?select=id,views&id=in.(${ids.map((id) => `"${id}"`).join(",")})&limit=${ids.length}`,
+      { cache: "force-cache", next: { revalidate: 300, tags: ["public-article-views"] } },
+    );
+    for (const row of rows) {
+      if (typeof row.views === "number") viewsCache.set(row.id, row.views);
+    }
+  } catch (error) {
+    console.error("[articles] View counters unavailable:", error);
+  }
+  return viewsCache;
+}
+
+async function getFileArticles(locale: Locale, categoryId?: string): Promise<Article[]> {
+  const rows = await readArticleFiles();
+  const articles = rows
+    .map((row) => fileArticleToArticle(row, locale))
+    .filter((article) =>
+      article.published &&
+      normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS &&
+      (!categoryId || categoryId === "all" || article.categoryId === categoryId),
+    );
+  const views = await loadViews(articles.map((article) => article.id));
+  return articles.map((article) => ({ ...article, views: views.get(article.id) ?? article.views }));
 }
 
 /**
@@ -181,6 +244,17 @@ export async function getArticleCategories(): Promise<ArticleCategory[]> {
 export async function getArticles(categoryId?: string, limit = 100, locale?: Locale): Promise<Article[]> {
   const safeLimit = Math.max(1, Math.min(1000, Math.trunc(limit)));
   const activeLocale = locale ?? await getRequestLocale();
+
+  if (usesFileContent()) {
+    try {
+      const fromFiles = await getFileArticles(activeLocale, categoryId);
+      if (fromFiles.length > 0) {
+        return withLongformArticles(fromFiles, activeLocale, categoryId).slice(0, safeLimit);
+      }
+    } catch (error) {
+      console.error("[articles] File catalogue unavailable:", error);
+    }
+  }
 
   if (hasSupabaseConfig()) {
     try {
@@ -314,6 +388,21 @@ export async function getArticleBySlug(slug: string, locale?: Locale): Promise<A
   const activeLocale = locale ?? await getRequestLocale();
   const safeSlug = slug?.trim();
   if (!safeSlug) return null;
+
+  if (usesFileContent()) {
+    try {
+      const row = await findArticleFileBySlug(safeSlug);
+      if (row) {
+        const article = fileArticleToArticle(row, activeLocale);
+        if (isSubstantialPublicArticle(article)) {
+          const views = await loadViews([article.id]);
+          return { ...article, views: views.get(article.id) ?? article.views };
+        }
+      }
+    } catch (error) {
+      console.error("[articles] File lookup unavailable:", error);
+    }
+  }
 
   if (hasSupabaseConfig()) {
     let databaseLookupFailed = false;
