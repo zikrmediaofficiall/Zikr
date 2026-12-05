@@ -8,12 +8,6 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
-  // Prerendered pages and cached fetches live here. Without an incremental
-  // cache binding every request renders on the Worker, which is what pushed the
-  // heavy routes over the CPU limit (1102 → 503 for visitors).
-  "kv_namespaces": [
-    { "binding": "NEXT_INC_CACHE_KV", "id": "44de5259dbf64e5da60c0d5fbb4fcfbc" }
-  ],
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org"
   },
