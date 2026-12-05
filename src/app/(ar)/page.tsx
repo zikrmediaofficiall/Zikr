@@ -178,7 +178,7 @@ export default async function HomePage() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-brand-emeraldDeep text-brand-cream">
       <section
-        className="relative overflow-hidden border-b border-brand-gold/15 bg-[radial-gradient(circle_at_50%_8%,rgba(199,168,107,0.18),transparent_34%),radial-gradient(circle_at_12%_44%,rgba(14,75,69,0.36),transparent_28%),linear-gradient(180deg,#06140f_0%,#0A2A1E_55%,#072e2a_100%)]"
+        className="relative overflow-hidden border-b border-brand-gold/15 bg-[radial-gradient(circle_at_50%_6%,rgba(199,168,107,0.30),transparent_38%),radial-gradient(circle_at_10%_46%,rgba(14,75,69,0.10),transparent_30%),linear-gradient(180deg,#fdfaf2_0%,#f8f2e4_55%,#fbf7ef_100%)]"
         aria-label={isEnglish ? 'Home page' : 'الصفحة الرئيسية'}
       >
         <Container className="relative z-10 pb-8 pt-8 sm:pb-12 sm:pt-12">
@@ -240,7 +240,7 @@ export default async function HomePage() {
             <div className="relative mx-auto w-full min-w-0 max-w-[320px] sm:max-w-[380px] lg:max-w-[440px]">
               <div
                 aria-hidden="true"
-                className="relative aspect-[9/10] overflow-hidden rounded-[2rem] border border-brand-gold/20 bg-[#0b251d] shadow-[0_28px_90px_rgba(0,0,0,.36)]"
+                className="on-dark relative aspect-[9/10] overflow-hidden rounded-[2rem] border border-brand-gold/20 bg-[#0b251d] shadow-[0_28px_90px_rgba(18,33,28,.22)]"
               >
                 {/* A real image element (not a CSS background) so the browser discovers and
                     prioritises the largest visual immediately; dimensions are fixed
@@ -248,7 +248,7 @@ export default async function HomePage() {
                 <HomeHeroArt />
                 <div className="absolute inset-0" style={{ backgroundImage: "linear-gradient(180deg,rgba(4,18,13,.02),rgba(4,18,13,.4))" }} />
               </div>
-              <div className="absolute inset-x-4 bottom-4 rounded-2xl border border-brand-gold/25 bg-[#061610]/85 p-4 shadow-xl backdrop-blur-sm sm:inset-x-6 sm:bottom-6">
+              <div className="on-dark absolute inset-x-4 bottom-4 rounded-2xl border border-brand-gold/25 bg-[#061610]/85 p-4 shadow-xl backdrop-blur-sm sm:inset-x-6 sm:bottom-6">
                 <p className="text-[10px] font-semibold tracking-[0.2em] text-brand-gold/60">{isEnglish ? "A CALMER WAY TO LEARN" : "معرفة وذكر في تجربة واحدة"}</p>
                 <p className="mt-2 break-words text-lg font-bold leading-8 text-brand-cream sm:text-xl">{isEnglish ? "Read, listen, reflect and keep your daily practice close." : "اقرأ، واستمع، وتدبّر، واجعل وردك اليومي أقرب إليك."}</p>
                 <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-brand-cream/70">
@@ -257,7 +257,7 @@ export default async function HomePage() {
                   <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{isEnglish ? "Daily practice" : "الورد اليومي"}</span>
                 </div>
               </div>
-              <div className="absolute -top-3 left-5 rounded-xl border border-brand-gold/25 bg-[#0b2b22]/95 px-4 py-2 text-xs font-semibold text-brand-gold shadow-lg sm:left-8">{isEnglish ? "Explore at your own pace" : "اكتشف على مهل"}</div>
+              <div className="on-dark absolute -top-3 left-5 rounded-xl border border-brand-gold/25 bg-[#0b2b22]/95 px-4 py-2 text-xs font-semibold text-brand-gold shadow-lg sm:left-8">{isEnglish ? "Explore at your own pace" : "اكتشف على مهل"}</div>
             </div>
           </div>
         </Container>

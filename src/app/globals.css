@@ -7,7 +7,7 @@
   --font-noto-arabic: var(--font-noto-arabic-loaded), var(--font-noto-sans-arabic-loaded), "Noto Naskh Arabic", "Noto Sans Arabic", Arial, sans-serif;
   --font-amiri: "Amiri", var(--font-noto-arabic-loaded), "Noto Naskh Arabic", Arial, serif;
   --font-arabic: var(--font-noto-arabic-loaded), var(--font-noto-sans-arabic-loaded), "Noto Naskh Arabic", "Noto Sans Arabic", Arial, Tahoma, sans-serif;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html {
@@ -20,8 +20,8 @@ html {
 body {
   min-width: 0;
   min-height: 100%;
-  background: #000000;
-  color: #f5f5f0;
+  background: var(--paper, #fbf7ef);
+  color: var(--ink, #12211c);
   font-family: var(--font-noto-arabic-loaded), var(--font-noto-sans-arabic-loaded), "Noto Naskh Arabic", "Noto Sans Arabic", Arial, Tahoma, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -36,7 +36,7 @@ body::before {
   inset: 0;
   background-image: url("/branding/pattern.svg");
   background-size: 400px;
-  opacity: 0.03;
+  opacity: 0.05;
   pointer-events: none;
   z-index: -1;
 }
@@ -48,8 +48,8 @@ body::after {
   inset: 0;
   background: radial-gradient(
     circle at top,
-    rgba(10, 42, 30, 0.4) 0%,
-    rgba(0, 0, 0, 1) 70%
+    rgba(14, 75, 69, 0.07) 0%,
+    rgba(251, 247, 239, 0) 62%
   );
   pointer-events: none;
   z-index: -1;
@@ -625,4 +625,176 @@ footer {
   border-top: 1px solid rgba(199, 168, 107, 0.5);
   font-size: 12px;
   color: #7a5f22;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   «نور» — light surfaces for page content.
+   The header and footer stay deep green with cream type, so every override
+   below is scoped to #main-content. Components keep their existing classes;
+   only the meaning of those classes changes inside the reading area.
+   ───────────────────────────────────────────────────────────────────────── */
+
+#main-content {
+  color: var(--ink, #12211c);
+  /* Ink used by every cream-on-dark utility once it lands on paper. A dark
+     panel inside the page (an image card, a green band) sets it back. */
+  --surface-ink: 18, 33, 28;
+  --surface-gold: 138, 104, 40;
+}
+
+#main-content .on-dark {
+  --surface-ink: 246, 240, 229;
+  --surface-gold: 199, 168, 107;
+  color: rgba(var(--surface-ink), 0.95);
+}
+
+/* Body copy: cream-on-dark becomes ink-on-paper, keeping the same hierarchy. */
+#main-content [class~="text-brand-cream"],
+#main-content [class~="text-brand-cream/90"],
+#main-content [class~="text-brand-cream/85"] {
+  color: rgba(var(--surface-ink), 0.94) !important;
+}
+
+#main-content [class~="text-brand-cream/80"],
+#main-content [class~="text-brand-cream/75"] {
+  color: rgba(var(--surface-ink), 0.88) !important;
+}
+
+#main-content [class~="text-brand-cream/70"],
+#main-content [class~="text-brand-cream/65"] {
+  color: rgba(var(--surface-ink), 0.82) !important;
+}
+
+#main-content [class~="text-brand-cream/60"],
+#main-content [class~="text-brand-cream/55"] {
+  color: rgba(var(--surface-ink), 0.76) !important;
+}
+
+#main-content [class~="text-brand-cream/50"],
+#main-content [class~="text-brand-cream/45"] {
+  color: rgba(var(--surface-ink), 0.7) !important;
+}
+
+#main-content [class~="text-brand-cream/40"],
+#main-content [class~="text-brand-cream/35"],
+#main-content [class~="text-brand-cream/30"],
+#main-content [class~="text-brand-cream/25"] {
+  color: rgba(var(--surface-ink), 0.62) !important;
+}
+
+/* Gold: the decorative gold is too light for paper, so text uses deep gold. */
+#main-content [class~="text-brand-gold"] {
+  color: rgb(var(--surface-gold));
+}
+
+#main-content [class~="text-brand-gold/90"],
+#main-content [class~="text-brand-gold/80"],
+#main-content [class~="text-brand-gold/75"],
+#main-content [class~="text-brand-gold/70"],
+#main-content [class~="text-brand-gold/65"],
+#main-content [class~="text-brand-gold/60"],
+#main-content [class~="text-brand-gold/55"],
+#main-content [class~="text-brand-gold/50"],
+#main-content [class~="text-brand-gold/45"],
+#main-content [class~="text-brand-gold/40"] {
+  color: rgba(var(--surface-gold), 0.86) !important;
+}
+
+/* Card and chip fills: black washes become soft green washes on paper. */
+#main-content [class~="bg-black/5"],
+#main-content [class~="bg-black/10"] {
+  background-color: rgba(14, 75, 69, 0.04) !important;
+}
+
+#main-content [class~="bg-black/15"],
+#main-content [class~="bg-black/20"] {
+  background-color: rgba(14, 75, 69, 0.06) !important;
+}
+
+#main-content [class~="bg-black/25"],
+#main-content [class~="bg-black/30"] {
+  background-color: rgba(14, 75, 69, 0.09) !important;
+}
+
+#main-content [class~="bg-black/40"],
+#main-content [class~="bg-black/50"],
+#main-content [class~="bg-black/60"] {
+  background-color: rgba(14, 75, 69, 0.14) !important;
+}
+
+#main-content [class~="bg-brand-emerald/10"],
+#main-content [class~="bg-brand-emerald/15"],
+#main-content [class~="bg-brand-emerald/18"],
+#main-content [class~="bg-brand-emerald/20"] {
+  background-color: rgba(14, 75, 69, 0.06) !important;
+}
+
+#main-content [class~="bg-brand-gold/5"],
+#main-content [class~="bg-brand-gold/8"],
+#main-content [class~="bg-brand-gold/10"] {
+  background-color: rgba(168, 129, 58, 0.09) !important;
+}
+
+#main-content [class~="bg-brand-gold/15"],
+#main-content [class~="bg-brand-gold/20"] {
+  background-color: rgba(168, 129, 58, 0.16) !important;
+}
+
+/* Hairlines: white-on-dark becomes green-on-paper. */
+#main-content [class~="border-white/5"],
+#main-content [class~="border-white/10"],
+#main-content [class~="border-white/15"],
+#main-content [class~="border-white/20"] {
+  border-color: rgba(14, 75, 69, 0.16) !important;
+}
+
+#main-content [class~="border-brand-cream/5"],
+#main-content [class~="border-brand-cream/8"],
+#main-content [class~="border-brand-cream/10"],
+#main-content [class~="border-brand-cream/15"],
+#main-content [class~="border-brand-cream/20"] {
+  border-color: rgba(14, 75, 69, 0.16) !important;
+}
+
+/* Elevated cards read as paper on paper: white with a soft green shadow. */
+#main-content [class~="bg-brand-emeraldDeep"],
+#main-content [class~="bg-brand-emeraldDeep/95"] {
+  background-color: var(--paper-raised, #ffffff) !important;
+}
+
+/* Quran and hadith text: Amiri is the face «نور» chose for scripture. */
+.quran-text,
+.mushaf-text {
+  font-family: var(--font-amiri-loaded), "Amiri", var(--font-noto-arabic-loaded), "Noto Naskh Arabic", serif !important;
+  line-height: 2.05;
+  letter-spacing: 0;
+}
+
+/* The mushaf itself is cream paper, whatever the page surface is. */
+.mushaf-paper {
+  background-color: #fdf8ec !important;
+  color: #1a2a24 !important;
+  border: 1px solid rgba(168, 129, 58, 0.28);
+  box-shadow: 0 24px 60px rgba(18, 33, 28, 0.12);
+}
+
+.mushaf-paper [class~="text-brand-cream"],
+.mushaf-paper [class~="text-brand-gold"] {
+  color: #1a2a24 !important;
+}
+
+/* Form fields sit on paper now, so their own text and placeholder must follow. */
+#main-content input,
+#main-content textarea,
+#main-content select {
+  color: var(--ink, #12211c);
+}
+
+#main-content input::placeholder,
+#main-content textarea::placeholder {
+  color: rgba(18, 33, 28, 0.45);
+}
+
+#main-content input[type="search"]::-webkit-search-cancel-button {
+  filter: none;
 }

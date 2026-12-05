@@ -1,7 +1,29 @@
+/*
+ * «نور» — light-first palette.
+ *
+ * The product reads in daylight on a phone, so the base surface is warm paper,
+ * not black. Deep green carries the identity in the header, the footer and
+ * accent blocks; gold is reserved for emphasis and never for long text.
+ */
 :root {
-  --bg: #072e2a;
-  --surface: #0e4b45;
-  --text: #f6f0e5;
-  --muted: #c8c0af;
-  --accent: #c7a86b;
+  --bg: #fbf7ef;
+  --surface: #ffffff;
+  --text: #12211c;
+  --muted: #55655d;
+  --accent: #a8813a;
+
+  /* نور tokens */
+  --paper: #fbf7ef;
+  --paper-raised: #ffffff;
+  --paper-sunk: #f3ecdd;
+  --ink: #12211c;
+  --ink-soft: #4c5b54;
+  --ink-faint: #6d7b73;
+  --green: #0e4b45;
+  --green-deep: #072e2a;
+  --gold: #a8813a;
+  --gold-strong: #8a6828;
+  --gold-soft: #c7a86b;
+  --line: rgba(14, 75, 69, 0.14);
+  --line-strong: rgba(14, 75, 69, 0.24);
 }

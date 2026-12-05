@@ -293,11 +293,11 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
       </div>
 
       <div className="mushaf-stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-        <article key={page.page} className={`mushaf-leaf ${pending ? `mushaf-leaf-${pending.direction === "next" ? "out-next" : "out-prev"}` : ""}`}>
+        <article key={page.page} className={`mushaf-leaf mushaf-paper ${pending ? `mushaf-leaf-${pending.direction === "next" ? "out-next" : "out-prev"}` : ""}`}>
           <MushafLeaf page={page} totalPages={totalPages} onAyah={openAyah} isEnglish={isEnglish} surahsIndex={surahsIndex} />
         </article>
         {pending ? (
-          <article className={`mushaf-leaf mushaf-leaf-overlay mushaf-leaf-${pending.direction === "next" ? "in-next" : "in-prev"}`}>
+          <article className={`mushaf-leaf mushaf-paper mushaf-leaf-overlay mushaf-leaf-${pending.direction === "next" ? "in-next" : "in-prev"}`}>
             <MushafLeaf page={pending.page} totalPages={totalPages} onAyah={() => {}} isEnglish={isEnglish} surahsIndex={surahsIndex} />
           </article>
         ) : null}

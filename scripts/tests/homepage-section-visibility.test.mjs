@@ -23,7 +23,8 @@ assert.match(home, /flex w-full min-w-0 flex-col items-stretch/, "Hero actions m
 assert.match(home, /aspect-\[9\/10\]/, "Hero artwork frame must match the SVG source aspect ratio");
 assert.match(home, /relative mx-auto w-full min-w-0 max-w-\[320px\]/, "Hero artwork wrapper must not exceed the available mobile width");
 assert.match(home, /lg:grid-cols-\[minmax\(0,1\.08fr\)_minmax\(300px,0\.92fr\)\]/, "Home hero must use a responsive text and image layout");
-assert.match(home, /shadow-\[0_28px_90px_rgba\(0,0,0,\.36\)\]/, "Home hero illustration must have a dedicated visual frame");
+// The frame's shadow is themed: it followed the dark palette, then the light one.
+assert.match(home, /shadow-\[0_28px_90px_rgba\([^\]]+\)\]/, "Home hero illustration must have a dedicated visual frame");
 assert.match(home, /bySectionOrder\(QUICK_ACTIONS\.filter/, "Quick actions must follow the administrator display order");
 assert.match(home, /isSectionVisible\(item\.href\)/, "Home category previews must exclude hidden sections");
 assert.match(home, /showPrayerTimes !== false && isSectionVisible\('\/prayer-times'\)/, "Prayer times must respect both homepage settings and section visibility");

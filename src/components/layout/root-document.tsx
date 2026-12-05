@@ -13,13 +13,23 @@ import { WebAdvertisingRuntime } from "@/components/layout/web-advertising-runti
 import { localeMeta, type Locale } from "@/lib/i18n";
 import { getSiteSetting } from "@/features/site-content/services/site-content";
 import { SITE_EXPERIENCE_KEY, buildThemeCss, parseSiteExperience } from "@/lib/omnis/site-experience";
-import { Noto_Naskh_Arabic, Noto_Sans_Arabic } from "next/font/google";
+import { Amiri, Noto_Naskh_Arabic, Noto_Sans_Arabic } from "next/font/google";
 
 const notoNaskhArabic = Noto_Naskh_Arabic({
   subsets: ["arabic"],
   display: "swap",
   variable: "--font-noto-arabic-loaded",
   fallback: ["Noto Sans Arabic", "Arial", "Tahoma", "sans-serif"],
+});
+
+// Amiri is the scripture face in «نور»: Quran text, hadith and the mushaf.
+const amiri = Amiri({
+  subsets: ["arabic"],
+  weight: ["400", "700"],
+  display: "swap",
+  variable: "--font-amiri-loaded",
+  preload: false,
+  fallback: ["Noto Naskh Arabic", "serif"],
 });
 
 // Self-hosted (no render-blocking @import from fonts.googleapis.com) and with
@@ -164,11 +174,11 @@ export async function RootDocument({
       lang={lang}
       dir={dir}
       data-scroll-behavior="smooth"
-      className={`bg-black ${notoNaskhArabic.variable} ${notoSansArabic.variable}`}
+      className={`bg-[var(--paper,#fbf7ef)] ${notoNaskhArabic.variable} ${notoSansArabic.variable} ${amiri.variable}`}
       suppressHydrationWarning={true}
     >
       <head>
-        <meta name="theme-color" content="#072E2A" />
+        <meta name="theme-color" content="#0E4B45" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta
@@ -192,7 +202,14 @@ export async function RootDocument({
         />
         {themeCss ? <style dangerouslySetInnerHTML={{ __html: themeCss }} /> : null}
       </head>
-      <body className={locale === "ar" ? "font-arabic antialiased" : "font-sans antialiased"}>
+      <body
+        className={[
+          locale === "ar" ? "font-arabic antialiased" : "font-sans antialiased",
+          notoNaskhArabic.variable,
+          notoSansArabic.variable,
+          amiri.variable,
+        ].join(" ")}
+      >
         <WebAdvertisingRuntime />
         <script
           type="application/ld+json"
