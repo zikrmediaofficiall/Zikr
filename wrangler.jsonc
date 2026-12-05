@@ -9,7 +9,7 @@
     "binding": "ASSETS"
   },
   "vars": {
-    "NEXT_PUBLIC_SITE_URL": "https://zikr.mediaofficial.workers.dev"
+    "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org"
   },
   "observability": {
     "enabled": true

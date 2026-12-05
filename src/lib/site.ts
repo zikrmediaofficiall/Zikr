@@ -11,7 +11,7 @@
  */
 export const PRODUCTION_URL =
   (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "") ||
-  "https://zikr.mediaofficial.workers.dev";
+  "https://zikrmediaofficial.dpdns.org";
 
 /**
  * Public SEO origin (canonical links, metadata base, OG urls, sitemap, robots,
