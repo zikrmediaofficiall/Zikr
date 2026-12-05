@@ -99,7 +99,9 @@ function isTransient(error: unknown) {
   return /Gemini HTTP (429|500|502|503|504)/.test(message) || /aborted due to timeout|fetch failed|ECONNRESET/i.test(message);
 }
 
-async function expandWithRetry(article: HeldArticle, previous?: Expansion, extend = false): Promise<Expansion> {
+type RetryMode = "extend" | "attribution";
+
+async function expandWithRetry(article: HeldArticle, previous?: Expansion, mode?: RetryMode): Promise<Expansion> {
   // A provider-wide demand spike is not a content failure. Try the primary model twice
   // with backoff, then fall back to a second model before giving the article up for the
   // day; a non-transient failure (a bad response, a failed quality rule) throws at once.
@@ -109,7 +111,7 @@ async function expandWithRetry(article: HeldArticle, previous?: Expansion, exten
     for (const delay of delays) {
       if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
       try {
-        return await expand(article, previous, model, extend);
+        return await expand(article, previous, model, mode);
       } catch (error) {
         lastError = error;
         if (!isTransient(error)) throw error;
@@ -119,7 +121,7 @@ async function expandWithRetry(article: HeldArticle, previous?: Expansion, exten
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
-async function expand(article: HeldArticle, previous?: Expansion, model: string = MODEL, extend = false): Promise<Expansion> {
+async function expand(article: HeldArticle, previous?: Expansion, model: string = MODEL, mode?: RetryMode): Promise<Expansion> {
   const metadata = article.metadata ?? {};
   const references = Array.isArray((metadata as { references?: unknown }).references)
     ? ((metadata as { references: Array<{ url?: string; title_ar?: string; source_type?: string }> }).references)
@@ -138,10 +140,12 @@ async function expand(article: HeldArticle, previous?: Expansion, model: string 
     ...(previous ? {
       previousAttempt: {
         chars: (previous.content ?? "").trim().length,
-        draft: extend ? previous.content ?? "" : undefined,
-        note: extend
+        draft: previous.content ?? "",
+        note: mode === "extend"
           ? "أكمل هذه المسودة نفسها ووسّعها: أبقِ كل ما فيها، وأضف تفصيلًا وأقسامًا فرعية جديدة من نفس المصدر حتى تتجاوز " + EXPANSION_TARGET.minChars + " حرف. لا تحذف فقرة ولا تعيد كتابة المقال من الصفر، ولا تضف آية ولا حديثًا ولا قولًا لعالم."
-          : "المحاولة السابقة كانت أقصر من المطلوب. أعد كتابة المقال كاملًا وأطول، ولا تكتفِ بملخص.",
+          : mode === "attribution"
+            ? "المحاولة السابقة نسبت قولًا إلى الله أو النبي أو الصحابة أو العلماء ولم يكن في المصدر. احذف كل نسبة كهذه، وأعد كتابة تلك الفقرات كتأمل عام بلا إسناد، وأبقِ بقية المتن وطولَه."
+            : "المحاولة السابقة كانت أقصر من المطلوب. أعد كتابة المقال كاملًا وأطول، ولا تكتفِ بملخص.",
       },
     } : {}),
   });
@@ -216,12 +220,15 @@ async function main() {
       let expansion = await expandWithRetry(article);
       let verdict = checkExpansion(article, expansion, references);
       let attempts = 1;
-      // A short draft is a calibration miss, not a content failure: extend the same draft
-      // (which keeps its grounding) rather than regenerate from zero, and give up only
-      // after the attempts budget is spent.
-      while (!verdict.ok && verdict.reason === "below_depth_bar" && attempts < MAX_ATTEMPTS) {
+      // Two failures are calibration misses rather than content failures, and both are worth
+      // one more pass on the same draft: a short body (extend it) and an attribution the source
+      // never carried (strip it). The grounding is kept either way, and the attempts budget
+      // still bounds the work.
+      while (!verdict.ok && attempts < MAX_ATTEMPTS &&
+             (verdict.reason === "below_depth_bar" || verdict.reason === "new_religious_attribution")) {
         attempts += 1;
-        expansion = await expandWithRetry(article, expansion, true);
+        const mode: RetryMode = verdict.reason === "below_depth_bar" ? "extend" : "attribution";
+        expansion = await expandWithRetry(article, expansion, mode);
         verdict = checkExpansion(article, expansion, references);
       }
       if (!verdict.ok) {
