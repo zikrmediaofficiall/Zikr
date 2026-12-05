@@ -229,6 +229,25 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
     ? `${currentReciter.template}/${String(surahForAudio).padStart(3, "0")}.mp3`
     : null;
 
+  // The metadata of a preloaded file can arrive before hydration attaches the
+  // React handlers, so the clock stayed at 0:00 on a page nobody had played yet.
+  useEffect(() => {
+    const element = audio.current;
+    if (!element) return;
+    const sync = () => {
+      const value = element.duration;
+      if (Number.isFinite(value) && value > 0) setAudioDuration(value);
+    };
+    sync();
+    element.addEventListener("loadedmetadata", sync);
+    element.addEventListener("durationchange", sync);
+    return () => {
+      element.removeEventListener("loadedmetadata", sync);
+      element.removeEventListener("durationchange", sync);
+    };
+  }, [audioUrl]);
+
+
   const onTouchStart = (event: React.TouchEvent) => {
     const touch = event.touches[0];
     touchStart.current = { x: touch.clientX, y: touch.clientY };
