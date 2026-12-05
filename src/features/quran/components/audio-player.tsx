@@ -126,40 +126,43 @@ export function QuranAudioPlayer({
     };
   }, [isClient, reciter, surahId, t]);
 
-  useEffect(() => {
+  // The <audio> element only mounts after a reciter resolves, so listeners added
+  // from an effect keyed on [isClient] ran while audioRef was still null and were
+  // never re-attached: playback worked but duration and currentTime stayed 0.
+  // React props below attach on mount, which is when the element actually exists.
+  const syncDuration = (audio: HTMLAudioElement) => {
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      setDuration(audio.duration);
+    }
+  };
+
+  const handleAudioLoadStart = () => setIsLoading(true);
+  const handleAudioCanPlay = () => setIsLoading(false);
+  const handleAudioLoadedMetadata = () => {
     const audio = audioRef.current;
-    if (!audio || !isClient) return;
-
-    const handleLoadStart = () => setIsLoading(true);
-    const handleCanPlay = () => setIsLoading(false);
-    const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
-    const handleLoadedMetadata = () => setDuration(audio.duration || 0);
-    const handleEnded = () => {
-      setIsPlaying(false);
-      setCurrentTime(0);
-    };
-    const handleError = () => {
-      setIsLoading(false);
-      setIsPlaying(false);
-      setError(t("تعذر تشغيل هذا التسجيل. حاول مرة أخرى.", "Could not play this recording. Please try again."));
-    };
-
-    audio.addEventListener("loadstart", handleLoadStart);
-    audio.addEventListener("canplay", handleCanPlay);
-    audio.addEventListener("timeupdate", handleTimeUpdate);
-    audio.addEventListener("loadedmetadata", handleLoadedMetadata);
-    audio.addEventListener("ended", handleEnded);
-    audio.addEventListener("error", handleError);
-
-    return () => {
-      audio.removeEventListener("loadstart", handleLoadStart);
-      audio.removeEventListener("canplay", handleCanPlay);
-      audio.removeEventListener("timeupdate", handleTimeUpdate);
-      audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
-      audio.removeEventListener("ended", handleEnded);
-      audio.removeEventListener("error", handleError);
-    };
-  }, [isClient, t]);
+    if (audio) syncDuration(audio);
+  };
+  const handleAudioTimeUpdate = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setCurrentTime(audio.currentTime);
+    // Some streams report Infinity until enough bytes arrive; take the real
+    // length as soon as the element can report it.
+    syncDuration(audio);
+  };
+  const handleAudioDurationChange = () => {
+    const audio = audioRef.current;
+    if (audio) syncDuration(audio);
+  };
+  const handleAudioEnded = () => {
+    setIsPlaying(false);
+    setCurrentTime(0);
+  };
+  const handleAudioError = () => {
+    setIsLoading(false);
+    setIsPlaying(false);
+    setError(t("تعذر تشغيل هذا التسجيل. حاول مرة أخرى.", "Could not play this recording. Please try again."));
+  };
 
   useEffect(() => {
     if (!isClient) return;
@@ -453,6 +456,13 @@ export function QuranAudioPlayer({
         src={activeSourceUrl ?? undefined}
         className="hidden"
         controlsList="nodownload"
+        onLoadStart={handleAudioLoadStart}
+        onCanPlay={handleAudioCanPlay}
+        onLoadedMetadata={handleAudioLoadedMetadata}
+        onDurationChange={handleAudioDurationChange}
+        onTimeUpdate={handleAudioTimeUpdate}
+        onEnded={handleAudioEnded}
+        onError={handleAudioError}
       />
 
       <p className="text-center text-xs leading-6 text-brand-cream/45">
