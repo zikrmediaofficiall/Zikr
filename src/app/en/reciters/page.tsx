@@ -5,6 +5,5 @@ import ArabicPage from "@/app/(ar)/reciters/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
 export default withEnglishLocale(ArabicPage);
-export const revalidate = 86400;
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/reciters");
