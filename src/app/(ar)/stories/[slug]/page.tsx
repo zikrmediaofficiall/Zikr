@@ -2,10 +2,8 @@ import {
   getStories,
   getStoryBySlug,
 } from "@/features/stories/services/stories";
+import { DetailShell } from "@/features/sections/components/detail-shell";
 import { notFound } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/site";
 import { PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
@@ -52,6 +50,17 @@ export async function generateMetadata({ params }: StoryPageProps): Promise<Meta
   });
 }
 
+// The stored category is an English slug; an Arabic reader should not meet it raw.
+const STORY_CATEGORY_LABELS: Record<string, string> = {
+  psychological: "نفسي",
+  historical: "تاريخي",
+  quranic: "قرآني",
+  prophetic: "نبوي",
+  moral: "أخلاقي",
+  family: "أسري",
+  children: "للأطفال",
+};
+
 export default async function StoryPage({ params }: StoryPageProps) {
   const { slug } = await params;
   const story = await getStoryBySlug(slug);
@@ -66,18 +75,15 @@ export default async function StoryPage({ params }: StoryPageProps) {
       : null;
 
   return (
-    <div className="container mx-auto py-8 px-4 max-w-4xl">
-      <Button href="/stories" variant="ghost" className="mb-6">
-        <ChevronLeft className="ml-2 h-4 w-4" />
-        العودة إلى القصص
-      </Button>
-
+    <DetailShell
+      sectionHref="/stories"
+      sectionLabel="القصص"
+      groupId="know"
+      title={story.title}
+      subtitle={story.summary}
+      facts={[STORY_CATEGORY_LABELS[story.category] ?? story.category]}
+    >
       <div className="flex flex-col gap-8">
-        <div className="space-y-4">
-          <Badge>{story.category}</Badge>
-          <h1 className="text-4xl font-bold">{story.title}</h1>
-          <p className="text-xl text-muted-foreground">{story.summary}</p>
-        </div>
 
         {youtubeId && (
           <div className="aspect-video w-full overflow-hidden rounded-xl bg-muted shadow-lg">
@@ -94,16 +100,16 @@ export default async function StoryPage({ params }: StoryPageProps) {
           </div>
         )}
 
-        <div className="prose prose-lg dark:prose-invert max-w-none whitespace-pre-wrap">
+        <div className="prose prose-lg max-w-none whitespace-pre-wrap leading-9 text-brand-emeraldDeep/85">
           {story.content}
         </div>
 
         {story.primarySources && story.primarySources.length > 0 && (
-          <section aria-labelledby="story-sources" className="rounded-2xl border border-brand-gold/20 bg-black/10 p-6">
+          <section aria-labelledby="story-sources" className="rounded-2xl border border-brand-gold/25 bg-white/70 p-5 shadow-[0_10px_28px_rgba(14,75,69,0.07)] sm:p-6">
             <h2 id="story-sources" className="mb-4 text-2xl font-semibold text-brand-gold">
               المصادر الأصلية والمراجع
             </h2>
-            <p className="mb-4 leading-7 text-muted-foreground">
+            <p className="mb-4 leading-7 text-brand-emeraldDeep/70">
               هذه الروابط تساعدك على الرجوع إلى النص أو المصدر الأساسي. لم تُنشأ هذه المراجع بدل النص الأصلي، ولا تغني عن مراجعة الآيات والأحاديث في مواضعها.
             </p>
             <ul className="space-y-3">
@@ -123,6 +129,6 @@ export default async function StoryPage({ params }: StoryPageProps) {
           </section>
         )}
       </div>
-    </div>
+    </DetailShell>
   );
 }
