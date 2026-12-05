@@ -55,10 +55,22 @@ function slugify(title) {
 
 async function loadAll() {
   await mkdir(DIR, { recursive: true });
-  const files = (await readdir(DIR)).filter((file) => file.endsWith(".json"));
+  const entries = await readdir(DIR, { withFileTypes: true, recursive: true });
+  const files = entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
+    .map((entry) => path.relative(DIR, path.join(entry.parentPath ?? entry.path, entry.name)))
+    // data/ holds inputs (such as the seerah stage list), not competitions.
+    .filter((file) => !file.startsWith("data" + path.sep));
   const rows = [];
   for (const file of files) {
-    rows.push({ file, data: JSON.parse(await readFile(path.join(DIR, file), "utf8")) });
+    const raw = JSON.parse(await readFile(path.join(DIR, file), "utf8"));
+    if (Array.isArray(raw)) {
+      raw.forEach((data, index) => {
+        if (data && typeof data.slug === "string") rows.push({ file, raw, index, data });
+      });
+    } else if (raw && typeof raw.slug === "string") {
+      rows.push({ file, raw, index: null, data: raw });
+    }
   }
   return rows;
 }
@@ -71,7 +83,12 @@ async function findOne(slug) {
 }
 
 async function save(hit) {
-  await writeFile(path.join(DIR, hit.file), `${JSON.stringify(hit.data, null, 2)}\n`, "utf8");
+  if (hit.index === null) {
+    await writeFile(path.join(DIR, hit.file), `${JSON.stringify(hit.data, null, 2)}\n`, "utf8");
+    return;
+  }
+  hit.raw[hit.index] = hit.data;
+  await writeFile(path.join(DIR, hit.file), `${JSON.stringify(hit.raw, null, 2)}\n`, "utf8");
 }
 
 function status(row, now = new Date()) {
@@ -97,6 +114,11 @@ async function main() {
     for (const row of rows) {
       console.log(`${status(row).padEnd(9)} ${row.data.slug.padEnd(32)} ${row.data.starts_at ?? "-"} -> ${row.data.ends_at ?? "-"}`);
     }
+    const counts = rows.reduce((acc, row) => {
+      acc[status(row)] = (acc[status(row)] ?? 0) + 1;
+      return acc;
+    }, {});
+    console.log(`\ntotal ${rows.length} · ${Object.entries(counts).map(([key, value]) => `${key} ${value}`).join(" · ")}`);
     return;
   }
 

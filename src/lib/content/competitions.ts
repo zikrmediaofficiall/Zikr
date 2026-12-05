@@ -26,7 +26,13 @@ export async function readCompetitionFiles(): Promise<CompetitionFile[]> {
   if (cache) return cache;
   let files: string[] = [];
   try {
-    files = (await readdir(DIR)).filter((f) => f.endsWith(".json"));
+    // Recursive so a generated series file (content/competitions/series/*.json)
+    // is picked up like a single competition file.
+    const entries = await readdir(DIR, { withFileTypes: true, recursive: true });
+    files = entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
+      .map((entry) => path.relative(DIR, path.join(entry.parentPath, entry.name)))
+      .filter((file) => !file.startsWith(`data${path.sep}`));
   } catch {
     cache = [];
     return cache;
@@ -34,7 +40,13 @@ export async function readCompetitionFiles(): Promise<CompetitionFile[]> {
   const rows: CompetitionFile[] = [];
   for (const file of files) {
     try {
-      rows.push(JSON.parse(await readFile(path.join(DIR, file), "utf8")) as CompetitionFile);
+      const parsed = JSON.parse(await readFile(path.join(DIR, file), "utf8")) as
+        | CompetitionFile
+        | CompetitionFile[];
+      // A series file holds an array of generated competitions; a single file
+      // holds one. Both feed the same visibility rules.
+      if (Array.isArray(parsed)) rows.push(...parsed);
+      else rows.push(parsed);
     } catch (error) {
       console.error(`[competitions] unreadable file ${file}:`, error);
     }
