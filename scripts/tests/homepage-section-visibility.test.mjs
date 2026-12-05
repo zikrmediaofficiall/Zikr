@@ -25,7 +25,10 @@ assert.match(home, /relative mx-auto w-full min-w-0 max-w-\[320px\]/, "Hero artw
 assert.match(home, /lg:grid-cols-\[minmax\(0,1\.08fr\)_minmax\(300px,0\.92fr\)\]/, "Home hero must use a responsive text and image layout");
 // The frame's shadow is themed: it followed the dark palette, then the light one.
 assert.match(home, /shadow-\[0_28px_90px_rgba\([^\]]+\)\]/, "Home hero illustration must have a dedicated visual frame");
-assert.match(home, /bySectionOrder\(QUICK_ACTIONS\.filter/, "Quick actions must follow the administrator display order");
+// The plan's home order replaced the old quick-action strip with the daily-tools
+// and guided-path card groups, so the assertion follows the groups that exist now.
+assert.match(home, /bySectionOrder\(DAILY_TOOLS\.filter/, "Daily tools must follow the administrator display order");
+assert.match(home, /bySectionOrder\(GUIDED_PATHS\.filter/, "Guided paths must follow the administrator display order");
 assert.match(home, /isSectionVisible\(item\.href\)/, "Home category previews must exclude hidden sections");
 assert.match(home, /showPrayerTimes !== false && isSectionVisible\('\/prayer-times'\)/, "Prayer times must respect both homepage settings and section visibility");
 assert.match(home, /social-heading/, "Home must provide an official social-channel discovery section");
