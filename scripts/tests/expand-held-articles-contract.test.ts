@@ -26,6 +26,32 @@ const attributed = checkExpansion(
 );
 assert.deepEqual(attributed, { ok: false, reason: "new_religious_attribution" }, "an expansion may not introduce a new prophetic attribution");
 
+// The honourific alone is not an attribution: it blesses the Prophet, it does not attribute a
+// saying to him, and a long article about him cannot avoid repeating it. He decided this on
+// Dec 5: the gate keeps stopping invented hadith, not the blessing.
+const honoured = checkExpansion(
+  original,
+  { title: "خطة عملية لحفظ القرآن", summary: "ملخص", content: deep + "\nوكان النبي صلى الله عليه وسلم يداوم على العمل القليل، صلى الله عليه وسلم." },
+  references,
+);
+assert.equal(honoured.ok, true, "a bare honourific must not read as an attribution: " + JSON.stringify(honoured));
+
+// Stripping the honourific must not hide the attribution it decorates.
+const disguised = checkExpansion(
+  original,
+  { title: "خطة عملية لحفظ القرآن", summary: "ملخص", content: deep + "\nقال رسول الله ﷺ: من حفظ القرآن فقد أفلح." },
+  references,
+);
+assert.deepEqual(disguised, { ok: false, reason: "new_religious_attribution" }, "an honourific must not mask a new prophetic attribution");
+
+// And a divine attribution stays blocked too.
+const divine = checkExpansion(
+  original,
+  { title: "خطة عملية لحفظ القرآن", summary: "ملخص", content: deep + "\nقال الله تعالى في محكم كتابه ما لم يقله في هذا الباب." },
+  references,
+);
+assert.deepEqual(divine, { ok: false, reason: "new_religious_attribution" }, "a new divine attribution stays blocked");
+
 const latin = checkExpansion(original, { title: "خطة عملية لحفظ القرآن", summary: "ملخص", content: ("english words only. ").repeat(320) + "https://quran.com/54/17" }, references);
 assert.deepEqual(latin, { ok: false, reason: "not_arabic" }, "the body must be Arabic prose");
 
