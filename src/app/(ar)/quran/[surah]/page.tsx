@@ -9,8 +9,6 @@ import { getRequestLocale } from "@/lib/i18n/server";
  * (sitemap, search results, wird, continue-reading) lands on the Mushaf page that
  * starts that surah, with a permanent redirect so crawlers move with it.
  */
-export const dynamic = "force-dynamic";
-
 export default async function QuranSurahRedirect({
   params,
 }: {

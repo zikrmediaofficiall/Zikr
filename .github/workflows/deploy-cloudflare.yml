@@ -35,6 +35,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Fails the build if the shared shell or a layout starts reading the request
+      # (cookies/headers), which turns every page dynamic and took the Worker over
+      # its resource limit on 2026-12-05.
+      - name: Static shell guard
+        run: node scripts/verify-static-shell.mjs
+
       - name: OpenNext build
         env:
           NODE_OPTIONS: --max-old-space-size=7168
@@ -53,6 +59,16 @@ jobs:
             exit 0
           fi
           npx wrangler deploy
+
+      # Burst check against the live worker: 50 concurrent requests on the public
+      # routes, and the run fails on any 5xx so a regression cannot ship quietly.
+      - name: Post-deploy load check
+        if: success()
+        env:
+          LOAD_CHECK_BASE_URL: https://zikr.mediaofficial.workers.dev
+        run: |
+          sleep 20
+          node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 50
 
       - name: Upload build output
         if: success()

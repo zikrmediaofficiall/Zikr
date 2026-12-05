@@ -3,10 +3,8 @@ import Link from "next/link";
 import { QuranCatalogPage } from "@/features/quran/components/quran-catalog-page";
 import { pageMetadata } from "@/lib/site";
 
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = pageMetadata({
-  title: "المصحف الشريف | ذِكرٌ",
+  title: "المصحف الشريف",
   description:
     "المصحف الشريف كاملًا: 114 سورة و6236 آية، مع تصفح السور والتفسير والتلاوات.",
   path: "/mushaf",
