@@ -443,7 +443,10 @@ footer {
 .mushaf-stage {
   position: relative;
   perspective: 1800px;
-  min-height: 70vh;
+  /* The stage used to reserve 70vh, which left a dead black band under short
+     pages (Al-Fatiha). The leaf in flow defines the height; the flipping
+     overlay is absolute and stretches to it. */
+  min-height: 0;
 }
 
 .mushaf-leaf {

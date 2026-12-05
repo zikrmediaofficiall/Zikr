@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { BookOpen, ArrowRight } from 'lucide-react';
+import { surahHref } from "@/lib/content/surah-pages";
 
 export function ReadingProgressCard() {
   const { state, percent, resumePosition, loaded } = useQuranWird();
@@ -23,7 +24,7 @@ export function ReadingProgressCard() {
             <p className="text-xs text-brand-cream/50">آخر ما قرأت: سورة {resumePosition.surah}، آية {resumePosition.ayah}</p>
           </div>
         </div>
-        <Button href={`/quran/${resumePosition.surah}`} size="sm" className="gap-2">
+        <Button href={surahHref(resumePosition.surah)} size="sm" className="gap-2">
           استكمال
           <ArrowRight className="w-4 h-4" />
         </Button>

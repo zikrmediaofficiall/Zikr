@@ -47,8 +47,11 @@ assert.match(quranPage, /getRequestLocale\(\)/, "individual ayah pages must resp
 assert.match(quranPage, /textEn/, "English ayah pages must render their attributed English translation");
 assert.match(quranPage, /en\.pickthall/, "English Quran must identify its translation edition");
 assert.match(quranPage, /translationAvailable/, "missing English translations must not render as empty text");
-assert.match(surahPage, /getSurahFromDb\(id, locale\)/, "Surah pages must request the selected language");
-assert.match(surahPage, /English translation is not available/, "Surah pages must render a clear fallback for untranslated verses");
+// The surah reader is retired: reading lives on the Mushaf page, so the old route
+// must permanently redirect to the page that starts that surah.
+assert.match(surahPage, /permanentRedirect\(`\/mushaf\/\$\{row\.page\}`\)/, "retired surah pages must permanently redirect to the Mushaf page");
+assert.match(surahPage, /readMushafIndex\(\)/, "the redirect must resolve the surah start page from the bundled Mushaf index");
+assert.doesNotMatch(surahPage, /getSurahFromDb/, "the retired surah page must not read Quran text from the database");
 assert.match(quranService, /translationAvailable: Boolean\(ayah\.text_en\?\.trim\(\)\)/, "Quran data mapping must expose translation availability");
 assert.match(quranService, /text_en\.ilike/, "Quran search must include the English translation");
 assert.match(quranServer, /text_en_edition/, "Quran data mapping must preserve edition provenance");
@@ -75,8 +78,7 @@ assert.match(quranPage, /getRequestLocale\(\)/, "English Quran verse routes must
 assert.match(quranPage, /textEn/, "English ayah details must expose the selected translation text");
 assert.match(quranPage, /translationAvailable/, "untranslated verses must not render as blank");
 assert.match(quranPage, /en\.pickthall|Marmaduke Pickthall/, "English Quran must show its translation edition");
-assert.match(surahPage, /getSurahFromDb\(id, locale\)/, "Surah reading must request the current locale");
-assert.match(surahPage, /English translation is not available/, "untranslated verses must show a helpful fallback");
+assert.match(surahPage, /permanentRedirect/, "surah reading must move to the Mushaf page permanently");
 assert.match(quranService, /text_en_edition/, "the Quran service must preserve translation provenance");
 assert.match(quranService, /translationAvailable: Boolean\(ayah\.text_en\?\.trim\(\)\)/, "Quran mapping must expose translation availability");
 assert.match(quranService, /text_en\.ilike/, "Quran search must include English translations");
