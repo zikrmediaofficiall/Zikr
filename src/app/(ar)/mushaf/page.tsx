@@ -3,6 +3,10 @@ import Link from "next/link";
 import { QuranCatalogPage } from "@/features/quran/components/quran-catalog-page";
 import { pageMetadata } from "@/lib/site";
 
+export const dynamic = "force-static";
+export const revalidate = false;
+
+
 export const metadata: Metadata = pageMetadata({
   title: "المصحف الشريف",
   description:

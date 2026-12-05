@@ -10,6 +10,13 @@ import { getHadithBooks } from "@/features/hadith/services/hadith";
 import { pageMetadata } from "@/lib/site";
 import { getRequestLocale } from "@/lib/i18n/server";
 
+// Fully static: prerendered at build time and served straight from the deployed
+// assets. An ISR page (revalidate > 0) needs a writable cache at runtime, and on
+// the free plan the KV write quota is 1,000 a day, so an ISR page silently falls
+// back to rendering on the Worker for every request.
+export const dynamic = "force-static";
+export const revalidate = false;
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
   return pageMetadata({

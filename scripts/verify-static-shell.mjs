@@ -63,7 +63,6 @@ const corePages = [
   "src/app/(ar)/mushaf/[page]/page.tsx",
   "src/app/(ar)/mushaf/page.tsx",
   "src/app/(ar)/lessons/page.tsx",
-  "src/app/(ar)/quran/[surah]/page.tsx",
   "src/app/en/mushaf/[page]/page.tsx",
 ];
 
@@ -155,6 +154,24 @@ try {
   }
 } catch {
   /* file removed: the check above already reports it */
+}
+
+// A core public page that is not fully static is an ISR page: it needs a
+// writable cache at runtime. On the free plan the KV write quota is 1,000 a day,
+// so the cache empties and every request renders on the Worker again (1102 and
+// 1-2s responses). These pages do not change per visitor, so they must be static.
+for (const file of corePages) {
+  let source;
+  try {
+    source = readFileSync(join(root, file), "utf8");
+  } catch {
+    continue;
+  }
+  if (!/export\s+const\s+dynamic\s*=\s*["']force-static["']/.test(source)) {
+    failures.push(
+      `${file}: is not \`dynamic = "force-static"\` — it renders through the runtime cache, which the free plan cannot keep filled.`,
+    );
+  }
 }
 
 if (failures.length > 0) {

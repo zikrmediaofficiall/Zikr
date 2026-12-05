@@ -16,6 +16,9 @@ import { getRequestLocale } from "@/lib/i18n/server";
 type PageProps = { params: Promise<{ page: string }> };
 
 export const dynamicParams = false;
+export const dynamic = "force-static";
+export const revalidate = false;
+
 
 export function generateStaticParams() {
   return Array.from({ length: MUSHAF_TOTAL_PAGES }, (_, index) => ({ page: String(index + 1) }));
