@@ -70,6 +70,39 @@ jobs:
           sleep 20
           node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 50
 
+      # Manual-only: attach the custom domain and its edge cache rule. Runs on a
+      # workflow_dispatch so an ordinary push never touches DNS.
+      - name: Attach custom domain and cache rule
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
+          HOSTNAME: zikrmediaofficial.dpdns.org
+        run: |
+          set -uo pipefail
+          echo "== dns records"
+          curl -s -H "Authorization: Bearer $CF_TOKEN" \
+            "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records?name=$HOSTNAME" | jq -c '{success, errors, count: (.result|length)}'
+          echo "== create dns"
+          curl -s -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records" \
+            -d "{\"type\":\"CNAME\",\"name\":\"$HOSTNAME\",\"content\":\"zikr.mediaofficial.workers.dev\",\"proxied\":true,\"ttl\":1}" \
+            | jq -c '{success, errors, result: (.result|{type,name,content,proxied})}'
+          echo "== custom domain"
+          curl -s -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/domains" \
+            -d "{\"hostname\":\"$HOSTNAME\",\"service\":\"zikr\",\"environment\":\"production\",\"zone_id\":\"$ZONE_ID\"}" \
+            | jq -c '{success, errors, result: (.result|{hostname,service,environment})}'
+          echo "== cache rule"
+          cat > cache-rule.json <<'JSON'
+          {"rules":[{"action":"set_cache_settings","description":"Cache public HTML at the edge so bursts never reach the Worker","expression":"(http.request.method eq \"GET\" and not starts_with(http.request.uri.path, \"/api/\") and not starts_with(http.request.uri.path, \"/admin\") and not starts_with(http.request.uri.path, \"/auth\") and not starts_with(http.request.uri.path, \"/profile\") and not starts_with(http.request.uri.path, \"/settings\") and not http.request.uri.path contains \"/_next/\")","action_parameters":{"cache":true,"edge_ttl":{"mode":"override_origin","default":3600},"browser_ttl":{"mode":"respect_origin"}}}]}
+          JSON
+          curl -s -X PUT -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+            --data @cache-rule.json \
+            "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/rulesets/phases/http_request_cache_settings/entrypoint" \
+            | jq -c '{success, errors, rules: [(.result.rules // [])[] | {action, description}]}'
+
       - name: Upload build output
         if: success()
         uses: actions/upload-artifact@v7
