@@ -4,12 +4,12 @@
  *
  *   node scripts/backup/retention.mjs [keep] [bucket]
  *
- * Keeps the newest <keep> snapshots (default 10) plus every snapshot whose
+ * Keeps the newest <keep> snapshots (default 4) plus every snapshot whose
  * manifest marks it as a wave end (prefix name contains "-wave"). Older
  * snapshots are deleted object by object, so the free storage quota is never
  * threatened.
  */
-const keep = Number(process.argv[2] ?? 10);
+const keep = Number(process.argv[2] ?? 4);
 const bucket = process.argv[3] ?? "zikr-backups";
 const url = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
