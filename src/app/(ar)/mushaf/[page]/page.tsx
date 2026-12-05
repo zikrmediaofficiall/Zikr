@@ -6,6 +6,7 @@ import {
   MUSHAF_TOTAL_PAGES,
   isValidPage,
   readMushafPage,
+  readMushafReciters,
   type MushafPage,
 } from "@/lib/content/mushaf";
 import { pageMetadata } from "@/lib/site";
@@ -46,15 +47,22 @@ export default async function MushafPageRoute({ params }: PageProps) {
   const number = Number(page);
   if (!isValidPage(number)) notFound();
 
-  const [data, prev, next] = await Promise.all([
+  const [data, prev, next, reciters] = await Promise.all([
     readMushafPage(number),
     number > 1 ? readMushafPage(number - 1) : Promise.resolve(null),
     number < MUSHAF_TOTAL_PAGES ? readMushafPage(number + 1) : Promise.resolve(null),
+    readMushafReciters(),
   ]);
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#050b09] pb-16">
-      <MushafReader initialPage={data} prevPage={prev} nextPage={next} totalPages={MUSHAF_TOTAL_PAGES} />
+      <MushafReader
+        initialPage={data}
+        prevPage={prev}
+        nextPage={next}
+        totalPages={MUSHAF_TOTAL_PAGES}
+        reciters={reciters}
+      />
     </main>
   );
 }

@@ -41,3 +41,9 @@ export async function readMushafPage(page: number): Promise<MushafPage> {
   const file = path.join(DIR, "pages", `${String(page).padStart(3, "0")}.json`);
   return JSON.parse(await readFile(file, "utf8")) as MushafPage;
 }
+
+export type MushafReciter = { code: string; name: string; template: string };
+
+export async function readMushafReciters(): Promise<MushafReciter[]> {
+  return JSON.parse(await readFile(path.join(DIR, "reciters.json"), "utf8")) as MushafReciter[];
+}

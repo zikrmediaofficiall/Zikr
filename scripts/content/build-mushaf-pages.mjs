@@ -101,7 +101,39 @@ index.surahs = surahs
 
 await writeFile(path.join(OUT, "index.json"), `${JSON.stringify(index)}\n`, "utf8");
 
+// Per-page tafsir (Al-Muyassar) so the reader can open it on demand without
+// shipping the whole 4.5 MB file to the browser.
+const TA = path.join(OUT, "tafsir");
+await rm(TA, { recursive: true, force: true });
+await mkdir(TA, { recursive: true });
+const tafsirRows = JSON.parse(await readFile(path.join(SNAPSHOT, "tafsir.json"), "utf8"));
+const pageOfAyah = new Map(ayahs.map((row) => [`${row.surah_id}:${row.ayah_number}`, Number(row.page)]));
+const tafsirByPage = new Map();
+for (const row of tafsirRows) {
+  const page = pageOfAyah.get(`${row.surah_id}:${row.ayah_number}`);
+  if (!page) continue;
+  const bucket = tafsirByPage.get(page) ?? [];
+  bucket.push({ s: row.surah_id, a: row.ayah_number, t: String(row.tafsir_ar ?? "").trim() });
+  tafsirByPage.set(page, bucket);
+}
+let tafsirPages = 0;
+for (let page = 1; page <= TOTAL_PAGES; page += 1) {
+  const bucket = (tafsirByPage.get(page) ?? []).sort((a, b) => a.s - b.s || a.a - b.a);
+  if (!bucket.length) continue;
+  await writeFile(path.join(TA, `${String(page).padStart(3, "0")}.json`), `${JSON.stringify(bucket)}\n`, "utf8");
+  tafsirPages += 1;
+}
+
+// Reciters for the page player. Every reciter's surah files follow
+// <base_url_template>/<zero padded surah>.mp3.
+const reciters = JSON.parse(await readFile(path.join(SNAPSHOT, "quran_reciters.json"), "utf8"));
+const reciterList = reciters
+  .filter((row) => row.base_url_template && row.code)
+  .map((row) => ({ code: row.code, name: row.name_ar, template: row.base_url_template.replace(/\/$/, "") }));
+await writeFile(path.join(OUT, "reciters.json"), `${JSON.stringify(reciterList)}\n`, "utf8");
+
 const basmalaCount = index.pages.length && [...byPage.values()].flat().filter((a) => a.b === 1).length;
 console.log(`pages written: ${written}`);
 console.log(`ayahs: ${ayahs.length} · sajda: ${ayahs.filter((r) => r.sajda).length}`);
 console.log(`basmala split out: ${basmalaCount} surahs (expected 112)`);
+console.log(`tafsir pages: ${tafsirPages} · reciters: ${reciterList.length}`);

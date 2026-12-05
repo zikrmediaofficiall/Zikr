@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { MushafPage } from "@/lib/content/mushaf";
+
+type Reciter = { code: string; name: string; template: string };
+type TafsirRow = { s: number; a: number; t: string };
 
 type ReaderProps = {
   initialPage: MushafPage;
   prevPage: MushafPage | null;
   nextPage: MushafPage | null;
   totalPages: number;
+  reciters: Reciter[];
 };
 
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
@@ -21,12 +25,19 @@ const toArabicNumber = (value: number) =>
 
 type Pending = { page: MushafPage; direction: "next" | "prev" };
 
-export function MushafReader({ initialPage, prevPage, nextPage, totalPages }: ReaderProps) {
+export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reciters }: ReaderProps) {
   const [page, setPage] = useState<MushafPage>(initialPage);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tafsir, setTafsir] = useState<Record<string, string> | null>(null);
+  const [selected, setSelected] = useState<{ s: number; a: number; text: string } | null>(null);
+  const [reciter, setReciter] = useState(reciters[0]?.code ?? "");
+  const [playing, setPlaying] = useState(false);
   const cache = useRef(new Map<number, MushafPage>());
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+
+  const currentReciter = useMemo(() => reciters.find((row) => row.code === reciter) ?? reciters[0], [reciter, reciters]);
 
   useEffect(() => {
     cache.current.set(initialPage.page, initialPage);
@@ -39,9 +50,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages }: Re
     const cached = cache.current.get(number);
     if (cached) return cached;
     try {
-      const response = await fetch(`/mushaf/pages/${String(number).padStart(3, "0")}.json`, {
-        cache: "force-cache",
-      });
+      const response = await fetch(`/mushaf/pages/${String(number).padStart(3, "0")}.json`, { cache: "force-cache" });
       if (!response.ok) return null;
       const data = (await response.json()) as MushafPage;
       cache.current.set(number, data);
@@ -51,10 +60,25 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages }: Re
     }
   }, [totalPages]);
 
+  const loadTafsir = useCallback(async (number: number) => {
+    try {
+      const response = await fetch(`/mushaf/tafsir/${String(number).padStart(3, "0")}.json`, { cache: "force-cache" });
+      if (!response.ok) return;
+      const rows = (await response.json()) as TafsirRow[];
+      setTafsir(Object.fromEntries(rows.map((row) => [`${row.s}:${row.a}`, row.t])));
+    } catch {
+      setTafsir({});
+    }
+  }, []);
+
+  useEffect(() => {
+    setTafsir(null);
+    setSelected(null);
+  }, [page.page]);
+
   const goTo = useCallback(
     async (target: number, direction: "next" | "prev") => {
-      if (busy) return;
-      if (target < 1 || target > totalPages) return;
+      if (busy || target < 1 || target > totalPages) return;
       const data = await fetchPage(target);
       if (!data) return;
       setBusy(true);
@@ -85,6 +109,38 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages }: Re
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [goTo, page.page]);
+
+  useEffect(() => {
+    // Deep link: /mushaf/2?ayah=2:255 opens that ayah's tafsir.
+    const param = new URLSearchParams(window.location.search).get("ayah");
+    if (!param) return;
+    const [surah, ayah] = param.split(":").map(Number);
+    const row = initialPage.ayahs.find((item) => item.s === surah && item.a === ayah);
+    if (row) void openAyah(row.s, row.a, row.t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openAyah = async (surah: number, ayah: number, text: string) => {
+    setSelected({ s: surah, a: ayah, text });
+    if (!tafsir) await loadTafsir(page.page);
+  };
+
+  const toggleAudio = () => {
+    const element = audio.current;
+    if (!element) return;
+    if (element.paused) {
+      void element.play();
+      setPlaying(true);
+    } else {
+      element.pause();
+      setPlaying(false);
+    }
+  };
+
+  const surahForAudio = selected?.s ?? page.ayahs[0]?.s ?? 1;
+  const audioUrl = currentReciter
+    ? `${currentReciter.template}/${String(surahForAudio).padStart(3, "0")}.mp3`
+    : null;
 
   const onTouchStart = (event: React.TouchEvent) => {
     const touch = event.touches[0];
@@ -118,15 +174,12 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages }: Re
       </div>
 
       <div className="mushaf-stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-        <article
-          key={page.page}
-          className={`mushaf-leaf ${pending ? `mushaf-leaf-${pending.direction === "next" ? "out-next" : "out-prev"}` : ""}`}
-        >
-          <MushafLeaf page={page} totalPages={totalPages} />
+        <article key={page.page} className={`mushaf-leaf ${pending ? `mushaf-leaf-${pending.direction === "next" ? "out-next" : "out-prev"}` : ""}`}>
+          <MushafLeaf page={page} totalPages={totalPages} onAyah={openAyah} />
         </article>
         {pending ? (
           <article className={`mushaf-leaf mushaf-leaf-overlay mushaf-leaf-${pending.direction === "next" ? "in-next" : "in-prev"}`}>
-            <MushafLeaf page={pending.page} totalPages={totalPages} />
+            <MushafLeaf page={pending.page} totalPages={totalPages} onAyah={() => {}} />
           </article>
         ) : null}
       </div>
@@ -140,7 +193,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages }: Re
         >
           الصفحة السابقة
         </button>
-        <span className="text-xs text-brand-cream/40">اسحب بإصبعك أو استخدم أسهم الكيبورد</span>
+        <span className="text-xs text-brand-cream/40">اضغط على آية لتفسيرها</span>
         <button
           type="button"
           onClick={() => void goTo(page.page + 1, "next")}
@@ -150,11 +203,74 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages }: Re
           الصفحة التالية
         </button>
       </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-brand-gold/20 bg-[#0a1512] p-3 text-sm">
+        <button
+          type="button"
+          onClick={toggleAudio}
+          className="rounded-full bg-brand-gold/15 px-4 py-2 text-brand-gold transition-colors hover:bg-brand-gold/25"
+        >
+          {playing ? "إيقاف التلاوة" : `تلاوة سورة ${page.surahs.find((row) => row.id === surahForAudio)?.name ?? ""}`}
+        </button>
+        <select
+          value={reciter}
+          onChange={(event) => {
+            setReciter(event.target.value);
+            setPlaying(false);
+            audio.current?.pause();
+          }}
+          className="min-w-0 flex-1 rounded-full border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream/80"
+        >
+          {reciters.map((row) => (
+            <option key={row.code} value={row.code} className="bg-[#0a1512]">
+              {row.name}
+            </option>
+          ))}
+        </select>
+        {audioUrl ? (
+          <audio
+            ref={audio}
+            src={audioUrl}
+            preload="none"
+            onEnded={() => setPlaying(false)}
+            onPause={() => setPlaying(false)}
+            className="hidden"
+          />
+        ) : null}
+      </div>
+
+      {selected ? (
+        <div className="fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto rounded-t-3xl border-t border-brand-gold/30 bg-[#08120f] p-5 shadow-[0_-20px_60px_rgba(0,0,0,0.6)]">
+          <div className="mx-auto max-w-2xl space-y-3">
+            <div className="flex items-center justify-between text-xs text-brand-cream/50">
+              <span>
+                سورة {page.surahs.find((row) => row.id === selected.s)?.name ?? ""} · آية {toArabicNumber(selected.a)}
+              </span>
+              <button type="button" onClick={() => setSelected(null)} className="rounded-full border border-brand-cream/20 px-3 py-1 text-brand-cream/70">
+                إغلاق
+              </button>
+            </div>
+            <p className="font-arabic text-lg leading-9 text-brand-gold">{selected.text}</p>
+            <p className="text-sm leading-8 text-brand-cream/75">
+              {tafsir ? tafsir[`${selected.s}:${selected.a}`] ?? "التفسير غير متاح لهذه الآية." : "بنحمّل التفسير…"}
+            </p>
+            <p className="text-[11px] text-brand-cream/40">التفسير: التفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف.</p>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function MushafLeaf({ page, totalPages }: { page: MushafPage; totalPages: number }) {
+function MushafLeaf({
+  page,
+  totalPages,
+  onAyah,
+}: {
+  page: MushafPage;
+  totalPages: number;
+  onAyah: (surah: number, ayah: number, text: string) => void;
+}) {
   let previousSurah = 0;
   return (
     <div className="mushaf-paper">
@@ -174,10 +290,22 @@ function MushafLeaf({ page, totalPages }: { page: MushafPage; totalPages: number
                     {ayah.b === 1 ? <span className="mushaf-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</span> : null}
                   </>
                 ) : null}
-                <span className="mushaf-ayah">
+                <span
+                  className="mushaf-ayah"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onAyah(ayah.s, ayah.a, ayah.t)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") onAyah(ayah.s, ayah.a, ayah.t);
+                  }}
+                >
                   {ayah.t}
                   <span className="mushaf-ayah-number">{toArabicNumber(ayah.a)}</span>
-                  {ayah.sajda === 1 ? <span className="mushaf-sajda" title="موضع سجدة">۩</span> : null}
+                  {ayah.sajda === 1 ? (
+                    <span className="mushaf-sajda" title="موضع سجدة">
+                      ۩
+                    </span>
+                  ) : null}
                 </span>{" "}
               </span>
             );
