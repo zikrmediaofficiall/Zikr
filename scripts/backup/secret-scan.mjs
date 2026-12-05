@@ -15,11 +15,32 @@ const root = process.cwd();
 const historyArg = process.argv.indexOf("--history");
 const history = historyArg > -1 ? Number(process.argv[historyArg + 1] ?? 200) : 200;
 
+const JWT_RE = /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g;
+
+// An anon key is shipped to the browser by design, so only a service-role JWT
+// is a leak. Decode the payload and look at the role claim.
+function jwtRole(token) {
+  try {
+    const body = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = JSON.parse(Buffer.from(body, "base64").toString("utf8"));
+    return typeof json.role === "string" ? json.role : null;
+  } catch {
+    return null;
+  }
+}
+
+function hasServiceRoleJwt(text) {
+  for (const match of text.matchAll(JWT_RE)) {
+    if (jwtRole(match[0]) === "service_role") return true;
+  }
+  return false;
+}
+
 const PATTERNS = [
   { name: "github token", re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
   { name: "github fine-grained", re: /\bgithub_pat_[A-Za-z0-9_]{30,}\b/ },
   { name: "supabase secret key", re: /\bsb_secret_[A-Za-z0-9_-]{20,}\b/ },
-  { name: "supabase service jwt", re: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/ },
+  { name: "supabase service-role jwt", test: hasServiceRoleJwt },
   { name: "openai key", re: /\bsk-[A-Za-z0-9]{20,}\b/ },
   { name: "google api key", re: /\bAIza[0-9A-Za-z_-]{30,}\b/ },
   { name: "aws key", re: /\bAKIA[0-9A-Z]{16}\b/ },
@@ -60,7 +81,7 @@ async function walk(dir) {
       continue;
     }
     for (const pattern of PATTERNS) {
-      if (pattern.re.test(text)) hits.push({ where: rel, pattern: pattern.name });
+      if (pattern.test ? pattern.test(text) : pattern.re.test(text)) hits.push({ where: rel, pattern: pattern.name });
     }
   }
 }
@@ -75,7 +96,7 @@ try {
   for (const sha of commits) {
     const diff = execFileSync("git", ["-C", root, "show", "--format=", "--no-color", sha], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
     for (const pattern of PATTERNS) {
-      if (pattern.re.test(diff)) hits.push({ where: `commit ${sha.slice(0, 8)}`, pattern: pattern.name });
+      if (pattern.test ? pattern.test(diff) : pattern.re.test(diff)) hits.push({ where: `commit ${sha.slice(0, 8)}`, pattern: pattern.name });
     }
   }
 } catch (error) {
