@@ -49,7 +49,10 @@ assert.match(quranPage, /en\.pickthall/, "English Quran must identify its transl
 assert.match(quranPage, /translationAvailable/, "missing English translations must not render as empty text");
 // The surah reader is retired: reading lives on the Mushaf page, so the old route
 // must permanently redirect to the page that starts that surah.
-assert.match(surahPage, /permanentRedirect\(`\/mushaf\/\$\{row\.page\}`\)/, "retired surah pages must permanently redirect to the Mushaf page");
+// The redirect keeps the reader in the language the URL was opened in, so the
+// target carries the /en prefix on the English tree.
+assert.match(surahPage, /const prefix = locale === "en" \? "\/en" : "";/, "the surah redirect must keep the /en prefix on the English tree");
+assert.match(surahPage, /permanentRedirect\(`\$\{prefix\}\/mushaf\/\$\{row\.page\}`\)/, "retired surah pages must permanently redirect to the Mushaf page in the same language");
 assert.match(surahPage, /readMushafIndex\(\)/, "the redirect must resolve the surah start page from the bundled Mushaf index");
 assert.doesNotMatch(surahPage, /getSurahFromDb/, "the retired surah page must not read Quran text from the database");
 assert.match(quranService, /translationAvailable: Boolean\(ayah\.text_en\?\.trim\(\)\)/, "Quran data mapping must expose translation availability");

@@ -7,7 +7,9 @@ import { PRODUCTION_URL } from "../../src/lib/site";
 
 const productionOrigin = new URL(PRODUCTION_URL).origin;
 
-assert.equal(productionOrigin, "https://zikrmediaofficial.vercel.app");
+// The production origin is env-driven (PRODUCTION_URL); pinning the retired
+// vercel.app host here made the gate fail on every deploy after the move.
+assert.equal(productionOrigin, new URL(process.env.PRODUCTION_URL ?? "https://zikr.mediaofficial.workers.dev").origin);
 assert.equal(
   getServiceWorkerScriptUrl({
     isNative: true,

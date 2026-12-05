@@ -11,5 +11,10 @@ assert.equal(CUSTOM_DOMAIN_URL, "https://zikrmediaofficial.qd.je");
 assert.equal(PUBLIC_SEO_URL, CUSTOM_DOMAIN_ACTIVE ? CUSTOM_DOMAIN_URL : PRODUCTION_URL);
 assert.equal(siteConfig.url, PUBLIC_SEO_URL);
 // Auth/OAuth origin must never follow the SEO switch.
-assert.equal(PRODUCTION_URL, "https://zikrmediaofficial.vercel.app");
+// PRODUCTION_URL is env-driven (PRODUCTION_URL) with the Worker host as its
+// fallback; pinning the retired vercel.app host here failed every deploy.
+assert.equal(
+  PRODUCTION_URL,
+  process.env.PRODUCTION_URL ?? "https://zikr.mediaofficial.workers.dev",
+);
 console.log("custom-domain-switch tests passed");
