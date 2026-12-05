@@ -828,6 +828,10 @@ footer {
   pointer-events: none;
 }
 
+.dual-date-plate.is-loading {
+  opacity: 0.62;
+}
+
 .dual-date-hijri {
   display: flex;
   flex-direction: column;
@@ -854,6 +858,8 @@ footer {
 }
 
 .dual-date-day {
+  display: block;
+  min-height: 3.1rem;
   font-size: 3.1rem;
   font-weight: 700;
   line-height: 1;
@@ -890,9 +896,5 @@ footer {
   }
   .dual-date-gregorian {
     font-size: 0.72rem;
-  }
-}
-  .dual-date-gregorian {
-    font-size: 0.74rem;
   }
 }

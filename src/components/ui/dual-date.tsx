@@ -68,14 +68,14 @@ export function DualDate({
 
   return (
     <figure
-      className={`dual-date-plate ${className}`.trim()}
+      className={`dual-date-plate${today ? "" : " is-loading"} ${className}`.trim()}
       dir={arabic ? 'rtl' : 'ltr'}
       aria-label={arabic ? 'تاريخ اليوم بالتقويمين' : "Today's date in both calendars"}
     >
       <figcaption className="dual-date-hijri">
         <span className="dual-date-month">{today ? today.month : arabic ? 'التاريخ الهجري' : 'Hijri date'}</span>
         <time className="dual-date-body" dateTime={today?.iso}>
-          <span className="dual-date-day">{today ? today.day : '—'}</span>
+          <span className="dual-date-day">{today ? today.day : '\u00a0'}</span>
           <span className="dual-date-year">
             {today ? `${today.year}${arabic ? ' هـ' : ' AH'}` : arabic ? 'هجري' : 'Hijri'}
           </span>
