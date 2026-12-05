@@ -887,6 +887,25 @@ footer {
   white-space: nowrap;
 }
 
+@media (min-width: 640px) {
+  .dual-date-plate {
+    padding: 1.15rem 1.95rem 1.1rem;
+  }
+  .dual-date-month {
+    font-size: 1.14rem;
+  }
+  .dual-date-day {
+    min-height: 3.6rem;
+    font-size: 3.6rem;
+  }
+  .dual-date-year {
+    font-size: 0.95rem;
+  }
+  .dual-date-gregorian {
+    font-size: 0.85rem;
+  }
+}
+
 @media (max-width: 380px) {
   .dual-date-plate {
     padding-inline: 1.15rem;
