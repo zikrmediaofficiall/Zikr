@@ -13,6 +13,7 @@ import {
 } from "@/features/companions/services/companions";
 import { pageMetadata } from "@/lib/site";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
+import { getRequestLocale } from "@/lib/i18n/server";
 
 // Prerendered at build from the published companion list (generateStaticParams
 // below); a slug that is not published yet still renders on demand.
@@ -57,6 +58,8 @@ export default async function CompanionDetailPage({
 
   const references = getContentReferences(companion.metadata);
 
+  const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
   const facts = [
     companion.birth_place_ar ? `مكان الميلاد: ${companion.birth_place_ar}` : null,
     companion.death_year ? `سنة الوفاة: ${companion.death_year}` : null,
@@ -67,8 +70,9 @@ export default async function CompanionDetailPage({
       sectionHref="/companions"
       sectionLabel="الصحابة"
       groupId="know"
-      title={companion.name_ar}
-      subtitle={companion.title_ar ?? companion.name_en ?? null}
+      isEnglish={isEnglish}
+      title={isEnglish ? companion.name_en ?? companion.name_ar : companion.name_ar}
+      subtitle={isEnglish ? companion.name_ar : companion.title_ar ?? null}
       facts={facts}
     >
       <div className="space-y-8">

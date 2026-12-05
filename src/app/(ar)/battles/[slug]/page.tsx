@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
+import { getRequestLocale } from "@/lib/i18n/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -66,6 +67,8 @@ export default async function BattleDetailPage({
   if (!result) notFound();
 
   const { battle, events } = result;
+  const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
 
   const facts = [battle.date_hijri, battle.date_gregorian, battle.location_ar].filter(
     (fact): fact is string => Boolean(fact),
@@ -74,10 +77,11 @@ export default async function BattleDetailPage({
   return (
     <DetailShell
       sectionHref="/battles"
-      sectionLabel="الغزوات"
+      sectionLabel={isEnglish ? "Battles" : "الغزوات"}
       groupId="know"
-      title={battle.name_ar}
-      subtitle={battle.name_en ?? null}
+      isEnglish={isEnglish}
+      title={isEnglish ? battle.name_en ?? battle.name_ar : battle.name_ar}
+      subtitle={isEnglish ? battle.name_ar : null}
       facts={facts}
     >
       <div className="space-y-8">

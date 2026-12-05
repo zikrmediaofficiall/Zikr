@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { pageMetadata } from "@/lib/site";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
+import { getRequestLocale } from "@/lib/i18n/server";
 import {
   getConquestBySlug,
   getConquests,
@@ -58,6 +59,8 @@ export default async function ConquestDetailPage({
   if (!result) notFound();
 
   const { conquest, events } = result;
+  const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
 
   const facts = [conquest.date_hijri, conquest.date_gregorian, conquest.location_ar].filter(
     (fact): fact is string => Boolean(fact),
@@ -68,8 +71,9 @@ export default async function ConquestDetailPage({
       sectionHref="/conquests"
       sectionLabel="الفتوحات"
       groupId="know"
-      title={conquest.name_ar}
-      subtitle={conquest.name_en ?? null}
+      isEnglish={isEnglish}
+      title={isEnglish ? conquest.name_en ?? conquest.name_ar : conquest.name_ar}
+      subtitle={isEnglish ? conquest.name_ar : null}
       facts={facts}
     >
       <div className="space-y-8">
@@ -115,32 +119,32 @@ export default async function ConquestDetailPage({
             {conquest.leader_ar && (
               <div className="rounded-lg border border-brand-gold/20 bg-brand-gold/5 p-4 sm:col-span-2">
                 <p className="text-xs font-semibold uppercase text-brand-gold">
-                  القائد
+                  {isEnglish ? "Commander" : "القائد"}
                 </p>
                 <p className="mt-2 text-lg font-semibold text-brand-emeraldDeep">
                   {conquest.leader_ar}
                 </p>
-                {conquest.leader_en && (
+                {isEnglish && conquest.leader_en ? (
                   <p className="mt-1 text-sm text-brand-emeraldDeep/65" dir="ltr">
                     {conquest.leader_en}
                   </p>
-                )}
+                ) : null}
               </div>
             )}
 
             {conquest.location_ar && (
               <div className="rounded-lg border border-brand-gold/20 bg-brand-gold/5 p-4 sm:col-span-2">
                 <p className="text-xs font-semibold uppercase text-brand-gold">
-                  الموقع
+                  {isEnglish ? "Location" : "الموقع"}
                 </p>
                 <p className="mt-2 text-lg font-semibold text-brand-emeraldDeep">
                   {conquest.location_ar}
                 </p>
-                {conquest.location_en && (
+                {isEnglish && conquest.location_en ? (
                   <p className="mt-1 text-sm text-brand-emeraldDeep/65" dir="ltr">
                     {conquest.location_en}
                   </p>
-                )}
+                ) : null}
               </div>
             )}
           </div>
@@ -163,7 +167,7 @@ export default async function ConquestDetailPage({
             </div>
 
             {events.map((event, index) => (
-              <DetailCard className="space-y-4">
+              <DetailCard key={`${conquest.slug}-event-${index}`} className="space-y-4">
                 <div className="flex items-start gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-gold/15 text-sm font-bold text-brand-gold">
                     {index + 1}
