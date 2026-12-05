@@ -14,7 +14,11 @@ assert.match(helper, /cache: "no-store"/);
 assert.match(helper, /return "unknown"/);
 assert.match(helper, /CACHE_TTL_MS/);
 assert.match(helper, /UNKNOWN_CACHE_TTL_MS/);
-assert.match(helper, /inFlightLookups/);
+// The Worker leaks a module-scope in-flight promise across requests (500
+// "promise was created by a request that has since ended"), so the helper must
+// cache resolved values only and never hold a pending lookup.
+assert.doesNotMatch(helper, /inFlightLookups/);
+assert.doesNotMatch(helper, /new Map<string, Promise/);
 assert.match(helper, /export async function getDatabasePublicationStates/);
 assert.match(helper, /BATCH_LOOKUP_SIZE/);
 assert.match(helper, /select=slug,published/);
