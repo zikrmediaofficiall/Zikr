@@ -407,6 +407,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
             ref={menuButtonRef}
             onClick={() => setOpen(true)}
             aria-expanded={open}
+            aria-label={isEnglish ? "Open the menu" : "فتح القائمة"}
             aria-haspopup="dialog"
             aria-controls="mobile-navigation-dialog"
             className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10px] font-semibold text-brand-cream/65 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold"
