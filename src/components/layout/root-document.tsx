@@ -168,7 +168,7 @@ export async function RootDocument({
       suppressHydrationWarning={true}
     >
       <head>
-        <meta name="theme-color" content="#061322" />
+        <meta name="theme-color" content="#072E2A" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta
