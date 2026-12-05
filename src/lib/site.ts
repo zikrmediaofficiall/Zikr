@@ -21,7 +21,7 @@ export const PRODUCTION_URL =
  * To move SEO to the custom domain: confirm it resolves over HTTPS and serves
  * this app, then set CUSTOM_DOMAIN_ACTIVE to true in one small PR.
  */
-export const CUSTOM_DOMAIN_URL = "https://zikrmediaofficial.qd.je";
+export const CUSTOM_DOMAIN_URL = "https://zikrmediaofficial.dpdns.org";
 export const CUSTOM_DOMAIN_ACTIVE = false;
 export const PUBLIC_SEO_URL: string = CUSTOM_DOMAIN_ACTIVE ? CUSTOM_DOMAIN_URL : PRODUCTION_URL;
 

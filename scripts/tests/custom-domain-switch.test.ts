@@ -7,7 +7,7 @@ import {
   siteConfig,
 } from "../../src/lib/site";
 
-assert.equal(CUSTOM_DOMAIN_URL, "https://zikrmediaofficial.qd.je");
+assert.equal(CUSTOM_DOMAIN_URL, "https://zikrmediaofficial.dpdns.org");
 assert.equal(PUBLIC_SEO_URL, CUSTOM_DOMAIN_ACTIVE ? CUSTOM_DOMAIN_URL : PRODUCTION_URL);
 assert.equal(siteConfig.url, PUBLIC_SEO_URL);
 // Auth/OAuth origin must never follow the SEO switch.
