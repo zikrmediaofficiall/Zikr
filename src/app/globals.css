@@ -798,3 +798,34 @@ footer {
 #main-content input[type="search"]::-webkit-search-cancel-button {
   filter: none;
 }
+
+/* Today in both calendars, on the hero. */
+.dual-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  letter-spacing: 0;
+}
+
+.dual-date time {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.dual-date-sep {
+  opacity: 0.5;
+}
+
+.dual-date-hijri {
+  color: var(--gold-strong, #8a6828);
+}
+
+.dual-date-hijri-label {
+  font-size: 0.8em;
+  opacity: 0.75;
+}

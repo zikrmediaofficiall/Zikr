@@ -11,6 +11,7 @@ import { CARD_TONE_CLASSES, ICON_TONE_CLASSES, toneForGroup } from '@/lib/naviga
 import { resolveIcon as resolveCatalogIcon } from '@/components/ui/icon-registry';
 import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
+import { DualDate } from '@/components/ui/dual-date';
 
 import { withTimeout } from "@/lib/with-timeout";
 export const metadata: import("next").Metadata = { alternates: { canonical: "/" } };
@@ -203,6 +204,7 @@ export default async function HomePage() {
             >
               {homeBody}
             </p>
+            <DualDate locale={isEnglish ? 'en' : 'ar'} className="mt-4 text-sm font-medium text-brand-cream/60" />
             <form action="/search" method="get" role="search" className="mx-auto mt-7 w-full min-w-0 max-w-3xl" dir={dir}>
               <label htmlFor="home-search" className="sr-only">
                 {isEnglish ? 'Search ZIKR' : 'البحث في ذِكر'}
