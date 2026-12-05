@@ -29,14 +29,15 @@ const links: NavLink[] = [
   { href: "/sections", label: "كل الأقسام", labelEn: "All sections", icon: "Grid3X3" },
 ];
 
-export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {}, inApp = false, locale = "ar", authUser = null }: { inApp?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; locale?: "ar" | "en"; authUser?: { id: string; email: string | null } | null }) {
+export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {}, inApp = false, locale = "ar", authUser }: { inApp?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; locale?: "ar" | "en"; authUser?: { id: string; email: string | null } | null }) {
   const isEnglish = locale === "en";
   const hidden = new Set(hiddenHrefs);
   const orderIndex = new Map(sectionOrder.map((key, index) => [key, index]));
   const visibleLinks = links.filter((link) => !hidden.has(link.href)).map((link) => ({ ...link, label: labelOverrides[link.href]?.ar ?? link.label, labelEn: labelOverrides[link.href]?.en ?? link.labelEn })).sort((a, b) => (orderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (orderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER));
-  // Auth state comes from the session cookie on the server (local decode, no Auth
-  // round trip), so the header and the drawer render the real account state on the
-  // first render. The client still syncs afterwards for sign-out and token refresh.
+  // The shell is static (no cookie read), so the account state is not known at
+  // render time: undefined means "still unknown" and the auth controls show a
+  // skeleton until AuthNavActions resolves the session in the browser. Showing
+  // "sign in" for an unknown state would flash the wrong label at signed-in users.
   const user = authUser;
   const isAdmin = false;
 
@@ -84,7 +85,7 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
           >
             <Settings className="h-5 w-5" aria-hidden="true" />
           </Link>
-          <MobileNav isAuthenticated={Boolean(user)} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} labelOverrides={labelOverrides} inApp={inApp} />
+          <MobileNav isAuthenticated={user === undefined ? undefined : Boolean(user)} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} labelOverrides={labelOverrides} inApp={inApp} />
           <AuthNavActions initialUser={user} initialIsAdmin={isAdmin} />
         </div>
       </Container>

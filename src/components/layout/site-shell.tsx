@@ -9,7 +9,6 @@ import { ShellFrame } from './shell-frame';
 import { SITE_EXPERIENCE_KEY, parseSiteExperience } from '@/lib/omnis/site-experience';
 import { getSiteSetting, getSectionVisibility, getSectionDisplayOrder } from '@/features/site-content/services/site-content';
 import { SITE_CATALOG, getCatalogItemKey } from '@/lib/navigation/catalog';
-import { getNavSessionUser } from '@/lib/supabase/server';
 
 const InstallPrompt = dynamic(
   () => import('./install-prompt').then((module) => module.InstallPrompt),
@@ -34,12 +33,14 @@ export async function SiteShell({
   locale?: Locale;
 }) {
   const initialLocale: Locale = locale ?? DEFAULT_LOCALE;
-  const [socialSettings, sectionVisibility, sectionOrder, experienceSetting, navUser] = await Promise.all([
+  // Nothing here reads cookies or headers: the shell must stay static so every
+  // page under it can be prerendered and served from the asset cache. The
+  // account state is resolved in the browser by AuthNavActions instead.
+  const [socialSettings, sectionVisibility, sectionOrder, experienceSetting] = await Promise.all([
     getSiteSetting('social'),
     getSectionVisibility(),
     getSectionDisplayOrder(),
     getSiteSetting(SITE_EXPERIENCE_KEY),
-    getNavSessionUser(),
   ]);
   const labelOverrides = parseSiteExperience(experienceSetting).labels;
   const hiddenHrefs = SITE_CATALOG.flatMap((group) => group.items)
@@ -55,7 +56,7 @@ export async function SiteShell({
         >
           {initialLocale === 'ar' ? 'تخطي إلى المحتوى' : 'Skip to content'}
         </a>
-        <Navbar locale={initialLocale} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} labelOverrides={labelOverrides} authUser={navUser} />
+        <Navbar locale={initialLocale} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} labelOverrides={labelOverrides} />
         <main id="main-content" tabIndex={-1}>
           {children}
           <EditorialBlocks locale={initialLocale} />

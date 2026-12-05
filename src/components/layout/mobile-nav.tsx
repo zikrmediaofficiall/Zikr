@@ -167,7 +167,9 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
 
   // Opening the menu must never wait for a Supabase session request. Auth actions
   // are handled by the dedicated auth controls; this navigation remains instant.
-  const showAuthenticated = isAuthenticated;
+  // undefined = the shell did not read the session; the browser is still resolving it.
+  const showAuthenticated = isAuthenticated === true;
+  const authUnknown = isAuthenticated === undefined;
   const isNavigationExcluded =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/auth") ||
@@ -254,7 +256,9 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
                 <Icons.ChevronLeft className={["h-4 w-4 shrink-0", dir === "rtl" ? "rotate-180" : ""].join(" ")} aria-hidden="true" />
               </Link>
               <div className="mb-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-3">
-                {showAuthenticated ? (
+                {authUnknown ? (
+                  <div aria-hidden="true" className="h-10 animate-pulse rounded-lg bg-brand-gold/10" />
+                ) : showAuthenticated ? (
                   <div className="flex items-center gap-2">
                     <Icons.UserCircle2 className="h-5 w-5 text-brand-gold" aria-hidden="true" />
                     <Link href="/profile" onClick={() => setOpen(false)} className="min-h-10 flex-1 content-center text-sm font-semibold text-brand-gold">

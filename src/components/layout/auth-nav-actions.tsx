@@ -11,13 +11,14 @@ import { useLanguage } from './language-provider';
 type NavUser = { id: string; email: string | null };
 
 type AuthNavActionsProps = {
-  initialUser: NavUser | null;
+  /** undefined = the server did not read the session (the shell is static); the browser resolves it. */
+  initialUser: NavUser | null | undefined;
   initialIsAdmin: boolean;
 };
 
 export function AuthNavActions({ initialUser, initialIsAdmin }: AuthNavActionsProps) {
   const { isEnglish } = useLanguage();
-  const [user, setUser] = useState<NavUser | null>(initialUser);
+  const [user, setUser] = useState<NavUser | null | undefined>(initialUser);
   const [isAdmin, setIsAdmin] = useState(initialIsAdmin);
 
   useEffect(() => {
@@ -26,7 +27,10 @@ export function AuthNavActions({ initialUser, initialIsAdmin }: AuthNavActionsPr
 
     // Never replace a valid server-rendered session with a false logout when
     // the browser bundle temporarily cannot access its auth state.
-    if (!supabaseUrl || !supabaseAnonKey) return;
+    if (!supabaseUrl || !supabaseAnonKey) {
+      setUser(null);
+      return;
+    }
 
     const supabase = createClient();
     let disposed = false;
@@ -101,6 +105,17 @@ export function AuthNavActions({ initialUser, initialIsAdmin }: AuthNavActionsPr
       document.removeEventListener('visibilitychange', handleResume);
     };
   }, []);
+
+  if (user === undefined) {
+    // Unknown state: hold the slot instead of showing a "sign in" label that
+    // would be wrong for a signed-in visitor.
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block h-9 w-20 animate-pulse rounded-md bg-brand-gold/10"
+      />
+    );
+  }
 
   if (!user) {
     return (
