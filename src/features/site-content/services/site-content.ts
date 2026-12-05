@@ -5,6 +5,7 @@ import type { Competition } from '@/features/competitions/types';
 import { FALLBACK_COMPETITIONS } from '@/features/competitions/data/fallback';
 import { CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
 
+import { withTimeout } from "@/lib/with-timeout";
 export type SiteSettingValue = {
   title?: string | null;
   body?: string | null;
@@ -88,10 +89,7 @@ export async function getSiteSetting(key: string): Promise<SiteSettingValue | nu
           next: { revalidate, tags: [`site-setting:${key}`] },
         },
       );
-    const rows = await Promise.race([
-      request,
-      new Promise<Array<{ value?: unknown }>>((resolve) => setTimeout(() => resolve([]), 4000)),
-    ]);
+    const rows = await withTimeout(request, [], 4000);
     return (rows?.[0]?.value as SiteSettingValue) ?? null;
   } catch {
     return null;
