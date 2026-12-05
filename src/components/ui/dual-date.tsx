@@ -14,17 +14,22 @@ import { useEffect, useState } from 'react';
  * recognise for Islamic dates; the Gregorian side follows the reader's locale.
  */
 function format(locale: 'ar' | 'en', date: Date) {
+  // Arabic-Indic digits are asked for explicitly: the default numbering system
+  // of 'ar-EG' varies with the ICU build, and the two dates sat next to each
+  // other in different digits on the live page.
   const gregorian = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    ...(locale === 'ar' ? { numberingSystem: 'arab' } : {}),
   }).format(date);
 
   const hijri = new Intl.DateTimeFormat(`${locale === 'ar' ? 'ar' : 'en'}-SA-u-ca-islamic-umalqura`, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    ...(locale === 'ar' ? { numberingSystem: 'arab' } : {}),
   }).format(date);
 
   return { gregorian, hijri };
