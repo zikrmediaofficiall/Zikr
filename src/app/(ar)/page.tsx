@@ -7,6 +7,7 @@ import { getArticles } from '@/features/articles/services/articles';
 import { FeaturedVideos } from '@/features/home/components/featured-videos';
 import { HomeInteractive } from '@/features/home/components/home-interactive';
 import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
+import { CARD_TONE_CLASSES, ICON_TONE_CLASSES, toneForGroup } from '@/lib/navigation/tone';
 import { resolveIcon as resolveCatalogIcon } from '@/components/ui/icon-registry';
 import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
@@ -380,14 +381,14 @@ export default async function HomePage() {
               {visibleGroups.map(group => (
                 <article
                   key={group.id}
-                  className="rounded-3xl border border-brand-gold/14 bg-brand-emerald/18 p-5 shadow-[0_18px_60px_rgba(0,0,0,0.14)] sm:p-6"
+                  className={"rounded-3xl border p-5 shadow-[0_18px_60px_rgba(0,0,0,0.14)] transition duration-200 hover:-translate-y-0.5 sm:p-6 " + CARD_TONE_CLASSES[toneForGroup(group.id)]}
                   dir={dir}
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       {(() => {
                         const GroupIcon = resolveIcon(group.icon);
-                        return <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold" aria-hidden="true"><GroupIcon className="h-6 w-6" /></span>;
+                        return <span className={"inline-flex h-11 w-11 items-center justify-center rounded-xl border " + ICON_TONE_CLASSES[toneForGroup(group.id)]} aria-hidden="true"><GroupIcon className="h-6 w-6" /></span>;
                       })()}
                       <h3 className="mt-3 text-xl font-bold text-brand-gold">
                         {isEnglish ? group.en : group.ar}
@@ -396,12 +397,17 @@ export default async function HomePage() {
                         {isEnglish ? group.descriptionEn : group.descriptionAr}
                       </p>
                     </div>
-                    <Link
-                      href={'/sections#' + group.id}
-                      className="shrink-0 rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold/70 hover:border-brand-gold/40 hover:text-brand-gold"
-                    >
-                      {isEnglish ? 'Explore' : 'استكشف'}
-                    </Link>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      <span className="rounded-full border border-brand-cream/10 px-2.5 py-1 text-[11px] text-brand-cream/55">
+                        {group.items.length} {isEnglish ? 'paths' : 'مسارات'}
+                      </span>
+                      <Link
+                        href={'/sections#' + group.id}
+                        className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold/70 hover:border-brand-gold/40 hover:text-brand-gold"
+                      >
+                        {isEnglish ? 'Explore' : 'استكشف'}
+                      </Link>
+                    </div>
                   </div>
                   <div className="mt-5 grid gap-2 sm:grid-cols-3">
                     {group.items.slice(0, 3).map(item => (

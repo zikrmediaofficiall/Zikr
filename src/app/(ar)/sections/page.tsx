@@ -3,6 +3,7 @@ import { Container } from "@/components/ui/container";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
+import { CARD_TONE_CLASSES as toneClasses, ICON_TONE_CLASSES, toneForGroup } from "@/lib/navigation/tone";
 import { getSectionVisibility, getSectionDisplayOrder } from "@/features/site-content/services/site-content";
 import { getRequestLocale } from "@/lib/i18n/server";
 
@@ -15,17 +16,6 @@ function firstParam(value: string | string[] | undefined): string {
 function resolveIcon(name: string): LucideIcon {
   return resolveCatalogIcon(name);
 }
-
-const toneClasses: Record<string, string> = {
-  quran: "border-emerald-400/20 bg-emerald-950/30 hover:border-emerald-300/45",
-  sunnah: "border-violet-300/20 bg-violet-950/20 hover:border-violet-200/45",
-  worship: "border-sky-300/20 bg-sky-950/20 hover:border-sky-200/45",
-  history: "border-amber-300/20 bg-amber-950/20 hover:border-amber-200/45",
-  media: "border-rose-300/20 bg-rose-950/20 hover:border-rose-200/45",
-  kids: "border-cyan-300/20 bg-cyan-950/20 hover:border-cyan-200/45",
-  tools: "border-slate-300/20 bg-slate-900/30 hover:border-slate-200/45",
-  learning: "border-teal-300/20 bg-teal-950/20 hover:border-teal-200/45",
-};
 
 export const metadata = {
   title: "دليل أقسام ذِكر | ZIKR",
@@ -151,7 +141,9 @@ export default async function SectionsPage({
                 <div className="mb-5 flex items-end justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2 text-brand-gold">
-                      <GroupIcon className="h-5 w-5" aria-hidden="true" />
+                      <span className={"inline-flex h-9 w-9 items-center justify-center rounded-xl border " + ICON_TONE_CLASSES[toneForGroup(group.id)]}>
+                        <GroupIcon className="h-5 w-5" aria-hidden="true" />
+                      </span>
                       <span className="text-xs font-semibold tracking-[0.18em] text-brand-gold/60">{group.en}</span>
                     </div>
                     <h2 id={group.id + "-heading"} className="mt-2 text-2xl font-bold text-brand-gold">
@@ -175,7 +167,7 @@ export default async function SectionsPage({
                         className={"group rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5 " + (toneClasses[item.tone] ?? toneClasses.tools)}
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black/15 text-brand-gold">
+                          <span className={"inline-flex h-10 w-10 items-center justify-center rounded-xl border " + (ICON_TONE_CLASSES[item.tone] ?? ICON_TONE_CLASSES.tools)}>
                             <ItemIcon className="h-5 w-5" aria-hidden="true" />
                           </span>
                           <ChevronLeft className="mt-1 h-4 w-4 text-brand-cream/35 transition-transform group-hover:-translate-x-1 group-hover:text-brand-gold" aria-hidden="true" />
