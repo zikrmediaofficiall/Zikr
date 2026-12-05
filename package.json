@@ -168,6 +168,7 @@
   "devDependencies": {
     "@capacitor/cli": "7.4.3",
     "@electric-sql/pglite": "^0.5.16",
+    "@netlify/plugin-nextjs": "5.14.6",
     "@opennextjs/cloudflare": "1.20.20",
     "@tailwindcss/postcss": "^4.3.3",
     "@tailwindcss/typography": "^0.5.15",
