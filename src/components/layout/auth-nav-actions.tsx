@@ -1,21 +1,23 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { LogOut, User as UserIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { logoutAction } from '@/app/(ar)/auth/actions';
 import { createClient } from '@/lib/supabase/client';
 import { useLanguage } from './language-provider';
 
+type NavUser = { id: string; email: string | null };
+
 type AuthNavActionsProps = {
-  initialUser: User | null;
+  initialUser: NavUser | null;
   initialIsAdmin: boolean;
 };
 
 export function AuthNavActions({ initialUser, initialIsAdmin }: AuthNavActionsProps) {
   const { isEnglish } = useLanguage();
-  const [user, setUser] = useState<User | null>(initialUser);
+  const [user, setUser] = useState<NavUser | null>(initialUser);
   const [isAdmin, setIsAdmin] = useState(initialIsAdmin);
 
   useEffect(() => {
@@ -43,7 +45,7 @@ export function AuthNavActions({ initialUser, initialIsAdmin }: AuthNavActionsPr
 
         const sessionUser = session?.user ?? null;
         if (sessionUser) {
-          if (!disposed) setUser(sessionUser);
+          if (!disposed) setUser({ id: sessionUser.id, email: sessionUser.email ?? null });
           const { data: profile } = await supabase
             .from('profiles')
             .select('role')
@@ -86,7 +88,7 @@ export function AuthNavActions({ initialUser, initialIsAdmin }: AuthNavActionsPr
       }
 
       if (session?.user) {
-        setUser(session.user);
+        setUser({ id: session.user.id, email: session.user.email ?? null });
         void syncUser();
       }
     });

@@ -29,14 +29,15 @@ const links: NavLink[] = [
   { href: "/sections", label: "كل الأقسام", labelEn: "All sections", icon: "Grid3X3" },
 ];
 
-export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {}, inApp = false, locale = "ar" }: { inApp?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; locale?: "ar" | "en" }) {
+export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {}, inApp = false, locale = "ar", authUser = null }: { inApp?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; locale?: "ar" | "en"; authUser?: { id: string; email: string | null } | null }) {
   const isEnglish = locale === "en";
   const hidden = new Set(hiddenHrefs);
   const orderIndex = new Map(sectionOrder.map((key, index) => [key, index]));
   const visibleLinks = links.filter((link) => !hidden.has(link.href)).map((link) => ({ ...link, label: labelOverrides[link.href]?.ar ?? link.label, labelEn: labelOverrides[link.href]?.en ?? link.labelEn })).sort((a, b) => (orderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (orderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER));
-  // Auth state resolves in the browser so the shell renders the same for everyone.
-  // A server-side lookup here would force every route to render dynamically.
-  const user = null;
+  // Auth state comes from the session cookie on the server (local decode, no Auth
+  // round trip), so the header and the drawer render the real account state on the
+  // first render. The client still syncs afterwards for sign-out and token refresh.
+  const user = authUser;
   const isAdmin = false;
 
   return (
