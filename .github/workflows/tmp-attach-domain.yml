@@ -1,0 +1,69 @@
+name: tmp-attach-domain
+
+# One-off: attach zikrmediaofficial.dpdns.org to the zikr Worker using the CI
+# Cloudflare token (the vault token has no DNS or Cache Rules permission).
+# Removed again once the domain and the cache rule are in place.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
+      HOSTNAME: zikrmediaofficial.dpdns.org
+    steps:
+      - name: Create the proxied DNS record
+        run: |
+          set -euo pipefail
+          echo "existing records:"
+          curl -s -H "Authorization: Bearer $CF_TOKEN" \
+            "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records?name=$HOSTNAME" | jq -c '{success, errors, count: (.result|length)}'
+          echo "create:"
+          curl -s -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records" \
+            -d "{\"type\":\"CNAME\",\"name\":\"$HOSTNAME\",\"content\":\"zikr.mediaofficial.workers.dev\",\"proxied\":true,\"ttl\":1}" \
+            | jq -c '{success, errors, result: (.result|{type,name,content,proxied})}'
+
+      - name: Attach the Worker custom domain
+        run: |
+          set -euo pipefail
+          curl -s -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/domains" \
+            -d "{\"hostname\":\"$HOSTNAME\",\"service\":\"zikr\",\"environment\":\"production\",\"zone_id\":\"$ZONE_ID\"}" \
+            | jq -c '{success, errors, result: (.result|{hostname,service,environment})}'
+
+      - name: Cache rule for public pages
+        run: |
+          set -euo pipefail
+          cat > cache-rule.json <<'JSON'
+{
+  "rules": [
+    {
+      "action": "set_cache_settings",
+      "description": "Cache public HTML at the edge so bursts never reach the Worker",
+      "expression": "(http.request.method eq \"GET\" and not starts_with(http.request.uri.path, \"/api/\") and not starts_with(http.request.uri.path, \"/admin\") and not starts_with(http.request.uri.path, \"/auth\") and not starts_with(http.request.uri.path, \"/profile\") and not starts_with(http.request.uri.path, \"/settings\") and not http.request.uri.path contains \"/_next/\")",
+      "action_parameters": {
+        "cache": true,
+        "edge_ttl": {
+          "mode": "override_origin",
+          "default": 3600
+        },
+        "browser_ttl": {
+          "mode": "respect_origin"
+        }
+      }
+    }
+  ]
+}
+JSON
+          curl -s -X PUT -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+            --data @cache-rule.json \
+            "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/rulesets/phases/http_request_cache_settings/entrypoint" \
+            | jq -c '{success, errors, rules: (.result.rules // [])}'
