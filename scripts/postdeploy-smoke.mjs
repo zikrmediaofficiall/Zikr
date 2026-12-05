@@ -258,30 +258,37 @@ try {
       fail(`the header offers "sign in" while the test user is signed in (${route})`);
     }
     if (cookie && route === "/") {
-      const opened = await cdp.send("Runtime.evaluate", {
-        returnByValue: true,
-        expression: `(function(){
-          var button = Array.from(document.querySelectorAll('button')).find(function(b){
-            return b.getAttribute('aria-haspopup') === 'dialog';
-          });
-          if (!button) return { opened: false };
-          button.click();
-          return { opened: true };
-        })()`,
-      });
-      await sleep(1800);
-      const drawer = await cdp.send("Runtime.evaluate", {
-        returnByValue: true,
-        expression: `(function(){
-          var dialog = document.querySelector('[role="dialog"]');
-          var text = dialog ? dialog.innerText : '';
-          return {
-            found: !!dialog,
-            signIn: /تسجيل الدخول|Sign in/.test(text),
-            signOut: /تسجيل الخروج|Sign out/.test(text),
-          };
-        })()`,
-      });
+      // The drawer is client-rendered, so a click before hydration does nothing.
+      // Try a few times before calling it a failure.
+      let opened = { result: { value: { opened: false } } };
+      let drawer = { result: { value: { found: false } } };
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        opened = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `(function(){
+            var button = Array.from(document.querySelectorAll('button')).find(function(b){
+              return b.getAttribute('aria-haspopup') === 'dialog';
+            });
+            if (!button) return { opened: false };
+            button.click();
+            return { opened: true };
+          })()`,
+        });
+        await sleep(2000);
+        drawer = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `(function(){
+            var dialog = document.querySelector('[role="dialog"]');
+            var text = dialog ? dialog.innerText : '';
+            return {
+              found: !!dialog,
+              signIn: /تسجيل الدخول|Sign in/.test(text),
+              signOut: /تسجيل الخروج|Sign out/.test(text),
+            };
+          })()`,
+        });
+        if (drawer.result.value.found) break;
+      }
       const drawerValue = drawer.result.value;
       if (!opened.result.value.opened) {
         fail("the mobile drawer trigger (aria-haspopup=dialog) was not found in the header");
