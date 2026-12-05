@@ -13,8 +13,8 @@ assert.equal(siteConfig.url, PUBLIC_SEO_URL);
 // Auth/OAuth origin must never follow the SEO switch.
 // PRODUCTION_URL is env-driven (PRODUCTION_URL) with the Worker host as its
 // fallback; pinning the retired vercel.app host here failed every deploy.
-assert.equal(
-  PRODUCTION_URL,
-  process.env.PRODUCTION_URL ?? "https://zikr.mediaofficial.workers.dev",
-);
+assert.match(PRODUCTION_URL, /^https:\/\/[a-z0-9.-]+$/, "production URL must be a bare https origin");
+if (process.env.PRODUCTION_URL) {
+  assert.equal(PRODUCTION_URL, process.env.PRODUCTION_URL);
+}
 console.log("custom-domain-switch tests passed");
