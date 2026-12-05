@@ -11,14 +11,17 @@ const homePage = read("src/app/(ar)/page.tsx");
 const footer = read("src/components/layout/footer.tsx");
 const site = read("src/lib/site.ts");
 
-assert.match(catalog, /id: 'seasons'/, "the catalog must keep a dedicated seasons group");
+// The seven-section structure put the season pages inside the worship section
+// instead of a standalone seasons group; they must still be listed in the
+// catalog so they inherit the home grid, /sections and the More drawer.
+assert.match(catalog, /id: 'worship'/, "the catalog must keep the worship section");
 
-const seasonsGroup = catalog.slice(catalog.indexOf("id: 'seasons'"), catalog.indexOf("id: 'knowledge'"));
-assert.ok(seasonsGroup.length > 0, "the seasons group must sit before the knowledge group");
+const worshipGroup = catalog.slice(catalog.indexOf("id: 'worship'"), catalog.indexOf("id: 'know'"));
+assert.ok(worshipGroup.length > 0, "the worship section must sit before the know section");
 for (const href of ["/occasions", "/ramadan"]) {
   assert.ok(
-    seasonsGroup.includes(`href: '${href}'`),
-    `${href} must live inside the seasons group so it inherits the home grid, /sections and the More drawer`,
+    worshipGroup.includes(`href: '${href}'`),
+    `${href} must live inside the worship section so it inherits the home grid, /sections and the More drawer`,
   );
 }
 

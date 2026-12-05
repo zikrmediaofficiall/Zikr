@@ -31,13 +31,20 @@ assert.match(home, /social-heading/, "Home must provide an official social-chann
 assert.match(home, /safeSocialUrl/, "Homepage external social links must be HTTPS and host-validated");
 assert.match(home, /group\.items\s*\.filter/, "Home must only render enabled catalogue routes");
 assert.match(home, /group\.items\.slice\(0,\s*3\)/, "Home must keep each group preview compact and link to the full directory");
-assert.match(catalog, /id: 'community'/, "The canonical catalogue must include community and support routes");
+// The restructure replaced the old 9 groups with seven sections; about, contact and
+// faq now live in the footer rather than the catalogue.
+const sectionIds = [...catalog.matchAll(/^    id: '([a-z]+)',/gm)].map((m) => m[1]);
+assert.deepEqual(
+  sectionIds,
+  ['read', 'remember', 'worship', 'know', 'listen', 'kids', 'mine'],
+  'the catalogue must keep the seven sections in their approved order',
+);
 assert.match(sections, /getSectionVisibility/, "The section directory must honor administrator visibility");
 assert.match(sections, /getSectionDisplayOrder/, "The section directory must honor administrator ordering");
 assert.match(sections, /searchParams/, "The section directory must support URL-based search and filters");
 
-const historyGroup = catalog.slice(catalog.indexOf("id: 'history'"), catalog.indexOf("id: 'knowledge'"));
-assert.ok(historyGroup.indexOf("href: '/stories'") < historyGroup.indexOf("href: '/scholars'"),
-  "stories must appear before scholars in the Seerah and History group");
+const knowGroup = catalog.slice(catalog.indexOf("id: 'know'"), catalog.indexOf("id: 'listen'"));
+assert.ok(knowGroup.indexOf("href: '/stories'") < knowGroup.indexOf("href: '/scholars'"),
+  "stories must appear before scholars in the know section");
 
 console.log("Homepage section visibility and discovery contract passed.");
