@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
+import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { Container } from "@/components/ui/container";
-import { Card } from "@/components/ui/card";
 import { pageMetadata } from "@/lib/site";
 import {
   getBattleBySlug,
@@ -68,59 +67,28 @@ export default async function BattleDetailPage({
 
   const { battle, events } = result;
 
+  const facts = [battle.date_hijri, battle.date_gregorian, battle.location_ar].filter(
+    (fact): fact is string => Boolean(fact),
+  );
+
   return (
-    <main className="min-h-screen" dir="rtl">
-      <section className="bg-gradient-to-b from-[#1a0505] via-[#0A2A1E] to-[#071A13] py-16">
-        <Container className="max-w-4xl space-y-6">
-          <Link
-            href="/battles"
-            className="inline-flex items-center gap-2 text-sm text-brand-gold/60 transition-colors hover:text-brand-gold"
-          >
-            <span aria-hidden="true">←</span>
-            <span>العودة إلى الغزوات</span>
-          </Link>
-
-          <div className="space-y-3">
-            <h1 className="font-arabic text-5xl font-bold leading-tight text-brand-gold md:text-6xl">
-              {battle.name_ar}
-            </h1>
-
-            {battle.name_en && (
-              <p className="text-lg text-brand-cream/45" dir="ltr">
-                {battle.name_en}
-              </p>
-            )}
-
-            <div className="flex flex-wrap gap-2 text-sm text-brand-cream/60">
-              {battle.date_hijri && (
-                <span className="rounded-full border border-brand-gold/15 px-3 py-1">
-                  {battle.date_hijri}
-                </span>
-              )}
-              {battle.date_gregorian && (
-                <span className="rounded-full border border-brand-gold/15 px-3 py-1">
-                  {battle.date_gregorian}
-                </span>
-              )}
-              {battle.location_ar && (
-                <span className="rounded-full border border-brand-gold/15 px-3 py-1">
-                  {battle.location_ar}
-                </span>
-              )}
-            </div>
-          </div>
-
+    <DetailShell
+      sectionHref="/battles"
+      sectionLabel="الغزوات"
+      groupId="know"
+      title={battle.name_ar}
+      subtitle={battle.name_en ?? null}
+      facts={facts}
+    >
+      <div className="space-y-8">
           {battle.description_ar && (
-            <Card className="border-brand-gold/20 bg-black/20">
-              <p className="text-base leading-9 text-brand-cream/80">
+            <DetailCard>
+              <p className="text-base leading-9 text-brand-emeraldDeep/85">
                 {battle.description_ar}
               </p>
-            </Card>
+            </DetailCard>
           )}
-        </Container>
-      </section>
 
-      <Container className="max-w-4xl space-y-8 py-10">
         {events.length > 0 ? (
           <section className="space-y-5" aria-labelledby="battle-events">
             <div>
@@ -137,10 +105,7 @@ export default async function BattleDetailPage({
             </div>
 
             {events.map((event, index) => (
-              <Card
-                key={event.id}
-                className="space-y-4 border-brand-gold/10 bg-black/20"
-              >
+              <DetailCard key={event.id ?? index} className="space-y-4">
                 <div className="flex items-start gap-3">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-gold/20 bg-brand-gold/10 text-xs font-bold text-brand-gold">
                     {index + 1}
@@ -157,10 +122,10 @@ export default async function BattleDetailPage({
                   </div>
                 </div>
 
-                <p className="whitespace-pre-wrap pr-11 leading-9 text-brand-cream/80">
+                <p className="whitespace-pre-wrap pr-11 leading-9 text-brand-emeraldDeep/85">
                   {event.content_ar}
                 </p>
-              </Card>
+              </DetailCard>
             ))}
           </section>
         ) : (
@@ -168,7 +133,7 @@ export default async function BattleDetailPage({
             <h2 className="text-xl font-bold text-brand-gold">
               لا توجد محطات منشورة إضافية
             </h2>
-            <p className="mt-3 leading-8 text-brand-cream/60">
+            <p className="mt-3 leading-8 text-brand-emeraldDeep/65">
               تتوفر البيانات التعريفية فقط في الوقت الحالي، ولن يتم عرض قصة
               مصطنعة بدل المحتوى المنشور.
             </p>
@@ -176,7 +141,7 @@ export default async function BattleDetailPage({
         )}
 
         <section className="rounded-2xl border border-brand-gold/20 bg-brand-gold/5 p-6 text-center">
-          <p className="text-sm leading-8 text-brand-cream/60">
+          <p className="text-sm leading-8 text-brand-emeraldDeep/65">
             المادة التاريخية في هذا القسم تعليمية، وقد تختلف بعض التفاصيل بين
             المصادر؛ يُنصح بالرجوع إلى كتب السيرة والتاريخ المحققة عند الدراسة.
           </p>
@@ -187,7 +152,7 @@ export default async function BattleDetailPage({
             ← فهرس الغزوات
           </Link>
         </section>
-      </Container>
-    </main>
+      </div>
+    </DetailShell>
   );
 }
