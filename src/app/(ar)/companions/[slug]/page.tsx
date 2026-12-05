@@ -16,8 +16,9 @@ import {
 } from "@/features/companions/services/companions";
 import { pageMetadata } from "@/lib/site";
 
-// Detail reads verify live publication state with no-store requests.
-export const dynamic = "force-dynamic";
+// Prerendered at build from the published companion list (generateStaticParams
+// below); a slug that is not published yet still renders on demand.
+export const dynamic = "force-static";
 
 const loadCompanion = cache((slug: string) => getCompanionBySlug(slug));
 

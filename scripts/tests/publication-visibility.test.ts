@@ -57,7 +57,11 @@ const companionService = readFileSync("src/features/companions/services/companio
 const companionDetail = companionService.slice(companionService.indexOf("export async function getCompanionBySlug"));
 
 const companionDetailPage = readFileSync("src/app/(ar)/companions/[slug]/page.tsx", "utf8");
-assert.match(companionDetailPage, /export const dynamic = ["']force-dynamic["']/, "companion detail must render dynamically because publication and story reads use no-store");
+// Deliberate change: the detail page is prerendered at build from the published
+// companion list, so it no longer renders per request. Unknown or newly
+// published slugs still render on demand through dynamicParams.
+assert.match(companionDetailPage, /export const dynamic = ["']force-static["']/, "companion detail must be prerendered from the published list");
+assert.match(companionDetailPage, /export async function generateStaticParams/, "companion detail must enumerate its prerendered slugs");
 assert.doesNotMatch(companionDetailPage, /export const revalidate = 3600/, "companion detail must not declare ISR caching while its database reads are no-store");
 const companionListPage = readFileSync("src/app/(ar)/companions/page.tsx", "utf8");
 assert.match(companionListPage, /export const dynamic = ["']force-dynamic["']/, "companion list must render dynamically because publication verification uses no-store reads");
