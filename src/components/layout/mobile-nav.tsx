@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import * as Icons from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { ICON_REGISTRY, resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";
 import { logoutAction } from "@/app/(ar)/auth/actions";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
@@ -16,9 +16,7 @@ type MobileNavProps = { hiddenHrefs?: string[]; sectionOrder?: string[]; labelOv
 type IconName = string;
 
 function resolveIcon(name?: IconName): LucideIcon {
-  if (!name) return Icons.Circle;
-  const candidate = (Icons as unknown as Record<string, unknown>)[name];
-  return (typeof candidate === "function" || (typeof candidate === "object" && candidate !== null)) ? (candidate as LucideIcon) : Icons.Circle;
+  return resolveCatalogIcon(name);
 }
 
 const utilityLinks = [
@@ -213,7 +211,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                 className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-brand-gold/15 text-brand-gold hover:bg-brand-gold/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold"
                 aria-label={isEnglish ? "Close" : "إغلاق"}
               >
-                <Icons.X className="h-5 w-5" aria-hidden="true" />
+                <ICON_REGISTRY.X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -223,7 +221,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                   {isEnglish ? "Find a section or tool" : "ابحث عن قسم أو أداة"}
                 </label>
                 <div className="flex items-center gap-2">
-                  <Icons.Search className="h-4 w-4 shrink-0 text-brand-cream/45" aria-hidden="true" />
+                  <ICON_REGISTRY.Search className="h-4 w-4 shrink-0 text-brand-cream/45" aria-hidden="true" />
                   <input
                     ref={searchInputRef}
                     id="mobile-platform-menu-search"
@@ -253,16 +251,16 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                 onClick={() => setOpen(false)}
                 className="mb-4 flex min-h-12 items-center gap-3 rounded-2xl border border-brand-gold/30 bg-brand-gold/10 px-3 text-sm font-bold text-brand-gold hover:bg-brand-gold/15"
               >
-                <Icons.Grid3X3 className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <ICON_REGISTRY.Grid3X3 className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">{isEnglish ? "All sections and tools" : "كل الأقسام والأدوات"}</span>
-                <Icons.ChevronLeft className={["h-4 w-4 shrink-0", dir === "rtl" ? "rotate-180" : ""].join(" ")} aria-hidden="true" />
+                <ICON_REGISTRY.ChevronLeft className={["h-4 w-4 shrink-0", dir === "rtl" ? "rotate-180" : ""].join(" ")} aria-hidden="true" />
               </Link>
               <div className="mb-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-3">
                 {authUnknown ? (
                   <div aria-hidden="true" className="h-10 animate-pulse rounded-lg bg-brand-gold/10" />
                 ) : showAuthenticated ? (
                   <div className="flex items-center gap-2">
-                    <Icons.UserCircle2 className="h-5 w-5 text-brand-gold" aria-hidden="true" />
+                    <ICON_REGISTRY.UserCircle2 className="h-5 w-5 text-brand-gold" aria-hidden="true" />
                     <Link href="/profile" onClick={() => setOpen(false)} className="min-h-10 flex-1 content-center text-sm font-semibold text-brand-gold">
                       {isEnglish ? "My profile" : "الملف الشخصي"}
                     </Link>
@@ -274,7 +272,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                   </div>
                 ) : (
                   <Link href="/auth/login" onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
-                    <Icons.LogIn className="h-5 w-5" aria-hidden="true" />
+                    <ICON_REGISTRY.LogIn className="h-5 w-5" aria-hidden="true" />
                     {isEnglish ? "Sign in" : "تسجيل الدخول"}
                   </Link>
                 )}
@@ -309,7 +307,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                         <span className="inline-flex min-w-7 items-center justify-center rounded-full border border-brand-cream/10 px-2 py-1 text-[10px] tabular-nums text-brand-cream/65">
                           {group.visibleItems.length}
                         </span>
-                        <Icons.ChevronDown className={["h-4 w-4 shrink-0 transition-transform", expanded ? "rotate-180 text-brand-gold" : "text-brand-cream/50"].join(" ")} aria-hidden="true" />
+                        <ICON_REGISTRY.ChevronDown className={["h-4 w-4 shrink-0 transition-transform", expanded ? "rotate-180 text-brand-gold" : "text-brand-cream/50"].join(" ")} aria-hidden="true" />
                       </button>
 
                       {expanded ? (
@@ -412,7 +410,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
             aria-controls="mobile-navigation-dialog"
             className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10px] font-semibold text-brand-cream/65 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold"
           >
-            <Icons.Menu className="h-5 w-5" aria-hidden="true" />
+            <ICON_REGISTRY.Menu className="h-5 w-5" aria-hidden="true" />
             <span>{isEnglish ? "More" : "المزيد"}</span>
           </button>
         </div>

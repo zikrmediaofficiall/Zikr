@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Container } from "@/components/ui/container";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
-import * as Icons from "lucide-react";
+import { resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { getSectionVisibility, getSectionDisplayOrder } from "@/features/site-content/services/site-content";
 import { getRequestLocale } from "@/lib/i18n/server";
@@ -13,10 +13,7 @@ function firstParam(value: string | string[] | undefined): string {
 }
 
 function resolveIcon(name: string): LucideIcon {
-  const candidate = (Icons as unknown as Record<string, unknown>)[name];
-  return (typeof candidate === "function" || (typeof candidate === "object" && candidate !== null))
-    ? candidate as LucideIcon
-    : Icons.Circle;
+  return resolveCatalogIcon(name);
 }
 
 const toneClasses: Record<string, string> = {

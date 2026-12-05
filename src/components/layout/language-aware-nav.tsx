@@ -2,16 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import * as Icons from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { Circle, ICON_REGISTRY } from '@/components/ui/icon-registry';
 import { useLanguage } from './language-provider';
 
 export type NavLink = { href: string; label: string; labelEn: string; icon?: string };
 
 function resolveIcon(name?: string): LucideIcon | null {
   if (!name) return null;
-  const candidate = (Icons as unknown as Record<string, unknown>)[name];
-  return (typeof candidate === 'function' || (typeof candidate === 'object' && candidate !== null)) ? (candidate as LucideIcon) : Icons.Circle;
+  return ICON_REGISTRY[name] ?? Circle;
 }
 
 export function LanguageAwareNav({ links }: { links: NavLink[] }) {

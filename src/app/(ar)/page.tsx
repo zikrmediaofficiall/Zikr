@@ -7,7 +7,7 @@ import { getArticles } from '@/features/articles/services/articles';
 import { FeaturedVideos } from '@/features/home/components/featured-videos';
 import { HomeInteractive } from '@/features/home/components/home-interactive';
 import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
-import * as Icons from 'lucide-react';
+import { resolveIcon as resolveCatalogIcon } from '@/components/ui/icon-registry';
 import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
 
@@ -80,8 +80,7 @@ function safeSocialUrl(value: string | null | undefined, allowedHosts: readonly 
 }
 
 function resolveIcon(name: string): LucideIcon {
-  const candidate = (Icons as unknown as Record<string, unknown>)[name];
-  return (typeof candidate === 'function' || (typeof candidate === 'object' && candidate !== null)) ? (candidate as LucideIcon) : Icons.Circle;
+  return resolveCatalogIcon(name);
 }
 
 
