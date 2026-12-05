@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
+import { LogOut, User as UserIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { logoutAction } from '@/app/(ar)/auth/actions';
 import { createClient } from '@/lib/supabase/client';
@@ -107,19 +108,34 @@ export function AuthNavActions({ initialUser, initialIsAdmin }: AuthNavActionsPr
     );
   }
 
+  // Signed-in actions must stay inside a 390px header. Below sm the account
+  // links collapse to icon-only buttons (labels return from sm up) and the
+  // admin link moves into the mobile drawer's reach by hiding on phones.
   return (
     <>
-      <Button variant="ghost" href="/profile" className="text-sm">
-        {isEnglish ? 'My profile' : 'الملف الشخصي'}
+      <Button
+        variant="ghost"
+        href="/profile"
+        aria-label={isEnglish ? 'My profile' : 'الملف الشخصي'}
+        className="h-9 gap-1 px-2 text-sm sm:h-auto sm:px-3 sm:py-1.5"
+      >
+        <UserIcon className="h-5 w-5 sm:hidden" aria-hidden="true" />
+        <span className="hidden sm:inline">{isEnglish ? 'My profile' : 'الملف الشخصي'}</span>
       </Button>
       {isAdmin && (
-        <Button variant="ghost" href="/admin" className="text-sm">
+        <Button variant="ghost" href="/admin" className="hidden text-sm md:inline-flex">
           {isEnglish ? 'Admin' : 'الأدمن'}
         </Button>
       )}
-      <form action={logoutAction}>
-        <Button variant="secondary" type="submit" className="text-sm">
-          {isEnglish ? 'Sign out' : 'تسجيل الخروج'}
+      <form action={logoutAction} className="flex">
+        <Button
+          variant="secondary"
+          type="submit"
+          aria-label={isEnglish ? 'Sign out' : 'تسجيل الخروج'}
+          className="h-9 gap-1 px-2 text-sm sm:h-auto sm:px-3 sm:py-1.5"
+        >
+          <LogOut className="h-5 w-5 sm:hidden" aria-hidden="true" />
+          <span className="hidden sm:inline">{isEnglish ? 'Sign out' : 'تسجيل الخروج'}</span>
         </Button>
       </form>
     </>
