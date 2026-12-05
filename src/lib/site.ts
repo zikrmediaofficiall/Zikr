@@ -5,7 +5,13 @@
  * must never become the user-facing URL, metadata base, sitemap origin, or
  * OAuth origin.
  */
-export const PRODUCTION_URL = "https://zikrmediaofficial.vercel.app";
+/**
+ * Set NEXT_PUBLIC_SITE_URL per host. The default is the Cloudflare worker,
+ * because a hardcoded dead origin turns every auth redirect into a 402.
+ */
+export const PRODUCTION_URL =
+  (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "") ||
+  "https://zikr.mediaofficial.workers.dev";
 
 /**
  * Public SEO origin (canonical links, metadata base, OG urls, sitemap, robots,

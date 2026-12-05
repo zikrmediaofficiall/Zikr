@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { PRODUCTION_URL } from "@/lib/site";
 import { requireAdminApi } from "@/features/admin/services/admin";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { verifySignedOAuthState } from "@/features/social/services/oauth-state";
@@ -11,8 +12,10 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const STATE_COOKIE = "zikr-youtube-oauth-state";
-const CANONICAL_SITE_ORIGIN = "https://zikrmediaofficial.vercel.app";
-const YOUTUBE_REDIRECT_URI = CANONICAL_SITE_ORIGIN + "/api/admin/social/youtube/callback";
+// Redirect target comes from the canonical origin helper, which reads
+// NEXT_PUBLIC_SITE_URL, so a moved deployment never points at a dead host.
+const siteOrigin = () => PRODUCTION_URL;
+const YOUTUBE_REDIRECT_URI = siteOrigin() + "/api/admin/social/youtube/callback";
 const YOUTUBE_READ_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
 const ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly";
 
@@ -43,7 +46,7 @@ type YouTubeChannelResponse = {
 };
 
 function siteUrl() {
-  return CANONICAL_SITE_ORIGIN;
+  return siteOrigin();
 }
 
 function redirectResult(status: string, extra: Record<string, string> = {}) {
