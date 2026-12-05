@@ -13,5 +13,11 @@
   },
   "observability": {
     "enabled": true
+  },
+  // Each request renders on the Worker (no incremental cache binding yet), and
+  // the heaviest routes measured up to ~1s of CPU. The default limit cuts them
+  // off as 1102, which visitors see as a 503, so give the isolate headroom.
+  "limits": {
+    "cpu_ms": 30000
   }
 }
