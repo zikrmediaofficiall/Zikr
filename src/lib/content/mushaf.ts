@@ -33,32 +33,28 @@ export function isValidPage(page: number): boolean {
 }
 
 /**
- * The worker has no filesystem, so the same JSON is read from disk in local dev
- * and fetched from the site's own static assets in production.
+ * The worker has no filesystem, so the pages are bundled at build time from one
+ * generated file instead of being read per request.
  */
-async function readMushafJson<T>(relative: string): Promise<T> {
-  try {
-    return JSON.parse(await readFile(path.join(DIR, relative), "utf8")) as T;
-  } catch {
-    const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
-    const origin = base || "https://zikr.mohamed-alaa7785.workers.dev";
-    const response = await fetch(`${origin}/mushaf/${relative}`, { cache: "force-cache" });
-    if (!response.ok) throw new Error(`mushaf asset ${relative} unavailable: ${response.status}`);
-    return (await response.json()) as T;
-  }
+async function mushafBundle(): Promise<{ pages: Record<string, unknown>; index: unknown; reciters: unknown }> {
+  const { default: bundle } = await import("../../../content/mushaf/bundle.json");
+  return bundle as { pages: Record<string, unknown>; index: unknown; reciters: unknown };
 }
 
 export async function readMushafIndex(): Promise<MushafIndex> {
-  return readMushafJson<MushafIndex>("index.json");
+  return (await mushafBundle()).index as MushafIndex;
 }
 
 export async function readMushafPage(page: number): Promise<MushafPage> {
   if (!isValidPage(page)) throw new Error(`mushaf page out of range: ${page}`);
-  return readMushafJson<MushafPage>(`pages/${String(page).padStart(3, "0")}.json`);
+  const bundle = await mushafBundle();
+  const entry = bundle.pages[String(page)] as MushafPage | undefined;
+  if (!entry) throw new Error(`mushaf page missing from bundle: ${page}`);
+  return entry;
 }
 
 export type MushafReciter = { code: string; name: string; template: string };
 
 export async function readMushafReciters(): Promise<MushafReciter[]> {
-  return readMushafJson<MushafReciter[]>("reciters.json");
+  return (await mushafBundle()).reciters as MushafReciter[];
 }
