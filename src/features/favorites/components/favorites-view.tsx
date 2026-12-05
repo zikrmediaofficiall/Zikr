@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAuthState } from "@/components/layout/auth-state-provider";
 import { createClient } from "@/lib/supabase/client";
 import {
   getFavoriteHref,
@@ -57,19 +57,41 @@ function Heading() {
  * resolves so a signed-in visitor never sees the signed-out view first.
  */
 export function FavoritesView() {
-  const { user } = useAuthState();
   const router = useRouter();
+  // undefined = session not read yet. The shell's AuthStateProvider wraps only the
+  // header and drawer, so this view reads the session itself.
+  const [userId, setUserId] = useState<string | null | undefined>(undefined);
   const [favorites, setFavorites] = useState<Favorite[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (user === null) {
-      router.replace("/auth/login?next=/favorites");
-    }
-  }, [user, router]);
+    const supabase = createClient();
+    let cancelled = false;
+    void supabase.auth
+      .getSession()
+      .then(({ data }: { data: { session: Session | null } }) => {
+        if (!cancelled) setUserId(data.session?.user.id ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setUserId(null);
+      });
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+      if (!cancelled) setUserId(session?.user.id ?? null);
+    });
+    return () => {
+      cancelled = true;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (userId === null) {
+      router.replace("/auth/login?next=/favorites");
+    }
+  }, [userId, router]);
+
+  useEffect(() => {
+    if (!userId) return;
     let cancelled = false;
 
     void (async () => {
@@ -77,7 +99,7 @@ export function FavoritesView() {
         const { data, error } = await createClient()
           .from("favorites")
           .select("id, item_type, item_ref, created_at")
-          .eq("user_id", user.id)
+          .eq("user_id", userId)
           .order("created_at", { ascending: false })
           .limit(500);
         if (cancelled) return;
@@ -91,9 +113,9 @@ export function FavoritesView() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [userId]);
 
-  if (!user || favorites === null) {
+  if (!userId || favorites === null) {
     return (
       <Container className="py-12 space-y-10" aria-busy="true">
         <Heading />
