@@ -5,9 +5,7 @@ import { serializeJsonLd } from "@/lib/json-ld";
 import { SiteShell } from "@/components/layout/site-shell";
 
 import { defaultOgImage, siteConfig } from "@/lib/site";
-import { Analytics } from "@/components/layout/analytics";
 import { DeferredRuntime } from "@/components/layout/deferred-runtime";
-import { DeferredAnalytics } from "@/components/layout/deferred-analytics";
 import { BehaviorAnalytics } from "@/components/layout/behavior-analytics";
 import { OfflineNavigationGuard } from "@/components/layout/offline-navigation-guard";
 import { NativeCapacitorBridgeLoader } from "@/components/layout/native-capacitor-bridge-loader";
@@ -203,9 +201,7 @@ export async function RootDocument({
         <OfflineNavigationGuard />
         <SiteShell locale={locale}>{children}</SiteShell>
         <NativeCapacitorBridgeLoader />
-        <Analytics />
         <DeferredRuntime />
-        <DeferredAnalytics />
         <BehaviorAnalytics />
       </body>
     </html>
