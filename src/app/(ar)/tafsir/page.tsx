@@ -3,7 +3,8 @@ import { getTafsirSourcesFromDb } from '@/features/quran/services/quran-server';
 import TafsirLibrary from '@/features/quran/components/tafsir-library';
 import { pageMetadata } from '@/lib/site';
 
-export const dynamic = 'force-dynamic';
+// Static library index: the tafsir source list changes only with content edits.
+export const dynamic = 'force-static';
 
 export const metadata = pageMetadata({
   title: 'تفسير القرآن الكريم',

@@ -5,6 +5,6 @@ import ArabicPage from "@/app/(ar)/ramadan/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
 export default withEnglishLocale(ArabicPage);
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/ramadan");

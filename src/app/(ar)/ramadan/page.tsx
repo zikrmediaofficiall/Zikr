@@ -5,7 +5,8 @@ import { getRequestLocale } from "@/lib/i18n/server";
 import { pageMetadata } from "@/lib/site";
 import { getUpcomingOccasions, relatedHref } from "@/features/occasions/services/occasions";
 
-export const dynamic = "force-dynamic";
+// Static content: nothing here depends on the visitor, so it prerenders at build.
+export const dynamic = "force-static";
 
 /**
  * The Ramadan season page is the occasions catalogue seen through one lens: the same rows,
