@@ -1,0 +1,104 @@
+import { Container } from "@/components/ui/container";
+import { getActivePlan } from "@/features/plans/services/plan-store";
+import { pageMetadata } from "@/lib/site";
+
+import { completeDayAction, createPlanAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = pageMetadata({
+  title: "خطط الحفظ والورد والختام | ذِكرٌ",
+  description: "خطة واحدة تحدد هدفك وسرعتك، وتطلع لك ورد كل يوم: حفظ جزء أو سورة، ورد يومي، أو ختمة كاملة.",
+  path: "/plans",
+  noindex: true,
+});
+
+const AR = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+const ar = (value: number) => String(value).split("").map((d) => AR[Number(d)] ?? d).join("");
+
+export default async function PlansPage() {
+  const { plan, today, loggedIn } = await getActivePlan();
+  const done = plan?.days.filter((day) => day.status === "done").length ?? 0;
+  const total = plan?.days.length ?? 0;
+
+  return (
+    <main dir="rtl" className="min-h-screen">
+      <Container className="space-y-8 py-10">
+        <header className="space-y-3 text-center">
+          <h1 className="text-3xl font-bold text-brand-gold">خطط الحفظ والورد والختام</h1>
+          <p className="mx-auto max-w-2xl leading-8 text-brand-cream/70">
+            اختار هدفك وسرعتك، والموقع يطلّع لك ورد كل يوم، ويتابع اللي خلص، ويرحّل اللي فات.
+          </p>
+        </header>
+
+        {!loggedIn ? (
+          <section className="rounded-2xl border border-brand-gold/25 bg-[#0a1512] p-6 text-center text-brand-cream/70">
+            سجّل الدخول الأول عشان نقدر نحفظ خطتك وتقدمك.
+          </section>
+        ) : plan && today ? (
+          <section className="space-y-4 rounded-2xl border border-brand-gold/25 bg-[#0a1512] p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-bold text-brand-gold">{plan.title}</h2>
+              <span className="text-sm text-brand-cream/60">
+                {ar(done)} من {ar(total)} يوم
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-brand-cream/10">
+              <div className="h-full rounded-full bg-brand-gold" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
+            </div>
+            <div className="rounded-xl border border-brand-cream/10 p-4">
+              <p className="text-sm text-brand-cream/50">ورد اليوم · {today.date}</p>
+              <p className="mt-1 text-lg text-brand-gold">{today.label}</p>
+              <p className="text-sm text-brand-cream/60">
+                المقدار: {ar(today.amount)} {today.unit === "page" ? "صفحة" : "آية"}
+              </p>
+              <form action={completeDayAction} className="mt-3">
+                <input type="hidden" name="planId" value={plan.id} />
+                <input type="hidden" name="dayIndex" value={today.index} />
+                <button type="submit" className="rounded-full bg-brand-gold/15 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/25">
+                  تم الورد
+                </button>
+              </form>
+            </div>
+          </section>
+        ) : (
+          <section className="rounded-2xl border border-brand-gold/25 bg-[#0a1512] p-6">
+            <h2 className="mb-3 text-lg font-bold text-brand-gold">ابدأ خطة</h2>
+            <form action={createPlanAction} className="grid gap-3 sm:grid-cols-2">
+              <label className="text-sm text-brand-cream/70">
+                الهدف
+                <select name="kind" className="mt-1 w-full rounded-lg border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream">
+                  <option value="khatm" className="bg-[#0a1512]">ختمة المصحف كاملة</option>
+                  <option value="juz" className="bg-[#0a1512]">حفظ جزء</option>
+                  <option value="surah" className="bg-[#0a1512]">حفظ سورة</option>
+                </select>
+              </label>
+              <label className="text-sm text-brand-cream/70">
+                رقم الجزء أو السورة (لو اخترت جزء أو سورة)
+                <input name="number" type="number" min="1" max="114" defaultValue="1" className="mt-1 w-full rounded-lg border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream" />
+              </label>
+              <label className="text-sm text-brand-cream/70">
+                السرعة
+                <select name="pace" className="mt-1 w-full rounded-lg border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream">
+                  <option value="days" className="bg-[#0a1512]">عدد أيام الخطة</option>
+                  <option value="pages" className="bg-[#0a1512]">صفحات في اليوم</option>
+                </select>
+              </label>
+              <label className="text-sm text-brand-cream/70">
+                القيمة
+                <input name="value" type="number" min="1" defaultValue="30" className="mt-1 w-full rounded-lg border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream" />
+              </label>
+              <label className="text-sm text-brand-cream/70">
+                تاريخ البداية
+                <input name="startDate" type="date" defaultValue={new Date().toISOString().slice(0, 10)} className="mt-1 w-full rounded-lg border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream" />
+              </label>
+              <button type="submit" className="mt-6 h-10 rounded-full bg-brand-gold/20 px-4 text-sm font-bold text-brand-gold hover:bg-brand-gold/30">
+                ابدأ الخطة
+              </button>
+            </form>
+          </section>
+        )}
+      </Container>
+    </main>
+  );
+}
