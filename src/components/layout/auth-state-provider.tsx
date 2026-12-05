@@ -2,7 +2,19 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/client";
+
+/**
+ * @supabase/ssr keeps the session in a cookie named sb-<ref>-auth-token (chunked
+ * into .0, .1 … when it is large). A visitor without that cookie has no session
+ * to read, so the auth client itself is not needed: skipping it keeps the
+ * Supabase bundle off every signed-out page load.
+ */
+function hasSupabaseAuthCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.cookie
+    .split(";")
+    .some((part) => part.trim().startsWith("sb-") && part.includes("-auth-token"));
+}
 
 export type NavUser = { id: string; email: string | null };
 
@@ -44,15 +56,28 @@ export function AuthStateProvider({
       return;
     }
 
-    const supabase = createClient();
     let disposed = false;
+    let subscription: { unsubscribe: () => void } | null = null;
+    const listeners: Array<() => void> = [];
+    let supabase: Awaited<ReturnType<typeof loadSupabase>> = null;
 
-    async function syncUser() {
+    async function loadSupabase() {
+      const module = await import("@/lib/supabase/client");
+      return module.createClient();
+    }
+
+    if (!hasSupabaseAuthCookie()) {
+      setUser(null);
+      setIsAdmin(false);
+      return;
+    }
+
+    async function syncUser(client: NonNullable<typeof supabase>) {
       try {
         const {
           data: { session },
           error: sessionError,
-        } = await supabase.auth.getSession();
+        } = await client.auth.getSession();
 
         if (sessionError) {
           console.warn("[auth/nav] getSession failed; preserving current auth state");
@@ -62,7 +87,7 @@ export function AuthStateProvider({
         const sessionUser = session?.user ?? null;
         if (sessionUser) {
           if (!disposed) setUser({ id: sessionUser.id, email: sessionUser.email ?? null });
-          const { data: profile } = await supabase
+          const { data: profile } = await client
             .from("profiles")
             .select("role")
             .eq("id", sessionUser.id)
@@ -80,37 +105,53 @@ export function AuthStateProvider({
       }
     }
 
-    void syncUser();
-
-    const handleResume = () => {
-      void syncUser();
-    };
-
-    window.addEventListener("pageshow", handleResume);
-    window.addEventListener("focus", handleResume);
-    document.addEventListener("visibilitychange", handleResume);
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
-      if (event === "SIGNED_OUT") {
-        setUser(null);
-        setIsAdmin(false);
+    void (async () => {
+      try {
+        supabase = await loadSupabase();
+      } catch (error) {
+        console.warn("[auth/nav] auth client failed to load", error);
+        if (!disposed) setUser(null);
         return;
       }
+      if (disposed || !supabase) return;
+      const client = supabase;
 
-      if (session?.user) {
-        setUser({ id: session.user.id, email: session.user.email ?? null });
-        void syncUser();
-      }
-    });
+      const handleResume = () => {
+        void syncUser(client);
+      };
+
+      listeners.push(handleResume);
+      window.addEventListener("pageshow", handleResume);
+      window.addEventListener("focus", handleResume);
+      document.addEventListener("visibilitychange", handleResume);
+
+      const {
+        data: { subscription: authSubscription },
+      } = client.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
+        if (event === "SIGNED_OUT") {
+          setUser(null);
+          setIsAdmin(false);
+          return;
+        }
+
+        if (session?.user) {
+          setUser({ id: session.user.id, email: session.user.email ?? null });
+          void syncUser(client);
+        }
+      });
+      subscription = authSubscription;
+
+      void syncUser(client);
+    })();
 
     return () => {
       disposed = true;
-      subscription.unsubscribe();
-      window.removeEventListener("pageshow", handleResume);
-      window.removeEventListener("focus", handleResume);
-      document.removeEventListener("visibilitychange", handleResume);
+      subscription?.unsubscribe();
+      for (const listener of listeners) {
+        window.removeEventListener("pageshow", listener);
+        window.removeEventListener("focus", listener);
+        document.removeEventListener("visibilitychange", listener);
+      }
     };
   }, []);
 
