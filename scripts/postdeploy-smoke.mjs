@@ -127,22 +127,13 @@ if (!email || !password || !supabaseUrl || !anonKey) {
 // ---------------------------------------------------------------- browser
 
 const chromeBin = process.env.CHROME_BIN ?? "google-chrome";
-const port = 9400 + Math.floor(Math.random() * 200);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const chrome = spawn(
-  chromeBin,
-  [
-    "--headless=new",
-    `--remote-debugging-port=${port}`,
-    "--no-sandbox",
-    "--disable-gpu",
-    "--hide-scrollbars",
-    `--window-size=${VIEWPORT.width},${VIEWPORT.height}`,
-    "about:blank",
-  ],
-  { stdio: "ignore" },
-);
+// A runner occasionally fails to bring Chrome up at all ("devtools endpoint never
+// appeared"), which says nothing about the deploy. Launch is retried on a fresh
+// port before the smoke is allowed to fail the workflow.
+let chrome = null;
+let port = 0;
 
 async function devtools() {
   for (let attempt = 0; attempt < 60; attempt += 1) {
@@ -155,6 +146,35 @@ async function devtools() {
     await sleep(250);
   }
   throw new Error("headless Chrome never exposed its devtools endpoint");
+}
+
+async function launchChrome() {
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    port = 9400 + Math.floor(Math.random() * 400);
+    chrome = spawn(
+      chromeBin,
+      [
+        "--headless=new",
+        `--remote-debugging-port=${port}`,
+        "--no-sandbox",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        `--window-size=${VIEWPORT.width},${VIEWPORT.height}`,
+        "about:blank",
+      ],
+      { stdio: "ignore" },
+    );
+    try {
+      await devtools();
+      return;
+    } catch (error) {
+      lastError = error;
+      chrome.kill("SIGKILL");
+      await sleep(2000);
+    }
+  }
+  throw lastError ?? new Error("headless Chrome never started");
 }
 
 function connect(url) {
@@ -192,7 +212,7 @@ function connect(url) {
 }
 
 try {
-  await devtools();
+  await launchChrome();
   const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((res) => res.json());
   const page = targets.find((target) => target.type === "page");
   const cdp = await connect(page.webSocketDebuggerUrl);
@@ -312,7 +332,7 @@ try {
 } catch (error) {
   fail(`browser sweep crashed: ${String(error).slice(0, 200)}`);
 } finally {
-  chrome.kill("SIGKILL");
+  if (chrome) chrome.kill("SIGKILL");
 }
 
 for (const note of notes) console.log(`smoke note: ${note}`);
