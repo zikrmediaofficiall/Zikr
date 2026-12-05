@@ -9,8 +9,9 @@ import type { LucideIcon } from "lucide-react";
 import { logoutAction } from "@/app/(ar)/auth/actions";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
+import { useAuthState } from "./auth-state-provider";
 
-type MobileNavProps = { isAuthenticated?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; inApp?: boolean };
+type MobileNavProps = { hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; inApp?: boolean };
 
 type IconName = string;
 
@@ -43,7 +44,7 @@ function isCurrentPath(pathname: string, href: string) {
   return pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
 }
 
-export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOrder = [], labelOverrides, inApp = false }: MobileNavProps) {
+export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides, inApp = false }: MobileNavProps) {
   const pathname = usePathname() ?? "/";
   const { isEnglish, dir } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -165,11 +166,12 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
     };
   }, [open]);
 
-  // Opening the menu must never wait for a Supabase session request. Auth actions
-  // are handled by the dedicated auth controls; this navigation remains instant.
-  // undefined = the shell did not read the session; the browser is still resolving it.
-  const showAuthenticated = isAuthenticated === true;
-  const authUnknown = isAuthenticated === undefined;
+  // Opening the menu must never wait for a Supabase session request. The drawer
+  // reads the same AuthStateProvider value as the header, so a signed-in visitor
+  // can never see "sign in" here while the header shows the account.
+  const { user } = useAuthState();
+  const showAuthenticated = Boolean(user);
+  const authUnknown = user === undefined;
   const isNavigationExcluded =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/auth") ||

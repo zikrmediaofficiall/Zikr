@@ -1,110 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { LogOut, User as UserIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { logoutAction } from '@/app/(ar)/auth/actions';
-import { createClient } from '@/lib/supabase/client';
+import { useAuthState } from './auth-state-provider';
 import { useLanguage } from './language-provider';
 
-type NavUser = { id: string; email: string | null };
-
-type AuthNavActionsProps = {
-  /** undefined = the server did not read the session (the shell is static); the browser resolves it. */
-  initialUser: NavUser | null | undefined;
-  initialIsAdmin: boolean;
-};
-
-export function AuthNavActions({ initialUser, initialIsAdmin }: AuthNavActionsProps) {
+/**
+ * Header account controls.
+ *
+ * They read the shared AuthStateProvider value instead of resolving the session
+ * themselves: the provider owns the single session read for the header and the
+ * mobile drawer, so the two can never disagree about whether the visitor is
+ * signed in.
+ */
+export function AuthNavActions() {
   const { isEnglish } = useLanguage();
-  const [user, setUser] = useState<NavUser | null | undefined>(initialUser);
-  const [isAdmin, setIsAdmin] = useState(initialIsAdmin);
-
-  useEffect(() => {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-    // Never replace a valid server-rendered session with a false logout when
-    // the browser bundle temporarily cannot access its auth state.
-    if (!supabaseUrl || !supabaseAnonKey) {
-      setUser(null);
-      return;
-    }
-
-    const supabase = createClient();
-    let disposed = false;
-
-    async function syncUser() {
-      try {
-        const {
-          data: { session },
-          error: sessionError,
-        } = await supabase.auth.getSession();
-
-        if (sessionError) {
-          console.warn('[auth/nav] getSession failed; preserving current auth state');
-          return;
-        }
-
-        const sessionUser = session?.user ?? null;
-        if (sessionUser) {
-          if (!disposed) setUser({ id: sessionUser.id, email: sessionUser.email ?? null });
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', sessionUser.id)
-            .maybeSingle();
-          if (!disposed) setIsAdmin(profile?.role === 'admin');
-          return;
-        }
-
-        // No local session: the visitor is signed out. Calling getUser() here
-        // only fails with "Auth session missing" and spams the console.
-        if (!disposed) {
-          setUser(null);
-          setIsAdmin(false);
-        }
-      } catch (error) {
-        console.warn('[auth/nav] auth sync failed; preserving current auth state', error);
-      }
-    }
-
-    void syncUser();
-
-    const handleResume = () => {
-      void syncUser();
-    };
-
-    window.addEventListener('pageshow', handleResume);
-    window.addEventListener('focus', handleResume);
-    document.addEventListener('visibilitychange', handleResume);
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
-      // Only an explicit SIGNED_OUT event may clear the navigation state.
-      // Refresh/recovery events without a session are not treated as logout.
-      if (event === 'SIGNED_OUT') {
-        setUser(null);
-        setIsAdmin(false);
-        return;
-      }
-
-      if (session?.user) {
-        setUser({ id: session.user.id, email: session.user.email ?? null });
-        void syncUser();
-      }
-    });
-
-    return () => {
-      disposed = true;
-      subscription.unsubscribe();
-      window.removeEventListener('pageshow', handleResume);
-      window.removeEventListener('focus', handleResume);
-      document.removeEventListener('visibilitychange', handleResume);
-    };
-  }, []);
+  const { user, isAdmin } = useAuthState();
 
   if (user === undefined) {
     // Unknown state: hold the slot instead of showing a "sign in" label that

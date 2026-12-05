@@ -3,6 +3,7 @@ import { Download, Settings } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { MobileNav } from "./mobile-nav";
 import { AuthNavActions } from "./auth-nav-actions";
+import { AuthStateProvider } from "./auth-state-provider";
 import { LanguageToggle } from "./language-toggle";
 import { LanguageAwareNav, type NavLink } from "./language-aware-nav";
 import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";
@@ -39,9 +40,9 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
   // skeleton until AuthNavActions resolves the session in the browser. Showing
   // "sign in" for an unknown state would flash the wrong label at signed-in users.
   const user = authUser;
-  const isAdmin = false;
 
   return (
+    <AuthStateProvider initialUser={user}>
     <header className="sticky top-0 z-40 border-b border-brand-gold/15">
       {/* The blur lives on an inner layer: a backdrop-filter on the header itself would make it the
           containing block for the fixed mobile drawer and bottom bar, pinning them to the header
@@ -85,10 +86,11 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
           >
             <Settings className="h-5 w-5" aria-hidden="true" />
           </Link>
-          <MobileNav isAuthenticated={user === undefined ? undefined : Boolean(user)} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} labelOverrides={labelOverrides} inApp={inApp} />
-          <AuthNavActions initialUser={user} initialIsAdmin={isAdmin} />
+          <MobileNav hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} labelOverrides={labelOverrides} inApp={inApp} />
+          <AuthNavActions />
         </div>
       </Container>
     </header>
+    </AuthStateProvider>
   );
 }
