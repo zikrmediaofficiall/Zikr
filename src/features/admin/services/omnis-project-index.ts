@@ -1,6 +1,5 @@
 import "server-only";
 
-import generatedImportGraphJson from "@/features/admin/omnis/import-graph.generated.json";
 import { getServerEnv } from "@/lib/env";
 import { isOmnisImportGraph, type OmnisImportGraph } from "@/features/admin/omnis/import-graph";
 import { classifyOmnisResource, type OmnisResource, type OmnisResourceCategory } from "@/features/admin/omnis/resource-index";
@@ -49,7 +48,10 @@ async function githubJson(url: string, token: string | undefined): Promise<Respo
   return response;
 }
 
-function exactImportGraphForCommit(commitSha: string): OmnisImportGraph | null {
+// The generated import graph is ~450 KB. Parsing it at module scope is paid on every cold start of
+// the Worker, including the requests that never touch the admin index, so it is loaded on demand.
+async function exactImportGraphForCommit(commitSha: string): Promise<OmnisImportGraph | null> {
+  const { default: generatedImportGraphJson } = await import("@/features/admin/omnis/import-graph.generated.json");
   if (!isOmnisImportGraph(generatedImportGraphJson)) return null;
   if (!generatedImportGraphJson.files.length || generatedImportGraphJson.commitSha !== commitSha) return null;
   return generatedImportGraphJson;
@@ -90,7 +92,7 @@ export async function getOmnisProjectResourceIndex(): Promise<OmnisProjectResour
       resources.push({ path: entry.path, category, sha: entry.sha });
     }
     resources.sort((a, b) => a.path.localeCompare(b.path));
-    const importGraph = exactImportGraphForCommit(commitSha);
+    const importGraph = await exactImportGraphForCommit(commitSha);
     return {
       available: true, complete: !treePayload.truncated, branch: BRANCH, commitSha,
       treeSha: treePayload.sha ?? null, generatedAt, total: resources.length, counts,
