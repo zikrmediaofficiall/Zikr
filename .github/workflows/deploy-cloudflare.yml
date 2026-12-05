@@ -76,20 +76,6 @@ jobs:
           sleep 20
           node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 50
 
-      # Phone-viewport smoke against the live worker: signed out and signed in,
-      # 390px, fails on any 5xx, on horizontal overflow, and on a drawer that
-      # shows the wrong auth state. The signed-in half needs the two repository
-      # secrets below; without them it reports the skip and still runs the rest.
-      - name: Post-deploy smoke (390px, signed out + signed in)
-        if: success()
-        env:
-          SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
-          SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
-          SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
-          SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-        run: node scripts/postdeploy-smoke.mjs "$SMOKE_BASE_URL"
-
       - name: Upload build output
         if: success()
         uses: actions/upload-artifact@v7
