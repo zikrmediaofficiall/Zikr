@@ -145,6 +145,29 @@ export async function getPinnedMessages(limit = 3): Promise<PinnedMessage[]> {
 }
 
 export async function getCompetitions(limit = 20): Promise<Competition[]> {
+  if (process.env.CONTENT_SOURCE !== "database") {
+    try {
+      const { getVisibleCompetitionFiles } = await import("@/lib/content/competitions");
+      const files = await getVisibleCompetitionFiles(new Date(), limit);
+      if (files.length) {
+        return files.map((file) => ({
+          id: file.id,
+          title: file.title,
+          description: file.description ?? undefined,
+          prize: file.prize ?? undefined,
+          starts_at: file.starts_at,
+          ends_at: file.ends_at,
+          metadata: {
+            ...(file.imageUrl ? { imageUrl: file.imageUrl } : {}),
+            ...(file.rules ? { rules: file.rules } : {}),
+          },
+        })) as Competition[];
+      }
+    } catch (error) {
+      console.error("[competitions] File catalogue unavailable:", error);
+    }
+  }
+
   try {
     const supabase = await createClient();
     const { data } = await supabase
