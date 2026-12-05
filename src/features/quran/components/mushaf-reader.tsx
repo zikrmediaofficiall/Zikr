@@ -5,12 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { MushafPage } from "@/lib/content/mushaf";
 import { MarkSurahRead } from "./mark-surah-read";
+import { useLanguage } from "@/components/layout/language-provider";
+import { MUSHAF_RECITER_NAME_EN } from "@/lib/content/mushaf-reciters-en";
 import { downloadQuranAudio, isQuranAudioDownloaded } from "@/features/quran/services/offline-audio";
 
 type Reciter = { code: string; name: string; template: string };
 type TafsirRow = { s: number; a: number; t: string };
 
-type SurahMeta = { id: number; name: string; ayahs: number };
+type SurahMeta = { id: number; name: string; ayahs: number; slug?: string };
 
 type ReaderProps = {
   initialPage: MushafPage;
@@ -28,6 +30,14 @@ const toArabicNumber = (value: number) =>
     .map((digit) => ARABIC_DIGITS[Number(digit)] ?? digit)
     .join("");
 
+const englishName = (meta?: SurahMeta) =>
+  meta?.slug
+    ? meta.slug
+        .split("-")
+        .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : part))
+        .join("-")
+    : (meta?.name ?? "");
+
 const formatClock = (seconds: number) => {
   if (!Number.isFinite(seconds) || seconds <= 0) return "0:00";
   const total = Math.floor(seconds);
@@ -38,6 +48,7 @@ const formatClock = (seconds: number) => {
 type Pending = { page: MushafPage; direction: "next" | "prev" };
 
 export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reciters, surahsIndex }: ReaderProps) {
+  const { isEnglish } = useLanguage();
   const [page, setPage] = useState<MushafPage>(initialPage);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -268,22 +279,26 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   return (
     <div className="mx-auto max-w-3xl px-3 pt-4">
       <div className="mb-3 flex items-center justify-between gap-2 text-[11px] text-brand-cream/60">
-        <Link href="/mushaf" aria-label="فهرس المصحف" className="shrink-0 rounded-full border border-brand-gold/25 px-3 py-1.5 text-brand-gold transition-colors hover:border-brand-gold/60">
-          الفهرس
+        <Link href={isEnglish ? "/en/mushaf" : "/mushaf"} aria-label={isEnglish ? "Mushaf index" : "فهرس المصحف"} className="shrink-0 rounded-full border border-brand-gold/25 px-3 py-1.5 text-brand-gold transition-colors hover:border-brand-gold/60">
+          {isEnglish ? "Index" : "الفهرس"}
         </Link>
         <span className="min-w-0 truncate text-center tabular-nums">
-          {page.surahs.map((row) => row.name).join(" · ")} — جزء {toArabicNumber(page.juz ?? 0)} · صفحة {toArabicNumber(page.page)} / {toArabicNumber(totalPages)}
+          {isEnglish
+            ? `${page.surahs
+                .map((row) => englishName(surahsIndex.find((item) => item.id === row.id)))
+                .join(" · ")} — Juz ${page.juz ?? 0} · Page ${page.page} / ${totalPages}`
+            : `${page.surahs.map((row) => row.name).join(" · ")} — جزء ${toArabicNumber(page.juz ?? 0)} · صفحة ${toArabicNumber(page.page)} / ${toArabicNumber(totalPages)}`}
         </span>
         <span className="w-9 shrink-0" aria-hidden="true" />
       </div>
 
       <div className="mushaf-stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <article key={page.page} className={`mushaf-leaf ${pending ? `mushaf-leaf-${pending.direction === "next" ? "out-next" : "out-prev"}` : ""}`}>
-          <MushafLeaf page={page} totalPages={totalPages} onAyah={openAyah} />
+          <MushafLeaf page={page} totalPages={totalPages} onAyah={openAyah} isEnglish={isEnglish} surahsIndex={surahsIndex} />
         </article>
         {pending ? (
           <article className={`mushaf-leaf mushaf-leaf-overlay mushaf-leaf-${pending.direction === "next" ? "in-next" : "in-prev"}`}>
-            <MushafLeaf page={pending.page} totalPages={totalPages} onAyah={() => {}} />
+            <MushafLeaf page={pending.page} totalPages={totalPages} onAyah={() => {}} isEnglish={isEnglish} surahsIndex={surahsIndex} />
           </article>
         ) : null}
       </div>
@@ -295,16 +310,16 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           disabled={page.page <= 1 || busy}
           className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
         >
-          الصفحة السابقة
+          {isEnglish ? "Previous page" : "الصفحة السابقة"}
         </button>
-        <span className="text-xs text-brand-cream/40">اضغط على آية لتفسيرها</span>
+        <span className="text-xs text-brand-cream/40">{isEnglish ? "Tap an ayah for its tafsir" : "اضغط على آية لتفسيرها"}</span>
         <button
           type="button"
           onClick={() => void goTo(page.page + 1, "next")}
           disabled={page.page >= totalPages || busy}
           className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
         >
-          الصفحة التالية
+          {isEnglish ? "Next page" : "الصفحة التالية"}
         </button>
       </div>
 
@@ -315,7 +330,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             onClick={toggleAudio}
             className="shrink-0 rounded-full bg-brand-gold/15 px-4 py-2 text-brand-gold transition-colors hover:bg-brand-gold/25"
           >
-            {playing ? "إيقاف" : "تلاوة"}
+            {playing ? (isEnglish ? "Pause" : "إيقاف") : (isEnglish ? "Play" : "تلاوة")}
           </button>
           <select
             value={reciter}
@@ -330,7 +345,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           >
             {reciters.map((row) => (
               <option key={row.code} value={row.code} className="bg-[#0a1512]">
-                {row.name}
+                {isEnglish ? MUSHAF_RECITER_NAME_EN[row.code] ?? row.name : row.name}
               </option>
             ))}
           </select>
@@ -348,13 +363,15 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
               element.currentTime = Number(event.target.value);
               setAudioTime(Number(event.target.value));
             }}
-            aria-label="موضع التلاوة"
+            aria-label={isEnglish ? "Recitation position" : "موضع التلاوة"}
             className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-brand-gold/20 accent-[#c7a86b]"
           />
           <span className="w-10 shrink-0 text-start tabular-nums">{formatClock(audioDuration)}</span>
         </div>
         <p className="truncate text-[11px] text-brand-cream/45">
-          تلاوة سورة {surahsIndex.find((row) => row.id === surahForAudio)?.name ?? ""}
+          {isEnglish
+            ? `Recitation of ${englishName(surahsIndex.find((row) => row.id === surahForAudio))}`
+            : `تلاوة سورة ${surahsIndex.find((row) => row.id === surahForAudio)?.name ?? ""}`}
         </p>
         {audioUrl ? (
           <audio
@@ -383,14 +400,16 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
         <div className="flex flex-wrap items-center gap-2 border-t border-brand-cream/10 pt-3 text-xs">
           <MarkSurahRead surahId={pageSurah} lastAyah={pageSurahMeta?.ayahs ?? 1} />
           <Link href="/wird" className="rounded-full border border-brand-cream/15 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold">
-            وردي اليومي وختمتي
+            {isEnglish ? "My daily wird" : "وردي اليومي وختمتي"}
           </Link>
           <button
             type="button"
             onClick={() => void toggleFavorite()}
             className="rounded-full border border-brand-cream/15 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold"
           >
-            {favorite === "saved" ? "★ في المفضلة" : "☆ مفضلة"}
+            {favorite === "saved"
+              ? isEnglish ? "★ Favourite" : "★ في المفضلة"
+              : isEnglish ? "☆ Favourite" : "☆ مفضلة"}
           </button>
           <button
             type="button"
@@ -398,7 +417,11 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             disabled={saving !== null || offline === "saved"}
             className="rounded-full border border-brand-cream/15 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold disabled:opacity-60"
           >
-            {offline === "saved" ? "✓ محفوظة بدون إنترنت" : saving !== null ? `جاري الحفظ ${saving}%` : "حفظ بدون إنترنت"}
+            {offline === "saved"
+              ? isEnglish ? "✓ Saved offline" : "✓ محفوظة بدون إنترنت"
+              : saving !== null
+                ? isEnglish ? `Saving ${saving}%` : `جاري الحفظ ${saving}%`
+                : isEnglish ? "Save offline" : "حفظ بدون إنترنت"}
           </button>
         </div>
       </div>
@@ -408,17 +431,26 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           <div className="mx-auto max-w-2xl space-y-3">
             <div className="flex items-center justify-between text-xs text-brand-cream/50">
               <span>
-                سورة {page.surahs.find((row) => row.id === selected.s)?.name ?? ""} · آية {toArabicNumber(selected.a)}
+                {isEnglish
+                  ? `${englishName(surahsIndex.find((row) => row.id === selected.s))} · Ayah ${selected.a}`
+                  : `سورة ${page.surahs.find((row) => row.id === selected.s)?.name ?? ""} · آية ${toArabicNumber(selected.a)}`}
               </span>
               <button type="button" onClick={() => setSelected(null)} className="rounded-full border border-brand-cream/20 px-3 py-1 text-brand-cream/70">
-                إغلاق
+                {isEnglish ? "Close" : "إغلاق"}
               </button>
             </div>
             <p className="font-arabic text-lg leading-9 text-brand-gold">{selected.text}</p>
             <p className="text-sm leading-8 text-brand-cream/75">
-              {tafsir ? tafsir[`${selected.s}:${selected.a}`] ?? "التفسير غير متاح لهذه الآية." : "بنحمّل التفسير…"}
+              {tafsir
+                ? tafsir[`${selected.s}:${selected.a}`] ??
+                  (isEnglish ? "No tafsir is recorded for this ayah yet." : "التفسير غير متاح لهذه الآية.")
+                : isEnglish ? "Loading the tafsir…" : "بنحمّل التفسير…"}
             </p>
-            <p className="text-[11px] text-brand-cream/40">التفسير: التفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف.</p>
+            <p className="text-[11px] text-brand-cream/40">
+              {isEnglish
+                ? "Tafsir: Al-Muyassar — King Fahd Complex for the Printing of the Holy Quran."
+                : "التفسير: التفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف."}
+            </p>
           </div>
         </div>
       ) : null}
@@ -430,10 +462,14 @@ function MushafLeaf({
   page,
   totalPages,
   onAyah,
+  isEnglish,
+  surahsIndex,
 }: {
   page: MushafPage;
   totalPages: number;
   onAyah: (surah: number, ayah: number, text: string) => void;
+  isEnglish: boolean;
+  surahsIndex: SurahMeta[];
 }) {
   let previousSurah = 0;
   return (
@@ -449,7 +485,11 @@ function MushafLeaf({
                 {startsSurah ? (
                   <>
                     <span className="mushaf-surah-band">
-                      <span className="mushaf-surah-name">سورة {surah?.name ?? ""}</span>
+                      <span className="mushaf-surah-name">
+                        {isEnglish
+                          ? englishName(surahsIndex.find((row) => row.id === ayah.s))
+                          : `سورة ${surah?.name ?? ""}`}
+                      </span>
                     </span>
                     {ayah.b === 1 ? <span className="mushaf-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</span> : null}
                   </>
@@ -466,7 +506,7 @@ function MushafLeaf({
                   {ayah.t}
                   <span className="mushaf-ayah-number">{toArabicNumber(ayah.a)}</span>
                   {ayah.sajda === 1 ? (
-                    <span className="mushaf-sajda" title="موضع سجدة">
+                    <span className="mushaf-sajda" title={isEnglish ? "Prostration verse" : "موضع سجدة"}>
                       ۩
                     </span>
                   ) : null}

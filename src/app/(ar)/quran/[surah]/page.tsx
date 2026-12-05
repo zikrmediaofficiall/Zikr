@@ -1,6 +1,7 @@
 import { notFound, permanentRedirect } from "next/navigation";
 
 import { readMushafIndex } from "@/lib/content/mushaf";
+import { getRequestLocale } from "@/lib/i18n/server";
 
 /**
  * The surah reader is retired: reading, recitation, tafsir, wird, favourites and
@@ -15,11 +16,14 @@ export default async function QuranSurahRedirect({
 }: {
   params: Promise<{ surah: string }>;
 }) {
-  const { surah } = await params;
+  const [{ surah }, locale] = await Promise.all([params, getRequestLocale()]);
   const index = await readMushafIndex();
   const row = index.surahs.find(
     (item) => String(item.id) === surah || item.slug === surah,
   );
   if (!row?.page) notFound();
-  permanentRedirect(`/mushaf/${row.page}`);
+  // The English tree renders this same page, so the redirect has to keep the
+  // reader in the language they were browsing.
+  const prefix = locale === "en" ? "/en" : "";
+  permanentRedirect(`${prefix}/mushaf/${row.page}`);
 }

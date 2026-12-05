@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuranWird } from '@/features/quran/hooks/use-quran-wird';
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface MarkSurahReadProps {
   surahId: number;
@@ -13,6 +14,7 @@ interface MarkSurahReadProps {
  * the surah as read, advancing their daily wird and khatma progress.
  */
 export function MarkSurahRead({ surahId, lastAyah }: MarkSurahReadProps) {
+  const { isEnglish } = useLanguage();
   const { recordRead, loaded } = useQuranWird();
   const [done, setDone] = useState(false);
 
@@ -26,7 +28,7 @@ export function MarkSurahRead({ surahId, lastAyah }: MarkSurahReadProps) {
         setTimeout(() => setDone(false), 2500);
       }}
       className="inline-flex items-center gap-2 rounded-xl border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-brand-gold transition-colors hover:bg-brand-gold/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
-      aria-label="تسجيل قراءة السورة في وردي"
+      aria-label={isEnglish ? "Mark this surah as read in your wird" : "تسجيل قراءة السورة في وردي"}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -46,7 +48,7 @@ export function MarkSurahRead({ surahId, lastAyah }: MarkSurahReadProps) {
           </>
         )}
       </svg>
-      {done ? 'أُضيفت لوردك' : 'أتممت قراءة السورة'}
+      {done ? (isEnglish ? 'Added to your wird' : 'أُضيفت لوردك') : (isEnglish ? 'Mark surah as read' : 'أتممت قراءة السورة')}
     </button>
   );
 }

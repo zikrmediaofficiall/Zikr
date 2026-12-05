@@ -11,6 +11,7 @@ import {
   type MushafPage,
 } from "@/lib/content/mushaf";
 import { pageMetadata } from "@/lib/site";
+import { getRequestLocale } from "@/lib/i18n/server";
 
 type PageProps = { params: Promise<{ page: string }> };
 
@@ -20,25 +21,44 @@ export function generateStaticParams() {
   return Array.from({ length: MUSHAF_TOTAL_PAGES }, (_, index) => ({ page: String(index + 1) }));
 }
 
-function describe(data: MushafPage): string {
+const englishSurahName = (slug: string) =>
+  slug
+    .split("-")
+    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : part))
+    .join("-");
+
+function describe(data: MushafPage, isEnglish: boolean, slugs: Map<number, string>): string {
+  if (isEnglish) {
+    const names = data.surahs.map((surah) => englishSurahName(slugs.get(surah.id) ?? surah.name));
+    return names.length > 0 ? `Surah ${names.join(" and ")}` : `Page ${data.page}`;
+  }
   const names = data.surahs.map((surah) => `سورة ${surah.name}`).join(" و");
   return names || `صفحة ${data.page}`;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { page } = await params;
+  const [{ page }, locale] = await Promise.all([params, getRequestLocale()]);
+  const isEnglish = locale === "en";
   const number = Number(page);
   if (!isValidPage(number)) {
     return pageMetadata({
-      title: "المصحف الشريف | ذِكرٌ",
-      description: "المصحف الشريف كاملًا بالرسم العثماني على 604 صفحة.",
+      title: isEnglish ? "The Holy Mushaf | ZIKR" : "المصحف الشريف | ذِكرٌ",
+      description: isEnglish
+        ? "The complete Holy Mushaf in Uthmani script across 604 pages."
+        : "المصحف الشريف كاملًا بالرسم العثماني على 604 صفحة.",
       path: "/mushaf",
     });
   }
-  const data = await readMushafPage(number);
+  const [data, index] = await Promise.all([readMushafPage(number), readMushafIndex()]);
+  const slugs = new Map(index.surahs.map((row) => [row.id, row.slug]));
+  const label = describe(data, isEnglish, slugs);
   return pageMetadata({
-    title: `${describe(data)} · صفحة ${number} من المصحف | ذِكرٌ`,
-    description: `صفحة ${number} من المصحف الشريف (${describe(data)}) بالرسم العثماني، جزء ${data.juz ?? "—"}.`,
+    title: isEnglish
+      ? `${label} · Page ${number} of the Mushaf | ZIKR`
+      : `${label} · صفحة ${number} من المصحف | ذِكرٌ`,
+    description: isEnglish
+      ? `Page ${number} of the Holy Mushaf (${label}) in Uthmani script, juz ${data.juz ?? "—"}.`
+      : `صفحة ${number} من المصحف الشريف (${label}) بالرسم العثماني، جزء ${data.juz ?? "—"}.`,
     path: `/mushaf/${number}`,
   });
 }
@@ -64,7 +84,12 @@ export default async function MushafPageRoute({ params }: PageProps) {
         nextPage={next}
         totalPages={MUSHAF_TOTAL_PAGES}
         reciters={reciters}
-        surahsIndex={index.surahs.map((row) => ({ id: row.id, name: row.name, ayahs: row.ayahs }))}
+        surahsIndex={index.surahs.map((row) => ({
+          id: row.id,
+          name: row.name,
+          ayahs: row.ayahs,
+          slug: row.slug,
+        }))}
       />
     </main>
   );
