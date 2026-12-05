@@ -63,7 +63,16 @@ jobs:
             echo "Cloudflare secrets are not set yet; the build above is the only gate."
             exit 0
           fi
-          npx wrangler deploy
+          npx wrangler deploy 2>&1 | tee /tmp/wrangler-deploy.log
+
+      # Startup CPU is what rejected the build on 2026-12-05 ("Script startup
+      # exceeded CPU time limit"), and it is the one number that tells us how
+      # much headroom is left. Wrangler prints it on every successful deploy, so
+      # record it next to the bundle size on the run summary.
+      - name: Report startup CPU headroom
+        if: always()
+        run: |
+          node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log >> "$GITHUB_STEP_SUMMARY"
 
       # Warm the cache and prove the deploy is healthy before anything else runs.
       # A cold Worker on the free plan (10ms CPU/request against a 16-19ms p50)
