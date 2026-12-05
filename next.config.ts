@@ -1,5 +1,18 @@
 import type { NextConfig } from 'next';
 import { PRODUCTION_URL } from './src/lib/site';
+import { SURAH_START_PAGE } from './src/lib/content/surah-pages';
+
+/**
+ * The retired surah reader redirects to the Mushaf page that starts the surah.
+ * These live in the router manifest rather than in the page component so a
+ * redirect costs a route match instead of a full server render: when the page
+ * did the redirect, every /quran/{surah} hit paid an SSR pass on the Worker and
+ * the heavier ones intermittently failed with 1102 (resource limits).
+ */
+const surahRedirects = Object.entries(SURAH_START_PAGE).flatMap(([surah, page]) => [
+  { source: `/quran/${surah}`, destination: `/mushaf/${page}`, permanent: true },
+  { source: `/en/quran/${surah}`, destination: `/en/mushaf/${page}`, permanent: true },
+]);
 
 const canonicalClientSiteUrl = PRODUCTION_URL;
 
@@ -60,6 +73,8 @@ const nextConfig: NextConfig = {
     { source: '/sitemap-content/:id.xml', destination: '/sitemap-content/:id' },
   ],
   redirects: async () => [
+    // Surah reader retirement (114 x 2 locales), matched before any page renders.
+    ...surahRedirects,
     { source: '/home', destination: '/', permanent: false },
     // Search Console still has the old /sitemap submission; point it to the real index.
     { source: '/sitemap', destination: '/sitemap-index.xml', permanent: true },
