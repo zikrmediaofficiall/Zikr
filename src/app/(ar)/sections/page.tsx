@@ -3,7 +3,6 @@ import { Container } from "@/components/ui/container";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
-import { CARD_TONE_CLASSES as toneClasses, ICON_TONE_CLASSES, toneForGroup } from "@/lib/navigation/tone";
 import { getSectionVisibility, getSectionDisplayOrder } from "@/features/site-content/services/site-content";
 import { getRequestLocale } from "@/lib/i18n/server";
 
@@ -69,32 +68,33 @@ export default async function SectionsPage({
   const searchSuffix = query ? "&q=" + encodeURIComponent(query) : "";
 
   return (
+    <div className="min-h-screen bg-[#fbf7ef] text-brand-emeraldDeep">
     <Container className="py-8 sm:py-12" dir={dir}>
       <section className="relative overflow-hidden rounded-[2rem] border border-brand-gold/20 bg-[radial-gradient(circle_at_80%_0%,rgba(199,168,107,0.16),transparent_34%),linear-gradient(135deg,#0b3329,#061b15)] p-6 sm:p-10">
         <div className="relative max-w-5xl">
-          <span className="inline-flex items-center rounded-full border border-brand-gold/20 bg-black/20 px-3 py-1 text-xs text-brand-gold">
+          <span className="inline-flex items-center rounded-full border border-brand-gold/20 bg-black/25 px-3 py-1 text-xs text-brand-gold">
             {isEnglish ? "Explore ZIKR" : "خريطة المنصة"}
           </span>
           <h1 className="mt-4 text-3xl font-bold text-brand-gold sm:text-5xl">
             {isEnglish ? "Find the right place to start" : "كل ذِكر في مكانه الصحيح"}
           </h1>
-          <p className="mt-4 max-w-4xl text-sm leading-8 text-brand-cream/75 sm:text-base">
+          <p className="mt-4 max-w-4xl text-sm leading-8 text-[#f7f1e3]/80 sm:text-base">
             {isEnglish
               ? "Browse the platform by topic, search by title or description, and open a focused path without navigating through duplicate links."
               : "استكشف المنصة حسب الموضوع، وابحث باسم القسم أو وصفه، وافتح المسار المناسب دون قوائم طويلة أو روابط مكررة."}
           </p>
-          <div className="mt-5 flex flex-wrap gap-3 text-xs text-brand-cream/60">
-            <span className="rounded-full border border-brand-gold/15 bg-black/15 px-3 py-1.5">
+          <div className="mt-5 flex flex-wrap gap-3 text-xs text-[#f7f1e3]/70">
+            <span className="rounded-full border border-brand-gold/25 bg-black/25 px-3 py-1.5">
               {totalVisibleGroups} {isEnglish ? "groups" : "مجموعات ظاهرة"}
             </span>
-            <span className="rounded-full border border-brand-gold/15 bg-black/15 px-3 py-1.5">
+            <span className="rounded-full border border-brand-gold/25 bg-black/25 px-3 py-1.5">
               {totalVisibleItems} {isEnglish ? "available paths" : "مسارات متاحة"}
             </span>
           </div>
         </div>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-brand-gold/15 bg-black/15 p-4 sm:p-5" aria-label={isEnglish ? "Search sections" : "البحث في الأقسام"}>
+      <section className="mt-6 rounded-2xl border border-brand-gold/15 bg-white/60 p-4 sm:p-5" aria-label={isEnglish ? "Search sections" : "البحث في الأقسام"}>
         <form action="/sections" method="get" className="flex flex-col gap-2 sm:flex-row">
           {selectedGroup ? <input type="hidden" name="group" value={selectedGroup} /> : null}
           <label htmlFor="sections-search" className="sr-only">{isEnglish ? "Search sections" : "ابحث في الأقسام"}</label>
@@ -104,19 +104,19 @@ export default async function SectionsPage({
             name="q"
             defaultValue={query}
             placeholder={isEnglish ? "Search Quran, hadith, audio, stories..." : "ابحث عن القرآن أو الحديث أو الصوتيات أو القصص..."}
-            className="min-h-12 min-w-0 flex-1 rounded-xl border border-brand-gold/15 bg-black/25 px-4 text-sm text-brand-cream outline-none placeholder:text-brand-cream/35 focus:border-brand-gold/45"
+            className="min-h-12 min-w-0 flex-1 rounded-xl border border-brand-gold/15 bg-white/70 px-4 text-sm text-brand-emeraldDeep outline-none placeholder:text-brand-emeraldDeep/30 focus:border-brand-gold/45"
           />
           <button type="submit" className="min-h-12 rounded-xl bg-brand-gold px-6 py-3 text-sm font-bold text-brand-emeraldDeep transition hover:bg-brand-goldSoft">
             {isEnglish ? "Search" : "بحث"}
           </button>
           {query || selectedGroup ? (
-            <Link href="/sections" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-brand-gold/20 px-4 text-sm text-brand-cream/65 hover:border-brand-gold/40 hover:text-brand-gold">
+            <Link href="/sections" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-brand-gold/20 px-4 text-sm text-brand-emeraldDeep/65 hover:border-brand-gold/40 hover:text-brand-gold">
               {isEnglish ? "Clear filters" : "مسح التصفية"}
             </Link>
           ) : null}
         </form>
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={isEnglish ? "Filter by group" : "تصفية حسب المجموعة"}>
-          <Link href={"/sections?q=" + encodeURIComponent(query)} aria-current={!selectedGroup ? "true" : undefined} className={"shrink-0 rounded-full border px-3 py-2 text-xs transition " + (!selectedGroup ? "border-brand-gold/40 bg-brand-gold/10 text-brand-gold" : "border-brand-gold/10 text-brand-cream/55 hover:border-brand-gold/30")}>
+          <Link href={"/sections?q=" + encodeURIComponent(query)} aria-current={!selectedGroup ? "true" : undefined} className={"shrink-0 rounded-full border px-3 py-2 text-xs transition " + (!selectedGroup ? "border-brand-gold/40 bg-brand-gold/10 text-brand-gold" : "border-brand-gold/10 text-brand-emeraldDeep/60 hover:border-brand-gold/30")}>
             {isEnglish ? "All groups" : "كل الأقسام"}
           </Link>
           {SITE_CATALOG.filter((group) => group.items.some((item) => visibility[getCatalogItemKey(item.href)] !== false)).map((group) => (
@@ -124,7 +124,7 @@ export default async function SectionsPage({
               key={group.id}
               href={"/sections?group=" + encodeURIComponent(group.id) + searchSuffix}
               aria-current={selectedGroup === group.id ? "true" : undefined}
-              className={"shrink-0 rounded-full border px-3 py-2 text-xs transition " + (selectedGroup === group.id ? "border-brand-gold/40 bg-brand-gold/10 text-brand-gold" : "border-brand-gold/10 text-brand-cream/55 hover:border-brand-gold/30")}
+              className={"shrink-0 rounded-full border px-3 py-2 text-xs transition " + (selectedGroup === group.id ? "border-brand-gold/40 bg-brand-gold/10 text-brand-gold" : "border-brand-gold/10 text-brand-emeraldDeep/60 hover:border-brand-gold/30")}
             >
               {isEnglish ? group.en : group.ar}
             </Link>
@@ -139,7 +139,7 @@ export default async function SectionsPage({
             return (
               <section id={group.id} key={group.id} aria-labelledby={group.id + "-heading"} className="scroll-mt-24">
                 <div className="mb-5 flex items-start gap-3">
-                  <span className={"mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border " + ICON_TONE_CLASSES[toneForGroup(group.id)]}>
+                  <span className="mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-gold/30 bg-brand-gold/10 text-[#8a6828]">
                     <GroupIcon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -147,14 +147,14 @@ export default async function SectionsPage({
                       <h2 id={group.id + "-heading"} className="text-2xl font-bold text-brand-gold">
                         {isEnglish ? group.en : group.ar}
                       </h2>
-                      <span className="rounded-full border border-brand-cream/10 px-2.5 py-0.5 text-[11px] text-brand-cream/55">
+                      <span className="rounded-full border border-brand-cream/10 px-2.5 py-0.5 text-[11px] text-brand-emeraldDeep/60">
                         {group.items.length} {isEnglish ? "paths" : "مسارات"}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-brand-cream/45">
+                    <p className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-brand-emeraldDeep/50">
                       {isEnglish ? group.ar : group.en}
                     </p>
-                    <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/65">
+                    <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-emeraldDeep/65">
                       {isEnglish ? group.descriptionEn : group.descriptionAr}
                     </p>
                   </div>
@@ -166,16 +166,16 @@ export default async function SectionsPage({
                       <Link
                         key={item.href}
                         href={item.href}
-                        className={"group rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5 " + (toneClasses[item.tone] ?? toneClasses.tools)}
+                        className="group rounded-2xl border border-brand-gold/25 bg-white/70 p-4 shadow-[0_10px_28px_rgba(14,75,69,0.07)] transition duration-200 hover:-translate-y-0.5 hover:border-brand-gold/55 hover:bg-white/90"
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <span className={"inline-flex h-10 w-10 items-center justify-center rounded-xl border " + (ICON_TONE_CLASSES[item.tone] ?? ICON_TONE_CLASSES.tools)}>
+                          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-brand-gold/30 bg-brand-gold/10 text-[#8a6828]">
                             <ItemIcon className="h-5 w-5" aria-hidden="true" />
                           </span>
-                          <ChevronLeft className="mt-1 h-4 w-4 text-brand-cream/35 transition-transform group-hover:-translate-x-1 group-hover:text-brand-gold" aria-hidden="true" />
+                          <ChevronLeft className="mt-1 h-4 w-4 text-brand-emeraldDeep/30 transition-transform group-hover:-translate-x-1 group-hover:text-[#8a6828]" aria-hidden="true" />
                         </div>
-                        <h3 className="mt-4 text-lg font-bold text-brand-cream group-hover:text-brand-gold">{isEnglish ? item.en : item.ar}</h3>
-                        <p className="mt-2 text-sm leading-7 text-brand-cream/60">{isEnglish ? item.descriptionEn : item.descriptionAr}</p>
+                        <h3 className="mt-4 text-lg font-bold text-brand-emeraldDeep group-hover:text-[#8a6828]">{isEnglish ? item.en : item.ar}</h3>
+                        <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/65">{isEnglish ? item.descriptionEn : item.descriptionAr}</p>
                       </Link>
                     );
                   })}
@@ -185,9 +185,9 @@ export default async function SectionsPage({
           })}
         </div>
       ) : (
-        <div className="mt-8 rounded-2xl border border-brand-gold/15 bg-black/15 p-8 text-center">
+        <div className="mt-8 rounded-2xl border border-brand-gold/15 bg-white/60 p-8 text-center">
           <h2 className="text-lg font-bold text-brand-gold">{isEnglish ? "No matching sections" : "لا توجد أقسام مطابقة"}</h2>
-          <p className="mt-2 text-sm leading-7 text-brand-cream/55">
+          <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/60">
             {isEnglish ? "Try a different search or clear the group filter." : "جرّب عبارة بحث أخرى أو امسح تصفية المجموعة."}
           </p>
           <Link href="/sections" className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-brand-gold/25 px-4 text-sm text-brand-gold hover:bg-brand-gold/10">
@@ -198,12 +198,13 @@ export default async function SectionsPage({
 
       <section className="mt-12 rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-5 sm:p-7">
         <h2 className="text-xl font-bold text-brand-gold">{isEnglish ? "One clear home for every feature" : "قاعدة التنظيم"}</h2>
-        <p className="mt-3 max-w-4xl text-sm leading-7 text-brand-cream/70">
+        <p className="mt-3 max-w-4xl text-sm leading-7 text-brand-emeraldDeep/70">
           {isEnglish
             ? "Related features stay together in one place. Sections hidden by the platform administrators are removed from public navigation until they are enabled again."
             : "الوظائف المتشابهة تجتمع في مسار واحد. والأقسام التي يخفيها مديرو المنصة تختفي من دليل التصفح والقوائم العامة حتى إعادة تفعيلها."}
         </p>
       </section>
     </Container>
+    </div>
   );
 }
