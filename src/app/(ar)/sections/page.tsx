@@ -138,24 +138,26 @@ export default async function SectionsPage({
             const GroupIcon = resolveIcon(group.icon);
             return (
               <section id={group.id} key={group.id} aria-labelledby={group.id + "-heading"} className="scroll-mt-24">
-                <div className="mb-5 flex items-end justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 text-brand-gold">
-                      <span className={"inline-flex h-9 w-9 items-center justify-center rounded-xl border " + ICON_TONE_CLASSES[toneForGroup(group.id)]}>
-                        <GroupIcon className="h-5 w-5" aria-hidden="true" />
+                <div className="mb-5 flex items-start gap-3">
+                  <span className={"mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border " + ICON_TONE_CLASSES[toneForGroup(group.id)]}>
+                    <GroupIcon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <h2 id={group.id + "-heading"} className="text-2xl font-bold text-brand-gold">
+                        {isEnglish ? group.en : group.ar}
+                      </h2>
+                      <span className="rounded-full border border-brand-cream/10 px-2.5 py-0.5 text-[11px] text-brand-cream/55">
+                        {group.items.length} {isEnglish ? "paths" : "مسارات"}
                       </span>
-                      <span className="text-xs font-semibold tracking-[0.18em] text-brand-gold/60">{group.en}</span>
                     </div>
-                    <h2 id={group.id + "-heading"} className="mt-2 text-2xl font-bold text-brand-gold">
-                      {isEnglish ? group.en : group.ar}
-                    </h2>
+                    <p className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-brand-cream/45">
+                      {isEnglish ? group.ar : group.en}
+                    </p>
                     <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/65">
                       {isEnglish ? group.descriptionEn : group.descriptionAr}
                     </p>
                   </div>
-                  <span className="hidden rounded-full border border-brand-cream/10 px-3 py-1 text-xs text-brand-cream/55 sm:inline-flex">
-                    {group.items.length} {isEnglish ? "paths" : "مسارات"}
-                  </span>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {group.items.map((item) => {
