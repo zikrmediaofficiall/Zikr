@@ -69,6 +69,21 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/backup/retention.mjs
 GITHUB_TOKEN=... node scripts/backup/verify-private.mjs zikrofficial-X/Zikr-mirror zikrmediaofficiall/Zikr
 ```
 
+## ٨. استرجاع نسخة من البكت
+
+سوبابيز بترفض أي أوبجكت أكبر من 50 ميجا، فـ `repo.bundle` (تاريخ الريبو كامل، ~120 ميجا) بيتخزن **مقسّم**: `repo.bundle.part-000` و`part-001` وهكذا.
+
+```bash
+# نزّل كل الأجزاء بنفس الاسم، وبعدين:
+cat repo.bundle.part-* > repo.bundle
+shasum -a 256 repo.bundle   # لازم يطابق sha256 اللي في upload-report.json
+git clone repo.bundle Zikr && cd Zikr && git branch -a
+```
+
+- `upload-report.json` (وبيظهر في مخرجات الرفع) فيه لكل ملف: الحجم والـ sha256 و`read_back_ok`، وللملفات المقسمة قائمة `chunks`.
+- الرفع idempotent: إعادة تشغيله على نفس البريفيكس بتتحقق من الموجود (409 Duplicate مش خطأ) بدل ما تفشل.
+- **المانيفست جوه السنابشوت فيه sha256 لكل جزء أصلي**، فلو الأجزاء اتجمعت والهاش طلع غلط، النسخة ترمى وتتعمل من جديد.
+
 ## قواعد ثابتة
 
 - الميرور والريبو لازم يفضلوا **خاص** — `verify-private.mjs` بيفشل لو واحد بقى عام.
