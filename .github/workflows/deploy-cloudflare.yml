@@ -65,7 +65,7 @@ jobs:
       - name: Post-deploy load check
         if: success()
         env:
-          LOAD_CHECK_BASE_URL: https://zikr.mediaofficial.workers.dev
+          LOAD_CHECK_BASE_URL: https://zikrmediaofficial.dpdns.org
         run: |
           sleep 20
           node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 50
