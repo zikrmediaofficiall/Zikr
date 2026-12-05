@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/site";
 import KidsGamesIndex from "@/features/kids/components/games/games-index";
 
-export const dynamic = "force-dynamic";
+// Static by design: the games index ships its own client bundle and reads nothing
+// per request, so it is prerendered at build and served from static assets.
+export const dynamic = "force-static";
 
 export const metadata: Metadata = pageMetadata({
   title: "عالم ذِكر للأطفال | الألعاب",
