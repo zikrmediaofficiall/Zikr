@@ -3,37 +3,48 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Today, in both calendars.
+ * Today's date as a calendar plate, not a sentence.
  *
- * The Gregorian date and the Hijri date belong together on an Islamic site: a
- * reader checking «ما تاريخ اليوم» expects both. The public pages are
- * prerendered at build time, so the date is resolved in the browser instead of
- * being frozen into the HTML — a build-time date would be wrong the next day.
+ * The Hijri date is the object: the month names the plate in Amiri, the day
+ * numeral carries it, the year closes it, and a hairline gold rule sets the
+ * quieter Gregorian line underneath — the shape of a printed Islamic calendar
+ * card, on the cream paper of the نور direction.
  *
- * Umm al-Qura is the calendar Saudi Arabia uses and the one Egyptian readers
- * recognise for Islamic dates; the Gregorian side follows the reader's locale.
+ * The public pages are prerendered at build time, so the date is resolved in the
+ * browser instead of being frozen into the HTML — a build-time date would be
+ * wrong the next day. The server HTML carries the frame and the labels only, so
+ * the markup is identical on every render.
+ *
+ * Umm al-Qura is the calendar Egyptian readers recognise for Islamic dates.
+ * Arabic-Indic digits are asked for explicitly: the default numbering system of
+ * the Arabic locales depends on the ICU build, and the two dates once sat next
+ * to each other in different digits on the live page.
  */
-function format(locale: 'ar' | 'en', date: Date) {
-  // Arabic-Indic digits are asked for explicitly: the default numbering system
-  // of 'ar-EG' varies with the ICU build, and the two dates sat next to each
-  // other in different digits on the live page.
-  const gregorian = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+type Parts = { day: string; month: string; year: string };
+
+function hijriParts(locale: 'ar' | 'en', date: Date): Parts {
+  const formatted = new Intl.DateTimeFormat(`${locale === 'ar' ? 'ar' : 'en'}-SA-u-ca-islamic-umalqura`, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    ...(locale === 'ar' ? { numberingSystem: 'arab' } : {}),
+  }).formatToParts(date);
+
+  const pick = (type: Intl.DateTimeFormatPartTypes) => formatted.find((part) => part.type === type)?.value ?? '';
+  return { day: pick('day'), month: pick('month'), year: pick('year') };
+}
+
+function gregorianLine(locale: 'ar' | 'en', date: Date): string {
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     ...(locale === 'ar' ? { numberingSystem: 'arab' } : {}),
   }).format(date);
-
-  const hijri = new Intl.DateTimeFormat(`${locale === 'ar' ? 'ar' : 'en'}-SA-u-ca-islamic-umalqura`, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    ...(locale === 'ar' ? { numberingSystem: 'arab' } : {}),
-  }).format(date);
-
-  return { gregorian, hijri };
 }
+
+type Today = Parts & { gregorian: string; iso: string };
 
 export function DualDate({
   locale = 'ar',
@@ -42,28 +53,38 @@ export function DualDate({
   locale?: 'ar' | 'en';
   className?: string;
 }) {
-  const [today, setToday] = useState<{ gregorian: string; hijri: string; iso: string } | null>(null);
+  const [today, setToday] = useState<Today | null>(null);
 
   useEffect(() => {
     const now = new Date();
-    const formatted = format(locale, now);
-    setToday({ ...formatted, iso: now.toISOString().slice(0, 10) });
+    setToday({
+      ...hijriParts(locale, now),
+      gregorian: gregorianLine(locale, now),
+      iso: now.toISOString().slice(0, 10),
+    });
   }, [locale]);
 
-  // The prerendered HTML carries the labels only; the numbers arrive with the
-  // browser's own clock, so the markup is identical on every render.
+  const arabic = locale === 'ar';
+
   return (
-    <p className={`dual-date ${className}`.trim()} aria-live="polite">
-      <time dateTime={today?.iso}>
-        <span className="dual-date-gregorian">{today?.gregorian ?? (locale === 'ar' ? 'التاريخ الميلادي' : 'Gregorian date')}</span>
-        <span aria-hidden="true" className="dual-date-sep">
-          ·
-        </span>
-        <span className="dual-date-hijri">
-          <span className="dual-date-hijri-label">{locale === 'ar' ? 'هجريًا' : 'Hijri'}</span>{' '}
-          {today?.hijri ?? (locale === 'ar' ? 'التاريخ الهجري' : 'Hijri date')}
-        </span>
-      </time>
-    </p>
+    <figure
+      className={`dual-date-plate ${className}`.trim()}
+      dir={arabic ? 'rtl' : 'ltr'}
+      aria-label={arabic ? 'تاريخ اليوم بالتقويمين' : "Today's date in both calendars"}
+    >
+      <figcaption className="dual-date-hijri">
+        <span className="dual-date-month">{today ? today.month : arabic ? 'التاريخ الهجري' : 'Hijri date'}</span>
+        <time className="dual-date-body" dateTime={today?.iso}>
+          <span className="dual-date-day">{today ? today.day : '—'}</span>
+          <span className="dual-date-year">
+            {today ? `${today.year}${arabic ? ' هـ' : ' AH'}` : arabic ? 'هجري' : 'Hijri'}
+          </span>
+        </time>
+      </figcaption>
+      <span className="dual-date-rule" aria-hidden="true" />
+      <p className="dual-date-gregorian">
+        {today ? today.gregorian : arabic ? 'التاريخ الميلادي' : 'Gregorian date'}
+      </p>
+    </figure>
   );
 }

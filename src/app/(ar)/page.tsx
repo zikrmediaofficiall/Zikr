@@ -204,7 +204,7 @@ export default async function HomePage() {
             >
               {homeBody}
             </p>
-            <DualDate locale={isEnglish ? 'en' : 'ar'} className="mt-4 text-sm font-medium text-brand-cream/60" />
+            <DualDate locale={isEnglish ? 'en' : 'ar'} className="mt-6" />
             <form action="/search" method="get" role="search" className="mx-auto mt-7 w-full min-w-0 max-w-3xl" dir={dir}>
               <label htmlFor="home-search" className="sr-only">
                 {isEnglish ? 'Search ZIKR' : 'البحث في ذِكر'}

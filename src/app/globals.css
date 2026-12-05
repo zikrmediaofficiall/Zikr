@@ -800,32 +800,99 @@ footer {
 }
 
 /* Today in both calendars, on the hero. */
-.dual-date {
-  display: flex;
-  flex-wrap: wrap;
+/* Today's date on the home hero: a printed calendar plate, not a sentence. */
+.dual-date-plate {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
+  margin-inline: auto;
+  max-width: 100%;
+  padding: 1.05rem 1.7rem 1rem;
+  border: 1px solid rgba(168, 129, 58, 0.4);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(199, 168, 107, 0.16), transparent 62%),
+    linear-gradient(180deg, #fdfaf2 0%, #f5eddc 100%);
+  box-shadow: 0 14px 34px rgba(14, 75, 69, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   letter-spacing: 0;
 }
 
-.dual-date time {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-}
-
-.dual-date-sep {
-  opacity: 0.5;
+.dual-date-plate::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(168, 129, 58, 0.24);
+  border-radius: 15px;
+  pointer-events: none;
 }
 
 .dual-date-hijri {
-  color: var(--gold-strong, #8a6828);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  font-family: var(--font-amiri), var(--font-noto-arabic), serif;
+  color: #8a6828;
+  line-height: 1.05;
+  white-space: nowrap;
 }
 
-.dual-date-hijri-label {
-  font-size: 0.8em;
-  opacity: 0.75;
+.dual-date-month {
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  opacity: 0.92;
+}
+
+.dual-date-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.dual-date-day {
+  font-size: 3.1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dual-date-year {
+  font-size: 0.86rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.dual-date-rule {
+  display: block;
+  width: 92px;
+  height: 1px;
+  margin-block: 0.15rem;
+  background: linear-gradient(90deg, transparent, rgba(168, 129, 58, 0.85), transparent);
+}
+
+.dual-date-gregorian {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #5d6b62;
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .dual-date-plate {
+    padding-inline: 1.15rem;
+  }
+  .dual-date-day {
+    font-size: 2.7rem;
+  }
+  .dual-date-gregorian {
+    font-size: 0.72rem;
+  }
+}
+  .dual-date-gregorian {
+    font-size: 0.74rem;
+  }
 }
