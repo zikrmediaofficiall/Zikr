@@ -5,9 +5,9 @@ import ArabicPage from "@/app/(ar)/mushaf/[page]/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
 export default withEnglishLocale(ArabicPage);
-export const dynamicParams = false;
-export const dynamic = "force-static";
 export const revalidate = false;
-
+export const dynamic = "force-static";
+export const dynamicParams = false;
+export { generateStaticParams } from "@/app/(ar)/mushaf/[page]/page";
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/mushaf/[page]");

@@ -51,7 +51,7 @@ function buildMirror(rel) {
   const withoutFile = rel.replace(/\/?page\.tsx$/, "");
   const modulePath = withoutFile ? `@/app/(ar)/${withoutFile}/page` : "@/app/(ar)/page";
   const path = routePath(rel);
-  const hasStaticParams = /export\s+(const|async function)\s+generateStaticParams/.test(source);
+  const hasStaticParams = /export\s+(const|async function|function)\s+generateStaticParams/.test(source);
   const lines = [
     HEADER,
     `import * as arabicPage from "${modulePath}";`,

@@ -6,5 +6,6 @@ import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
 export default withEnglishLocale(ArabicPage);
 export const revalidate = 3600;
+export { generateStaticParams } from "@/app/(ar)/lessons/[track]/page";
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/lessons/[track]");
