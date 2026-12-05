@@ -118,9 +118,12 @@ if (forbiddenVercelFallback.test(templateVideo)) {
 const siteSource = read("src/lib/site.ts");
 // The canonical origin is configuration now: it must read NEXT_PUBLIC_SITE_URL and
 // fall back to the live Worker host, never to the retired Vercel deployment.
+// The origin must stay configuration: NEXT_PUBLIC_SITE_URL with an https
+// fallback. The fallback host moves with the deployment (Worker, then the custom
+// domain), so assert its shape instead of pinning one hostname.
 if (
   !siteSource.includes("process.env.NEXT_PUBLIC_SITE_URL") ||
-  !siteSource.includes('"https://zikr.mediaofficial.workers.dev"')
+  !/\|\|\s*\n\s*"https:\/\/[a-z0-9.-]+";/.test(siteSource)
 ) {
   fail("PRODUCTION_URL constant drifted");
 }
