@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
+import Link from 'next/link';
 import { Container } from '@/components/ui/container';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { getVideoBySlug } from '@/features/videos/services/videos';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
 import { pageMetadata } from '@/lib/site';
 import { RelatedContent } from "@/components/content/related-content";
 import { VideoRightsDisclosure } from "@/components/video/video-rights-disclosure";
+import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 
 export const dynamic = 'force-dynamic';
 
@@ -42,22 +42,40 @@ export async function generateMetadata({ params }: VideoDetailPageProps): Promis
   });
 }
 
+function formatDuration(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const rest = (seconds % 60).toString().padStart(2, '0');
+  return `${minutes}:${rest}`;
+}
+
 export default async function VideoDetailPage({ params }: VideoDetailPageProps) {
   const { slug } = await params;
   const video = await loadVideo(slug);
   if (!video) {
     return (
-      <Container className="py-16 max-w-3xl">
-        <Card className="space-y-4 p-8 text-center">
-          <h1 className="text-2xl font-bold text-brand-gold">الفيديو غير موجود</h1>
-          <p className="leading-7 text-brand-cream/70">
-            ربما حُذف الفيديو أو لم يعد متاحًا للعامة. يمكنك العودة إلى مكتبة الفيديوهات.
-          </p>
-          <div className="flex justify-center">
-            <Button href="/videos" variant="secondary">العودة إلى الفيديوهات</Button>
-          </div>
-        </Card>
-      </Container>
+      <div className="min-h-screen bg-[#fbf7ef] text-brand-emeraldDeep">
+        <Container className="max-w-3xl py-20">
+          <DetailCard className="space-y-4 text-center">
+            <h1
+              className="text-2xl font-bold text-[#8a6828]"
+              style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
+            >
+              الفيديو غير موجود
+            </h1>
+            <p className="leading-7 text-brand-emeraldDeep/70">
+              ربما حُذف الفيديو أو لم يعد متاحًا للعامة. يمكنك العودة إلى مكتبة الفيديوهات.
+            </p>
+            <p>
+              <Link
+                href="/videos"
+                className="inline-flex rounded-full border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-[#8a6828] hover:bg-brand-gold/10"
+              >
+                العودة إلى الفيديوهات
+              </Link>
+            </p>
+          </DetailCard>
+        </Container>
+      </div>
     );
   }
 
@@ -88,70 +106,74 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   }
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
 
+  const facts = [
+    "مقطع مرئي",
+    `${video.views.toLocaleString("ar-EG")} مشاهدة`,
+    ...(video.duration ? [formatDuration(video.duration)] : []),
+  ];
+
   return (
-    <Container className="py-12 space-y-8 max-w-4xl">
-      <Button href="/videos" variant="ghost">العودة إلى الفيديوهات</Button>
+    <DetailShell
+      sectionHref="/videos"
+      sectionLabel="الفيديوهات"
+      title={video.title}
+      facts={facts}
+    >
+      <div className="space-y-8">
+        {video.youtubeId ? (
+          <div className="aspect-video w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-black">
+            <iframe
+              width="100%"
+              height="100%"
+              src={`https://www.youtube.com/embed/${video.youtubeId}`}
+              title={video.title}
+              frameBorder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        ) : directVideoUrl ? (
+          <div className="aspect-video w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-black">
+            <video
+              className="h-full w-full object-contain"
+              controls
+              playsInline
+              preload="metadata"
+              poster={video.thumbnailUrl || undefined}
+              src={directVideoUrl}
+            >
+              متصفحك لا يدعم تشغيل الفيديو.
+            </video>
+          </div>
+        ) : null}
 
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl font-bold text-brand-gold">{video.title}</h1>
-      </div>
-
-      {video.youtubeId ? (
-        <div className="w-full aspect-video rounded-lg overflow-hidden bg-black">
-          <iframe
-            width="100%"
-            height="100%"
-            src={`https://www.youtube.com/embed/${video.youtubeId}`}
-            title={video.title}
-            frameBorder="0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
+        <div className="flex justify-center">
+          <VideoLikeButton videoId={video.id} />
         </div>
-      ) : directVideoUrl ? (
-        <div className="w-full aspect-video rounded-lg overflow-hidden bg-black">
-          <video
-            className="h-full w-full object-contain"
-            controls
-            playsInline
-            preload="metadata"
-            poster={video.thumbnailUrl || undefined}
-            src={directVideoUrl}
-          >
-            متصفحك لا يدعم تشغيل الفيديو.
-          </video>
-        </div>
-      ) : null}
 
-      <div className="flex justify-center">
-        <VideoLikeButton videoId={video.id} />
-      </div>
-
-      <Card className="p-6 space-y-4 bg-black/30 border-brand-gold/30">
-        <div className="flex justify-between items-center text-sm text-brand-cream/70">
-          <span>{video.views} مشاهدة</span>
-          {video.duration ? (
-            <span>
-              {Math.floor(video.duration / 60)}:{(video.duration % 60).toString().padStart(2, '0')}
-            </span>
+        <DetailCard className="space-y-4">
+          {video.description ? (
+            <div className="space-y-2">
+              <h2 className="text-lg font-bold text-[#8a6828]">الوصف</h2>
+              <p className="leading-8 text-brand-emeraldDeep/85">{video.description}</p>
+            </div>
           ) : null}
-        </div>
-        {video.description ? (
-          <div className="space-y-2">
-            <h3 className="text-lg font-bold text-brand-gold">الوصف</h3>
-            <p className="text-brand-cream/90 leading-relaxed">{video.description}</p>
-          </div>
-        ) : null}
-        {publicCaption && publicCaption !== video.description ? (
-          <div className="space-y-2">
-            <h3 className="text-lg font-bold text-brand-gold">الكابشن</h3>
-            <p className="text-brand-cream/90 leading-relaxed">{publicCaption}</p>
-          </div>
-        ) : null}
-      </Card>
-      <VideoRightsDisclosure />
-      <RelatedContent type="video" slug={video.slug} isEnglish={false} />
+          {publicCaption && publicCaption !== video.description ? (
+            <div className="space-y-2">
+              <h2 className="text-lg font-bold text-[#8a6828]">الكابشن</h2>
+              <p className="leading-8 text-brand-emeraldDeep/85">{publicCaption}</p>
+            </div>
+          ) : null}
+          {!video.description && !publicCaption ? (
+            <p className="text-sm leading-7 text-brand-emeraldDeep/60">
+              لا يوجد وصف منشور لهذا المقطع بعد.
+            </p>
+          ) : null}
+        </DetailCard>
 
-    </Container>
+        <VideoRightsDisclosure tone="light" />
+        <RelatedContent type="video" slug={video.slug} isEnglish={false} tone="light" />
+      </div>
+    </DetailShell>
   );
 }

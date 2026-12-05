@@ -3,15 +3,14 @@ import { serializeJsonLd } from "@/lib/json-ld";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { Container } from "@/components/ui/container";
 import { AdSenseSlot } from "@/components/layout/adsense-slot";
-import { Card } from "@/components/ui/card";
 import { getArticleBySlug } from "@/features/articles/services/articles";
 import { RelatedContent } from "@/components/content/related-content";
 import type { Article } from "@/features/articles/types/articles";
 import { pageMetadata, siteConfig } from "@/lib/site";
 import { estimateReadingMinutes, PUBLIC_CONTENT_THRESHOLDS, splitEditorialParagraphs } from "@/lib/content-quality";
 import { getRequestLocale } from "@/lib/i18n/server";
+import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -145,135 +144,141 @@ export default async function ArticleDetailPage({
   const paragraphs = splitEditorialParagraphs(content);
   const wordCount = content.split(/\s+/).filter(Boolean).length;
   const readingMinutes = estimateReadingMinutes(content);
+  const publishedLabel = new Date(article.createdAt).toLocaleDateString(
+    isEnglish ? "en-GB" : "ar-EG",
+    { year: "numeric", month: "long", day: "numeric" },
+  );
+
+  const facts = [
+    isEnglish ? "Editorial article" : "مقالة تحريرية",
+    isEnglish ? `${readingMinutes} min read` : `${readingMinutes} دقيقة قراءة`,
+    isEnglish ? `${wordCount.toLocaleString("en-US")} words` : `${wordCount.toLocaleString("ar-EG")} كلمة`,
+    ...(references.length
+      ? [isEnglish ? `${references.length} sources` : `${references.length.toLocaleString("ar-EG")} مصدر`]
+      : []),
+    publishedLabel,
+  ];
 
   return (
-    <Container className="py-12 space-y-8 max-w-3xl" dir={isEnglish ? "ltr" : "rtl"}>
-      {/* Legacy articles carry no contentLocale; their body is Arabic, so the English
-          reader still gets the notice instead of an unexplained Arabic page. */}
-      {locale === "en" && (article.contentLocale === "ar" || article.contentLocale == null) && (
-        <aside className="rounded-2xl border border-brand-gold/20 bg-brand-gold/5 p-4 text-sm leading-7 text-brand-cream/80" role="status">
-          The English translation is not available yet. The original Arabic article is shown below.
-        </aside>
-      )}
-      {article.featuredImageUrl && (
-        <div className="w-full h-96 rounded-lg overflow-hidden">
-          <Image
-            src={article.featuredImageUrl}
-            width={800}
-            height={384}
-            sizes="(max-width: 768px) 100vw, 768px"
-            alt={article.title}
-            className="w-full h-full object-cover"
-          />
-        </div>
-      )}
-
-      <header className="text-center space-y-4">
-        <h1 className="text-4xl font-bold text-brand-gold">{article.title}</h1>
-        {article.summary && (
-          <p className="text-brand-cream/70 text-lg leading-8">{article.summary}</p>
+    <DetailShell
+      isEnglish={isEnglish}
+      sectionHref="/articles"
+      sectionLabel={isEnglish ? "Articles" : "المقالات"}
+      title={article.title}
+      subtitle={article.summary}
+      facts={facts}
+    >
+      <div dir={isEnglish ? "ltr" : "rtl"} className="space-y-8">
+        {/* Legacy articles carry no contentLocale; their body is Arabic, so the English
+            reader still gets the notice instead of an unexplained Arabic page. */}
+        {locale === "en" && (article.contentLocale === "ar" || article.contentLocale == null) && (
+          <aside
+            className="rounded-2xl border border-brand-gold/30 bg-brand-gold/10 p-4 text-sm leading-7 text-brand-emeraldDeep/80"
+            role="status"
+          >
+            The English translation is not available yet. The original Arabic article is shown below.
+          </aside>
         )}
-        <div className="flex flex-wrap justify-center gap-6 text-sm text-brand-cream/60">
-          {article.author && <span>{isEnglish ? "Author: " : "الكاتب: "}{article.author}</span>}
-          <time dateTime={article.createdAt}>
-            {new Date(article.createdAt).toLocaleDateString(isEnglish ? "en-US" : "ar-SA")}
-          </time>
-          <span aria-label={isEnglish ? "Approximate reading time" : "مدة القراءة التقريبية"}>{isEnglish ? `Reading: ${readingMinutes} min` : `قراءة: ${readingMinutes} دقيقة`}</span>
-          <span>{wordCount.toLocaleString(isEnglish ? "en-US" : "ar-EG")} {isEnglish ? "approx. words" : "كلمة تقريبًا"}</span>
-        </div>
-      </header>
-      <section className="grid gap-4 sm:grid-cols-3" aria-label={isEnglish ? "Reading summary" : "ملخص بيانات القراءة"}>
-        <div className="rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-4 text-center">
-          <p className="text-xs text-brand-cream/50">{isEnglish ? "Content type" : "نوع المادة"}</p>
-          <p className="mt-2 font-semibold text-brand-gold">{isEnglish ? "Educational editorial" : "مقالة تحريرية تعليمية"}</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-4 text-center">
-          <p className="text-xs text-brand-cream/50">{isEnglish ? "Available references" : "المراجع المتاحة"}</p>
-          <p className="mt-2 font-semibold text-brand-gold">{references.length.toLocaleString("ar-EG")} {isEnglish ? "sources" : "مصدرًا"}</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-4 text-center">
-          <p className="text-xs text-brand-cream/50">{isEnglish ? "How to use" : "طريقة الاستخدام"}</p>
-          <p className="mt-2 font-semibold text-brand-gold">{isEnglish ? "Read, then verify the source" : "اقرأ ثم تحقق من المصدر"}</p>
-        </div>
-      </section>
 
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: serializeJsonLd({
-            "@context": "https://schema.org",
-            "@type": "Article",
-            headline: article.title,
-            description: article.summary || undefined,
-            datePublished: article.createdAt,
-            author: { "@type": "Organization", name: article.author || (isEnglish ? "ZIKR Editorial Team" : "فريق ذِكر") },
-            publisher: { "@type": "Organization", name: "ZIKR" },
-            mainEntityOfPage: `${siteConfig.url}/articles/${article.slug}`,
-            keywords: article.tags?.join(", ") || undefined,
-          }),
-        }}
-      />
+        {article.featuredImageUrl ? (
+          <div className="w-full overflow-hidden rounded-2xl border border-brand-gold/25">
+            <Image
+              src={article.featuredImageUrl}
+              width={1200}
+              height={630}
+              sizes="(max-width: 768px) 100vw, 896px"
+              alt={article.title}
+              className="h-auto w-full object-cover"
+              priority
+            />
+          </div>
+        ) : null}
 
-      <Card className="p-8 space-y-6 bg-black/30 border-brand-gold/30">
-        <article className="prose prose-invert max-w-none text-brand-cream leading-9">
-          {paragraphs.map((paragraph, index) => (
-            <p key={`${article.slug}-paragraph-${index}`} className="mb-6 last:mb-0">
-              {paragraph}
-            </p>
-          ))}
-        </article>
-      </Card>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd({
+              "@context": "https://schema.org",
+              "@type": "Article",
+              headline: article.title,
+              description: article.summary || undefined,
+              datePublished: article.createdAt,
+              author: { "@type": "Organization", name: article.author || (isEnglish ? "ZIKR Editorial Team" : "فريق ذِكر") },
+              publisher: { "@type": "Organization", name: "ZIKR" },
+              mainEntityOfPage: `${siteConfig.url}/articles/${article.slug}`,
+              keywords: article.tags?.join(", ") || undefined,
+            }),
+          }}
+        />
 
-      <aside className="rounded-3xl border border-brand-gold/20 bg-brand-gold/5 p-5 text-sm leading-7 text-brand-cream/75">
-        {isEnglish
-          ? "This is an educational editorial page from the ZIKR team. When transmitting religious or historical information, we provide verification sources where possible. General articles are not personal fatwas or a substitute for qualified scholarly guidance."
-          : "هذه صفحة تحريرية تعليمية من فريق ذِكر. عند نقل نص شرعي أو معلومة تاريخية، نضع مصدر التحقق قدر الإمكان، ولا تُعد المقالات العامة فتوى شخصية أو بديلاً عن سؤال أهل العلم."}
-      </aside>
-
-      {references.length > 0 && (
-        <section
-          aria-labelledby="article-references"
-          className="rounded-3xl border border-brand-gold/20 bg-black/20 p-6"
-        >
-          <h2 id="article-references" className="text-xl font-bold text-brand-gold">
-            {isEnglish ? "References and verification sources" : "المراجع ومصادر التحقق"}
-          </h2>
-          <ol className="mt-4 space-y-3 text-sm leading-7 text-brand-cream/80">
-            {references.map((reference, index) => (
-              <li key={`${reference.url}-${index}`}>
-                <a
-                  href={reference.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-brand-gold underline decoration-brand-gold/50 underline-offset-4 hover:text-brand-cream"
-                >
-                  {reference.title}
-                </a>
-                {reference.sourceType && (
-                  <span className="ms-2 text-brand-cream/50">({reference.sourceType})</span>
-                )}
-              </li>
+        <DetailCard className="space-y-5">
+          <article
+            className="prose prose-stone max-w-none text-[1.0625rem] leading-9 text-brand-emeraldDeep/90 prose-headings:font-bold prose-headings:text-brand-emeraldDeep prose-strong:text-brand-emeraldDeep prose-a:text-[#8a6828] prose-a:underline prose-a:decoration-brand-gold/40 prose-a:underline-offset-4"
+            style={{ fontFamily: isEnglish ? undefined : "var(--font-noto-arabic), sans-serif" }}
+          >
+            {paragraphs.map((paragraph, index) => (
+              <p key={`${article.slug}-paragraph-${index}`} className="mb-6 last:mb-0">
+                {paragraph}
+              </p>
             ))}
-          </ol>
-        </section>
-      )}
+          </article>
+        </DetailCard>
 
-      <AdSenseSlot isEnglish={isEnglish} />
+        <aside className="rounded-2xl border border-brand-gold/20 bg-white/50 p-5 text-sm leading-7 text-brand-emeraldDeep/70">
+          {isEnglish
+            ? "This is an educational editorial page from the ZIKR team. When transmitting religious or historical information, we provide verification sources where possible. General articles are not personal fatwas or a substitute for qualified scholarly guidance."
+            : "هذه صفحة تحريرية تعليمية من فريق ذِكر. عند نقل نص شرعي أو معلومة تاريخية، نضع مصدر التحقق قدر الإمكان، ولا تُعد المقالات العامة فتوى شخصية أو بديلاً عن سؤال أهل العلم."}
+        </aside>
 
-      <RelatedContent type="article" slug={article.slug} isEnglish={isEnglish} />
+        {references.length > 0 ? (
+          <section aria-labelledby="article-references">
+            <DetailCard className="space-y-4">
+              <h2 id="article-references" className="text-xl font-bold text-[#8a6828]">
+                {isEnglish ? "References and verification sources" : "المراجع ومصادر التحقق"}
+              </h2>
+              <ol className="space-y-3 text-sm leading-7 text-brand-emeraldDeep/80">
+                {references.map((reference, index) => (
+                  <li key={`${reference.url}-${index}`} className="flex gap-2">
+                    <span aria-hidden="true" className="mt-0.5 text-brand-gold">
+                      {index + 1}.
+                    </span>
+                    <span>
+                      <a
+                        href={reference.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#8a6828] underline decoration-brand-gold/50 underline-offset-4 hover:text-brand-emeraldDeep"
+                      >
+                        {reference.title}
+                      </a>
+                      {reference.sourceType ? (
+                        <span className="ms-2 text-brand-emeraldDeep/50">({reference.sourceType})</span>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </DetailCard>
+          </section>
+        ) : null}
 
-      {article.tags && article.tags.length > 0 && (
-        <div className="flex flex-wrap gap-2 justify-center" aria-label={isEnglish ? "Article tags" : "وسوم المقال"}>
-          {article.tags.map(tag => (
-            <span
-              key={tag}
-              className="px-3 py-1 bg-brand-gold/20 text-brand-gold rounded-full text-sm"
-            >
-              #{tag}
-            </span>
-          ))}
-        </div>
-      )}
-    </Container>
+        <AdSenseSlot isEnglish={isEnglish} />
+
+        <RelatedContent type="article" slug={article.slug} isEnglish={isEnglish} tone="light" />
+
+        {article.tags && article.tags.length > 0 ? (
+          <div className="flex flex-wrap justify-center gap-2" aria-label={isEnglish ? "Article tags" : "وسوم المقال"}>
+            {article.tags.map(tag => (
+              <span
+                key={tag}
+                className="rounded-full border border-brand-gold/30 bg-brand-gold/10 px-3 py-1 text-sm text-[#8a6828]"
+              >
+                #{tag}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </DetailShell>
   );
 }
