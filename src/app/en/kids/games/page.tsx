@@ -5,8 +5,6 @@ import ArabicPage from "@/app/(ar)/kids/games/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
 export default withEnglishLocale(ArabicPage);
-// Static by design: the games index ships its own client bundle and reads nothing
-// per request, so it is prerendered at build and served from static assets.
 export const dynamic = "force-static";
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/kids/games");
