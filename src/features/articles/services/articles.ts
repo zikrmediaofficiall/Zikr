@@ -114,15 +114,36 @@ function usesFileContent(): boolean {
   return process.env.CONTENT_SOURCE !== "database";
 }
 
+/** Views stay in the database; the article body does not. */
+const viewsCache = new Map<string, number>();
+
+async function loadViews(ids: string[]): Promise<Map<string, number>> {
+  if (!hasSupabaseConfig() || ids.length === 0) return viewsCache;
+  try {
+    const rows = await supabaseServerAnonRequest<Array<{ id: string; views: number | null }>>(
+      `/rest/v1/articles?select=id,views&id=in.(${ids.map((id) => `"${id}"`).join(",")})&limit=${ids.length}`,
+      { cache: "force-cache", next: { revalidate: 300, tags: ["public-article-views"] } },
+    );
+    for (const row of rows) {
+      if (typeof row.views === "number") viewsCache.set(row.id, row.views);
+    }
+  } catch (error) {
+    console.error("[articles] View counters unavailable:", error);
+  }
+  return viewsCache;
+}
+
 async function getFileArticles(locale: Locale, categoryId?: string): Promise<Article[]> {
   const rows = await readArticleFiles();
-  return rows
+  const articles = rows
     .map((row) => fileArticleToArticle(row, locale))
     .filter((article) =>
       article.published &&
       normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS &&
       (!categoryId || categoryId === "all" || article.categoryId === categoryId),
     );
+  const views = await loadViews(articles.map((article) => article.id));
+  return articles.map((article) => ({ ...article, views: views.get(article.id) ?? article.views }));
 }
 
 /**
@@ -373,7 +394,10 @@ export async function getArticleBySlug(slug: string, locale?: Locale): Promise<A
       const row = await findArticleFileBySlug(safeSlug);
       if (row) {
         const article = fileArticleToArticle(row, activeLocale);
-        if (isSubstantialPublicArticle(article)) return article;
+        if (isSubstantialPublicArticle(article)) {
+          const views = await loadViews([article.id]);
+          return { ...article, views: views.get(article.id) ?? article.views };
+        }
       }
     } catch (error) {
       console.error("[articles] File lookup unavailable:", error);
