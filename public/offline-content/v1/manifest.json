@@ -1,6 +1,6 @@
 {
-  "version": "20261204-20261204035747",
-  "generatedAt": "2026-12-04T03:57:47.497Z",
+  "version": "20261205-20261205033938",
+  "generatedAt": "2026-12-05T03:39:38.794Z",
   "source": "Zikr Supabase public-content snapshot; the exporter retains the last validated tafsir corpus only if live quran_tafsir falls below its safety floor",
   "licenseNote": "Quran and hadith records retain source attribution. Editorial records are Zikr content. External audio remains a reference unless the file is explicitly packaged locally.",
   "staleDatasets": [],
@@ -73,7 +73,7 @@
     },
     "articles": {
       "path": "/offline-content/v1/articles.json",
-      "count": 113,
+      "count": 123,
       "source": "supabase",
       "stale": false
     },
