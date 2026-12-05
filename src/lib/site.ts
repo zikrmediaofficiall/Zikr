@@ -5,7 +5,13 @@
  * must never become the user-facing URL, metadata base, sitemap origin, or
  * OAuth origin.
  */
-export const PRODUCTION_URL = "https://zikrmediaofficial.vercel.app";
+/**
+ * Set NEXT_PUBLIC_SITE_URL per host. The default is the Cloudflare worker,
+ * because a hardcoded dead origin turns every auth redirect into a 402.
+ */
+export const PRODUCTION_URL =
+  (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "") ||
+  "https://zikrmediaofficial.dpdns.org";
 
 /**
  * Public SEO origin (canonical links, metadata base, OG urls, sitemap, robots,
@@ -15,8 +21,8 @@ export const PRODUCTION_URL = "https://zikrmediaofficial.vercel.app";
  * To move SEO to the custom domain: confirm it resolves over HTTPS and serves
  * this app, then set CUSTOM_DOMAIN_ACTIVE to true in one small PR.
  */
-export const CUSTOM_DOMAIN_URL = "https://zikrmediaofficial.qd.je";
-export const CUSTOM_DOMAIN_ACTIVE = false;
+export const CUSTOM_DOMAIN_URL = "https://zikrmediaofficial.dpdns.org";
+export const CUSTOM_DOMAIN_ACTIVE = true;
 export const PUBLIC_SEO_URL: string = CUSTOM_DOMAIN_ACTIVE ? CUSTOM_DOMAIN_URL : PRODUCTION_URL;
 
 export function enforceCanonicalProductionUrl(_value?: string): string {

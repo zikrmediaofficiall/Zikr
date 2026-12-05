@@ -430,15 +430,23 @@ if (!youtubeCredentials.includes("getYouTubeUploadRefreshToken") ||
     !youtubeCredentials.includes("https://www.googleapis.com/auth/yt-analytics.readonly")) {
   failures.push("YouTube upload credential must require explicit upload, channel-read and analytics scopes");
 }
-const expectedYouTubeOrigin = 'const CANONICAL_SITE_ORIGIN = "https://zikrmediaofficial.vercel.app";';
-const expectedYouTubeRedirect = 'const YOUTUBE_REDIRECT_URI = CANONICAL_SITE_ORIGIN + "/api/admin/social/youtube/callback";';
+// The origin is configuration, not a literal: both files must resolve it from the
+// shared site config so a moved deployment cannot split authorize from exchange.
+const expectedYouTubeRedirect = 'const YOUTUBE_REDIRECT_URI = siteOrigin() + "/api/admin/social/youtube/callback";';
+const sharedOriginImport = 'from "@/lib/site"';
+const sharedOriginSymbol = "PRODUCTION_URL";
 if (
-  !youtubeConnect.includes(expectedYouTubeOrigin) ||
-  !youtubeCallback.includes(expectedYouTubeOrigin) ||
+  !youtubeConnect.includes(sharedOriginImport) ||
+  !youtubeCallback.includes(sharedOriginImport) ||
+  !youtubeConnect.includes(sharedOriginSymbol) ||
+  !youtubeCallback.includes(sharedOriginSymbol) ||
   !youtubeConnect.includes(expectedYouTubeRedirect) ||
   !youtubeCallback.includes(expectedYouTubeRedirect)
 ) {
   failures.push("YouTube OAuth authorize and token exchange must use the same canonical Google redirect URI");
+}
+if (/https:\/\/zikrmediaofficial\.vercel\.app/.test(youtubeConnect + youtubeCallback)) {
+  failures.push("YouTube OAuth routes must not hardcode a retired deployment host");
 }
 if (!youtubeConnect.includes('requireAdminApi("social.manage")') ||
     !youtubeConnect.includes('requireAdminStepUpApi("social.publish"') ||

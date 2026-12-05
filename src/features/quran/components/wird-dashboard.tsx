@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useQuranWird } from '@/features/quran/hooks/use-quran-wird';
 import { getAllSurahNames } from '@/features/quran/utils/surah-names';
+import { surahHref } from "@/lib/content/surah-pages";
 
 const TARGET_PRESETS = [5, 10, 20, 50, 100];
 const LOG_PRESETS = [5, 10, 20, 50];
@@ -92,7 +93,7 @@ export function WirdDashboard() {
               : `ابدأ ختمتك من سورة ${resumeSurahName}`}
           </p>
         </div>
-        <Button href={`/quran/${resumePosition.surah}`}>
+        <Button href={surahHref(resumePosition.surah)}>
           {state.position > 0 ? 'متابعة القراءة' : 'ابدأ القراءة'}
         </Button>
       </Card>

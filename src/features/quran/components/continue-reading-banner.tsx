@@ -5,6 +5,7 @@ import { BookOpen, ChevronLeft } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { getLastReadPosition } from '@/features/quran/actions';
+import { surahHref } from "@/lib/content/surah-pages";
 
 type Progress = Awaited<ReturnType<typeof getLastReadPosition>>;
 
@@ -35,7 +36,7 @@ export function ContinueReadingBanner() {
         </div>
       </div>
       <Button
-        href={`/quran/${progress.surah_id}#ayah-${progress.ayah_number}`}
+        href={`${surahHref(progress.surah_id)}?ayah=${progress.surah_id}:${progress.ayah_number}`}
         size="sm"
         variant="outline"
         className="shrink-0 gap-1 border-amber-500/40 text-amber-400 hover:bg-amber-500/10"

@@ -129,3 +129,6 @@ android/app/build/
 
 # Build-time downloaded binaries
 vendor/
+.backups/
+.open-next/
+.wrangler/

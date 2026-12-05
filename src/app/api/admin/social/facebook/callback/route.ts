@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { PRODUCTION_URL } from "@/lib/site";
 import { requireAdminApi } from "@/features/admin/services/admin";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { verifySignedOAuthState } from "@/features/social/services/oauth-state";
@@ -17,8 +18,10 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const STATE_COOKIE = "zikr-facebook-oauth-state";
-const CANONICAL_SITE_ORIGIN = "https://zikrmediaofficial.vercel.app";
-const FACEBOOK_REDIRECT_URI = CANONICAL_SITE_ORIGIN + "/api/admin/social/facebook/callback";
+// Redirect target comes from the canonical origin helper, which reads
+// NEXT_PUBLIC_SITE_URL, so a moved deployment never points at a dead host.
+const siteOrigin = () => PRODUCTION_URL;
+const FACEBOOK_REDIRECT_URI = siteOrigin() + "/api/admin/social/facebook/callback";
 type MetaTokenResponse = {
   access_token?: string;
   token_type?: string;
@@ -54,7 +57,7 @@ function graphBase(version: string) {
 function redirectResult(status: string, extraQuery: Record<string, string> = {}) {
   const query = new URLSearchParams({ facebook: status, ...extraQuery });
   const response = NextResponse.redirect(
-    new URL("/admin/social?" + query.toString(), CANONICAL_SITE_ORIGIN),
+    new URL("/admin/social?" + query.toString(), siteOrigin()),
   );
   response.headers.set("Cache-Control", "no-store");
   response.cookies.set(STATE_COOKIE, "", {
@@ -68,7 +71,7 @@ function redirectResult(status: string, extraQuery: Record<string, string> = {})
 }
 
 function redirectToStepUp(nextPath: string) {
-  const response = NextResponse.redirect(new URL(nextPath, CANONICAL_SITE_ORIGIN));
+  const response = NextResponse.redirect(new URL(nextPath, siteOrigin()));
   response.headers.set("Cache-Control", "no-store");
   response.cookies.set(STATE_COOKIE, "", {
     httpOnly: true,

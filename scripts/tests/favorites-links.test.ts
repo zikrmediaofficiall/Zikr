@@ -53,14 +53,31 @@ assert.doesNotMatch(bookmarkComponent, /itemType\s*=\s*["']quran["']/);
 const favoritesRouteSource = readFileSync("src/app/api/user/favorites/route.ts", "utf8");
 assert.match(favoritesRouteSource, /result\.error === "Invalid"[\s\S]*?status: 400/, "malformed favorite IDs must map to HTTP 400");
 
+// The list itself lives in a client view now: the shell is prerendered and the
+// session is resolved in the browser, so the page only mounts this component.
 const favoritesPage = readFileSync("src/app/(ar)/favorites/page.tsx", "utf8");
-assert.ok(favoritesPage.includes("getFavoriteHref"), "the favorites page must use the tested route resolver");
-assert.match(favoritesPage, /typeLabels:\s*Record<FavoriteItemType,\s*string>/);
-assert.match(favoritesPage, /type FavoriteItemType/);
-assert.doesNotMatch(favoritesPage, /\b(?:article|video):\s*['"]/);
+assert.match(favoritesPage, /FavoritesView/, "the favorites page must render the client view");
+assert.match(favoritesPage, /force-static/, "the favorites shell must stay prerendered");
+
+const favoritesView = readFileSync("src/features/favorites/components/favorites-view.tsx", "utf8");
+assert.ok(favoritesView.includes("getFavoriteHref"), "the favorites view must use the tested route resolver");
+assert.match(favoritesView, /TYPE_LABELS:\s*Record<FavoriteItemType,\s*string>/);
+assert.match(favoritesView, /type FavoriteItemType/);
+assert.doesNotMatch(favoritesView, /\b(?:article|video):\s*['"]/);
+
+// The surah reader is retired (it redirects to the Mushaf page), so the surah
+// favourite now lives in the Mushaf reader and must declare its item type there.
+const mushafReader = readFileSync("src/features/quran/components/mushaf-reader.tsx", "utf8");
+assert.ok(
+  mushafReader.includes('item_type: "quran"'),
+  "the Mushaf reader must pass its explicit favorite item type",
+);
+assert.ok(
+  !readFileSync("src/app/(ar)/quran/[surah]/page.tsx", "utf8").includes("itemType="),
+  "the retired surah page must not keep a favourite control",
+);
 
 for (const [path, expectedType] of [
-  ["src/app/(ar)/quran/[surah]/page.tsx", 'itemType="quran"'],
   ["src/app/(ar)/quran/[surah]/[ayah]/page.tsx", 'itemType="quran"'],
   ["src/app/(ar)/hadith/[book]/[id]/page.tsx", 'itemType="hadith"'],
 ] as const) {

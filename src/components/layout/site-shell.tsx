@@ -33,6 +33,9 @@ export async function SiteShell({
   locale?: Locale;
 }) {
   const initialLocale: Locale = locale ?? DEFAULT_LOCALE;
+  // Nothing here reads cookies or headers: the shell must stay static so every
+  // page under it can be prerendered and served from the asset cache. The
+  // account state is resolved in the browser by AuthNavActions instead.
   const [socialSettings, sectionVisibility, sectionOrder, experienceSetting] = await Promise.all([
     getSiteSetting('social'),
     getSectionVisibility(),

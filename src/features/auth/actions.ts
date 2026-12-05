@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getServerEnv } from '@/lib/env';
+import { PRODUCTION_URL } from '@/lib/site';
 import { getCanonicalAuthBaseUrl } from '@/lib/auth-enhanced';
 import { isPwnedPassword } from '@/lib/security/pwned-password';
 import { updateCurrentProfile } from '@/features/profile/services/profile';
@@ -93,7 +94,7 @@ export async function registerAction(formData: FormData): Promise<AuthActionResu
     const supabase = await createClient();
     const requestOrigin = (await headers()).get('origin');
     const siteUrl = getCanonicalAuthBaseUrl(
-      requestOrigin || getServerEnv().NEXT_PUBLIC_SITE_URL || 'https://zikrmediaofficial.vercel.app',
+      requestOrigin || getServerEnv().NEXT_PUBLIC_SITE_URL || PRODUCTION_URL,
     );
     const callbackUrl = new URL('/auth/callback', siteUrl);
     callbackUrl.searchParams.set('next', next);

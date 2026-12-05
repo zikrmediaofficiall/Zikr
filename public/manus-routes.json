@@ -391,6 +391,15 @@
       "path": "/en/knowledge"
     },
     {
+      "path": "/en/lessons"
+    },
+    {
+      "path": "/en/lessons/:track"
+    },
+    {
+      "path": "/en/lessons/:track/:slug"
+    },
+    {
       "path": "/en/library"
     },
     {
@@ -400,6 +409,9 @@
       "path": "/en/mushaf"
     },
     {
+      "path": "/en/mushaf/:page"
+    },
+    {
       "path": "/en/occasions"
     },
     {
@@ -407,6 +419,9 @@
     },
     {
       "path": "/en/p/:slug"
+    },
+    {
+      "path": "/en/plans"
     },
     {
       "path": "/en/platform"
@@ -556,6 +571,15 @@
       "path": "/knowledge"
     },
     {
+      "path": "/lessons"
+    },
+    {
+      "path": "/lessons/:track"
+    },
+    {
+      "path": "/lessons/:track/:slug"
+    },
+    {
       "path": "/library"
     },
     {
@@ -565,6 +589,9 @@
       "path": "/mushaf"
     },
     {
+      "path": "/mushaf/:page"
+    },
+    {
       "path": "/occasions"
     },
     {
@@ -572,6 +599,9 @@
     },
     {
       "path": "/p/:slug"
+    },
+    {
+      "path": "/plans"
     },
     {
       "path": "/platform"

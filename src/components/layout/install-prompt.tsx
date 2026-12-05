@@ -24,6 +24,9 @@ export function InstallPrompt() {
   const pathname = usePathname() ?? '';
   // Kids game pages: a fixed banner would cover the controls children are tapping.
   const onKidsPlayRoute = /^\/kids\/[^/]+/.test(pathname) && !/^\/kids\/(achievements|progress|parent-dashboard|audio|videos)/.test(pathname);
+  // The Mushaf page keeps its recitation bar and page buttons at the bottom;
+  // a fixed install banner sits on top of them on a phone.
+  const onMushafRoute = pathname === '/mushaf' || pathname.startsWith('/mushaf/');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -77,7 +80,7 @@ export function InstallPrompt() {
     try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* storage unavailable */ }
   }, []);
 
-  const shown = visible && !onKidsPlayRoute;
+  const shown = visible && !onKidsPlayRoute && !onMushafRoute;
 
   // The banner is fixed to the bottom edge, so without reserved space it covers the last row
   // of every page. Reserve exactly its height while it is on screen.

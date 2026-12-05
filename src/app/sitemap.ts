@@ -21,6 +21,7 @@ import type { Story } from "@/features/stories/types/stories";
 import type { Prophet } from "@/features/prophets/types/prophets";
 import type { Article } from "@/features/articles/types/articles";
 import type { Dua } from "@/features/dua/types/dua";
+import { surahHref } from "@/lib/content/surah-pages";
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 type SlugRow = { slug: string };
@@ -113,7 +114,7 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
 
     const dynamicRoutes: MetadataRoute.Sitemap = [
-      ...surahs.map((surah: Surah) => route(`/quran/${surah.number}`, { lastModified: now, changeFrequency: "monthly", priority: 0.8 })),
+      ...surahs.map((surah: Surah) => route(surahHref(surah.number), { lastModified: now, changeFrequency: "monthly", priority: 0.8 })),
       ...scholars.map((scholar: Scholar) => route(`/scholars/${scholar.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
       ...hadithBooks.map((book: HadithBook) => route(`/hadith/${book.slug ?? book.id}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
       ...hadithDetailRows

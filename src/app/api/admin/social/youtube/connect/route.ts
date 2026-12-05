@@ -4,13 +4,17 @@ import { requireAdminApi } from "@/features/admin/services/admin";
 import { buildCanonicalOAuthStartRedirect } from "@/features/social/services/oauth-canonical-origin";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { getServerEnv } from "@/lib/env";
+import { PRODUCTION_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const STATE_COOKIE = "zikr-youtube-oauth-state";
-const CANONICAL_SITE_ORIGIN = "https://zikrmediaofficial.vercel.app";
-const YOUTUBE_REDIRECT_URI = CANONICAL_SITE_ORIGIN + "/api/admin/social/youtube/callback";
+// Canonical origin comes from configuration (NEXT_PUBLIC_SITE_URL), so a moved
+// deployment never points the OAuth redirect at a dead host.
+const CANONICAL_SITE_ORIGIN = PRODUCTION_URL;
+const siteOrigin = () => CANONICAL_SITE_ORIGIN;
+const YOUTUBE_REDIRECT_URI = siteOrigin() + "/api/admin/social/youtube/callback";
 const REQUIRED_SCOPES = [
   "https://www.googleapis.com/auth/youtube.upload",
   "https://www.googleapis.com/auth/youtube.readonly",
@@ -18,7 +22,7 @@ const REQUIRED_SCOPES = [
 ];
 
 function siteUrl() {
-  return CANONICAL_SITE_ORIGIN;
+  return siteOrigin();
 }
 
 function adminStatusRedirect(status: string) {
@@ -44,8 +48,8 @@ export async function GET(request: NextRequest) {
   if (!publishStepUp.ok) {
     const nextPath = "nextPath" in publishStepUp ? publishStepUp.nextPath : undefined;
     const destination = nextPath
-      ? new URL(nextPath, CANONICAL_SITE_ORIGIN)
-      : new URL("/admin/social?youtube=step_up_unavailable", CANONICAL_SITE_ORIGIN);
+      ? new URL(nextPath, siteOrigin())
+      : new URL("/admin/social?youtube=step_up_unavailable", siteOrigin());
     return NextResponse.redirect(destination, { headers: { "Cache-Control": "no-store" } });
   }
 

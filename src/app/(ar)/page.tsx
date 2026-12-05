@@ -11,9 +11,15 @@ import * as Icons from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
 
+import { withTimeout } from "@/lib/with-timeout";
 export const metadata: import("next").Metadata = { alternates: { canonical: "/" } };
 
-export const revalidate = 600;
+// Fully static: prerendered at build time and served straight from the deployed
+// assets. An ISR page (revalidate > 0) needs a writable cache at runtime, and on
+// the free plan the KV write quota is 1,000 a day, so an ISR page silently falls
+// back to rendering on the Worker for every request.
+export const dynamic = "force-static";
+export const revalidate = false;
 
 const QUICK_ACTIONS = [
   { href: '/quran', ar: 'القرآن', en: 'Quran', icon: 'BookOpen', tone: 'قراءة وتلاوة', toneEn: 'Read and listen' },
@@ -80,13 +86,6 @@ function resolveIcon(name: string): LucideIcon {
 
 
 const dailyVerse = 'إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ';
-
-function withTimeout<T>(promise: Promise<T>, fallback: T, timeoutMs = 4000): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), timeoutMs)),
-  ]);
-}
 
 export default async function HomePage() {
   const locale = await getRequestLocale();

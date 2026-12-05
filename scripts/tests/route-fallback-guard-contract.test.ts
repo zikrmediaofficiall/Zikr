@@ -48,9 +48,11 @@ assert.ok(
 
 console.log("Route fallback guard contract passed: marker, reload guard, retry, and RSC cache bypass.");
 
-// The production CSP uses 'strict-dynamic', so a script tag without a nonce is
-// blocked unless its hash is in script-src. The guard must stay authorised by the
-// hash of the file actually shipped, and the tag must carry integrity.
+// The guard tag carries a subresource-integrity hash of the file actually shipped,
+// so a stale hash fails here instead of shipping a tag the browser refuses to run.
+// The CSP itself must stay hash-free in script-src: a hash or nonce there makes
+// browsers ignore 'unsafe-inline' and blocks Next's inline bootstrap on every
+// prerendered page (that bug shipped on 2026-12-05 and killed hydration).
 const { createHash } = await import("node:crypto");
 const { ROUTE_FALLBACK_GUARD_SHA256 } = await import("../../src/lib/route-fallback-guard-hash");
 const actualHash = `sha256-${createHash("sha256").update(readFileSync("public/loading-guard.js")).digest("base64")}`;
@@ -60,7 +62,17 @@ assert.equal(
   "run scripts/generate-route-fallback-guard-hash.mjs after changing public/loading-guard.js",
 );
 const csp = read("src/lib/csp.ts");
-assert.ok(csp.includes("ROUTE_FALLBACK_GUARD_SHA256"), "the CSP must include the guard hash");
+const scriptSrc = csp.match(/script-src([^;]*)/)?.[1] ?? "";
+assert.ok(scriptSrc.length > 0, "the CSP must declare script-src");
+assert.ok(
+  !/sha(256|384|512)-/.test(scriptSrc),
+  "script-src must not carry a script hash: a hash disables 'unsafe-inline' and blocks hydration on prerendered pages",
+);
+assert.ok(
+  !/'nonce-/.test(scriptSrc),
+  "script-src must not carry a nonce: prerendered pages cannot be re-nonced per request",
+);
+assert.ok(scriptSrc.includes("'unsafe-inline'"), "script-src must allow the inline bootstrap scripts");
 assert.ok(
   /<script[\s\S]{0,200}integrity=\{ROUTE_FALLBACK_GUARD_SHA256\}/.test(rootDocument),
   "the guard script tag must carry the matching integrity hash",

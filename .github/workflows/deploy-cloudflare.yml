@@ -1,0 +1,98 @@
+name: deploy-cloudflare
+
+# OpenNext build + deploy to Cloudflare. The build runs here because the
+# sandbox that edits this repo has 2 GB of RAM and the Next.js build workers
+# die there; a runner has enough.
+#
+# Required repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+# Required repository variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/mushaf-604]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Fails the build if the shared shell or a layout starts reading the request
+      # (cookies/headers), which turns every page dynamic and took the Worker over
+      # its resource limit on 2026-12-05.
+      - name: Static shell guard
+        run: node scripts/verify-static-shell.mjs
+
+      - name: OpenNext build
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: pnpm cf:build
+
+      # Let wrangler delegate to `opennextjs-cloudflare deploy`: its populate step
+      # is what installs the prerendered pages into the cache the Worker reads.
+      # The incremental cache is the static assets one, so populate writes into
+      # the build output, not into KV — the free plan's 1,000 KV writes a day are
+      # not involved.
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Cloudflare secrets are not set yet; the build above is the only gate."
+            exit 0
+          fi
+          npx wrangler deploy
+
+      # Burst check against the live worker: 50 concurrent requests on the public
+      # routes, and the run fails on any 5xx so a regression cannot ship quietly.
+      - name: Post-deploy load check
+        if: success()
+        env:
+          LOAD_CHECK_BASE_URL: https://zikrmediaofficial.dpdns.org
+        run: |
+          sleep 20
+          node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 50
+
+      # Phone-viewport smoke against the live worker: signed out and signed in,
+      # 390px, fails on any 5xx, on horizontal overflow, and on a drawer that
+      # shows the wrong auth state.
+      - name: Post-deploy smoke (390px, signed out + signed in)
+        if: success()
+        env:
+          SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
+          SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
+          SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
+          SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/postdeploy-smoke.mjs "$SMOKE_BASE_URL"
+
+      - name: Upload build output
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: open-next-build
+          path: .open-next
+          retention-days: 7
+          include-hidden-files: true

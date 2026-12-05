@@ -9,8 +9,9 @@ import type { LucideIcon } from "lucide-react";
 import { logoutAction } from "@/app/(ar)/auth/actions";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
+import { useAuthState } from "./auth-state-provider";
 
-type MobileNavProps = { isAuthenticated?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; inApp?: boolean };
+type MobileNavProps = { hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; inApp?: boolean };
 
 type IconName = string;
 
@@ -43,7 +44,7 @@ function isCurrentPath(pathname: string, href: string) {
   return pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
 }
 
-export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOrder = [], labelOverrides, inApp = false }: MobileNavProps) {
+export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides, inApp = false }: MobileNavProps) {
   const pathname = usePathname() ?? "/";
   const { isEnglish, dir } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -165,9 +166,12 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
     };
   }, [open]);
 
-  // Opening the menu must never wait for a Supabase session request. Auth actions
-  // are handled by the dedicated auth controls; this navigation remains instant.
-  const showAuthenticated = isAuthenticated;
+  // Opening the menu must never wait for a Supabase session request. The drawer
+  // reads the same AuthStateProvider value as the header, so a signed-in visitor
+  // can never see "sign in" here while the header shows the account.
+  const { user } = useAuthState();
+  const showAuthenticated = Boolean(user);
+  const authUnknown = user === undefined;
   const isNavigationExcluded =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/auth") ||
@@ -254,7 +258,9 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
                 <Icons.ChevronLeft className={["h-4 w-4 shrink-0", dir === "rtl" ? "rotate-180" : ""].join(" ")} aria-hidden="true" />
               </Link>
               <div className="mb-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-3">
-                {showAuthenticated ? (
+                {authUnknown ? (
+                  <div aria-hidden="true" className="h-10 animate-pulse rounded-lg bg-brand-gold/10" />
+                ) : showAuthenticated ? (
                   <div className="flex items-center gap-2">
                     <Icons.UserCircle2 className="h-5 w-5 text-brand-gold" aria-hidden="true" />
                     <Link href="/profile" onClick={() => setOpen(false)} className="min-h-10 flex-1 content-center text-sm font-semibold text-brand-gold">
@@ -401,6 +407,7 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
             ref={menuButtonRef}
             onClick={() => setOpen(true)}
             aria-expanded={open}
+            aria-label={isEnglish ? "Open the menu" : "فتح القائمة"}
             aria-haspopup="dialog"
             aria-controls="mobile-navigation-dialog"
             className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10px] font-semibold text-brand-cream/65 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold"
