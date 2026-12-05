@@ -1,5 +1,3 @@
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
 
 /**
  * Lessons live as files, one file per track, so a lesson can be reviewed and
@@ -35,8 +33,6 @@ export type LessonTrack = {
   lessons: Lesson[];
 };
 
-const DIR = path.join(process.cwd(), "content", "lessons");
-
 let cache: LessonTrack[] | null = null;
 
 export function isLessonVisible(lesson: Lesson): boolean {
@@ -47,24 +43,11 @@ export function isLessonVisible(lesson: Lesson): boolean {
 
 export async function readLessonTracks(): Promise<LessonTrack[]> {
   if (cache) return cache;
-  let files: string[] = [];
-  try {
-    files = (await readdir(DIR)).filter((name) => name.endsWith(".json")).sort();
-  } catch {
-    cache = [];
-    return cache;
-  }
-  const tracks: LessonTrack[] = [];
-  for (const file of files) {
-    try {
-      const parsed = JSON.parse(await readFile(path.join(DIR, file), "utf8")) as LessonTrack;
-      if (!parsed?.track || !Array.isArray(parsed.lessons)) continue;
-      tracks.push({ ...parsed, lessons: [...parsed.lessons].sort((a, b) => a.order - b.order) });
-    } catch (error) {
-      console.error(`[lessons] unreadable file ${file}:`, error);
-    }
-  }
-  cache = tracks;
+  const { lessonTracks } = await import("./lessons-data");
+  cache = lessonTracks.map((track) => ({
+    ...track,
+    lessons: [...track.lessons].sort((a, b) => a.order - b.order),
+  }));
   return cache;
 }
 

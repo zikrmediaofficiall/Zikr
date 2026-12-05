@@ -32,18 +32,33 @@ export function isValidPage(page: number): boolean {
   return Number.isInteger(page) && page >= 1 && page <= MUSHAF_TOTAL_PAGES;
 }
 
+/**
+ * The worker has no filesystem, so the same JSON is read from disk in local dev
+ * and fetched from the site's own static assets in production.
+ */
+async function readMushafJson<T>(relative: string): Promise<T> {
+  try {
+    return JSON.parse(await readFile(path.join(DIR, relative), "utf8")) as T;
+  } catch {
+    const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+    const origin = base || "https://zikr.mohamed-alaa7785.workers.dev";
+    const response = await fetch(`${origin}/mushaf/${relative}`, { cache: "force-cache" });
+    if (!response.ok) throw new Error(`mushaf asset ${relative} unavailable: ${response.status}`);
+    return (await response.json()) as T;
+  }
+}
+
 export async function readMushafIndex(): Promise<MushafIndex> {
-  return JSON.parse(await readFile(path.join(DIR, "index.json"), "utf8")) as MushafIndex;
+  return readMushafJson<MushafIndex>("index.json");
 }
 
 export async function readMushafPage(page: number): Promise<MushafPage> {
   if (!isValidPage(page)) throw new Error(`mushaf page out of range: ${page}`);
-  const file = path.join(DIR, "pages", `${String(page).padStart(3, "0")}.json`);
-  return JSON.parse(await readFile(file, "utf8")) as MushafPage;
+  return readMushafJson<MushafPage>(`pages/${String(page).padStart(3, "0")}.json`);
 }
 
 export type MushafReciter = { code: string; name: string; template: string };
 
 export async function readMushafReciters(): Promise<MushafReciter[]> {
-  return JSON.parse(await readFile(path.join(DIR, "reciters.json"), "utf8")) as MushafReciter[];
+  return readMushafJson<MushafReciter[]>("reciters.json");
 }
