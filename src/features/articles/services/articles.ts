@@ -170,34 +170,36 @@ export function getBundledLongformArticles(locale: Locale): Article[] {
   return withLongformArticles([], locale);
 }
 
-const offlineArticlesPromise = new Map<Locale, Promise<Article[]>>();
+// Resolved articles only. A Promise cached at module scope outlives the request
+// that created it, and on a Worker (isolate reused across requests) the next
+// request awaiting it throws "promise was created by a request that has since
+// ended", which reached visitors as a 500 on every page that lists articles.
+const offlineArticlesCache = new Map<Locale, Article[]>();
 
 async function loadOfflineArticles(locale: Locale): Promise<Article[]> {
-  if (!offlineArticlesPromise.has(locale)) {
-    offlineArticlesPromise.set(locale, readFile(
-      path.join(
-        process.cwd(),
-        "public",
-        "offline-content",
-        "v1",
-        "articles.json",
-      ),
-      "utf8",
-    ).then((raw) => {
-      const rows = JSON.parse(raw) as Record<string, unknown>[];
-      return rows
-        .filter((row) => row.published === true)
-        .map((row) => mapRow(row, locale))
-        .filter(
-          (article) =>
-            article.slug &&
-            article.title &&
-            normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS,
-        );
-    }));
-  }
+  const cached = offlineArticlesCache.get(locale);
+  if (cached) return cached;
 
-  return offlineArticlesPromise.get(locale) ?? Promise.resolve([]);
+  try {
+    const raw = await readFile(
+      path.join(process.cwd(), "public", "offline-content", "v1", "articles.json"),
+      "utf8",
+    );
+    const rows = JSON.parse(raw) as Record<string, unknown>[];
+    const articles = rows
+      .filter((row) => row.published === true)
+      .map((row) => mapRow(row, locale))
+      .filter(
+        (article) =>
+          article.slug &&
+          article.title &&
+          normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS,
+      );
+    offlineArticlesCache.set(locale, articles);
+    return articles;
+  } catch {
+    return [];
+  }
 }
 
 function getFallbackArticles(locale: Locale): Article[] {

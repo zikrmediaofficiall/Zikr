@@ -81,10 +81,86 @@ for (const file of corePages) {
   }
 }
 
+// A promise cached at module scope outlives the request that created it. On a
+// Worker the isolate is reused across requests, so the next request awaits a
+// promise from a finished request and the render throws
+// "This promise was created by a request that has since ended" (500 for every
+// visitor). Values may be cached; promises may not.
+const promiseCachePattern = /(?:Map|Set)<[^>]*Promise<|=\s*new\s+Map<[^>]*Promise</;
+
+function walkSource(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...walkSource(full));
+    else if (/\.(?:ts|tsx|mjs)$/.test(entry)) out.push(full);
+  }
+  return out;
+}
+
+for (const file of [
+  ...walkSource(join(root, "src/lib")),
+  ...walkSource(join(root, "src/features")),
+  ...walkSource(join(root, "src/app")),
+]) {
+  const source = readFileSync(file, "utf8");
+  if (source.startsWith('"use client"') || source.startsWith("'use client'")) continue;
+  if (!promiseCachePattern.test(source)) continue;
+  const moduleLevel = source
+    .split("\n")
+    .filter((line) => /^(?:const|let|var)\s+\w+\s*(?::[^=]+)?=\s*new\s+Map<[^>]*Promise</.test(line));
+  if (moduleLevel.length > 0) {
+    failures.push(
+      `${relative(root, file)}: caches Promises at module scope (${moduleLevel[0].trim().slice(0, 70)}) — a Worker isolate is reused across requests, so the next request awaits a promise from a finished one and the page throws "promise was created by a request that has since ended". Cache resolved values, not promises.`,
+    );
+  }
+}
+
+// The header and the mobile drawer must read one auth state. When the drawer
+// took its own prop, a signed-in visitor saw the account in the header and
+// "تسجيل الدخول" inside the menu.
+const navFiles = [
+  "src/components/layout/mobile-nav.tsx",
+  "src/components/layout/auth-nav-actions.tsx",
+];
+for (const file of navFiles) {
+  let source;
+  try {
+    source = readFileSync(join(root, file), "utf8");
+  } catch {
+    continue;
+  }
+  if (!source.includes("useAuthState")) {
+    failures.push(
+      `${file}: does not read the shared AuthStateProvider (useAuthState) — the header and the drawer must resolve one auth state or they disagree about whether the visitor is signed in.`,
+    );
+  }
+}
+try {
+  const navbar = readFileSync(join(root, "src/components/layout/navbar.tsx"), "utf8");
+  if (!navbar.includes("AuthStateProvider")) {
+    failures.push(
+      "src/components/layout/navbar.tsx: no longer wraps the header and drawer in AuthStateProvider — both surfaces must read one auth state.",
+    );
+  }
+} catch {
+  /* navbar is covered by the shell scan above */
+}
+try {
+  const mobileNav = readFileSync(join(root, "src/components/layout/mobile-nav.tsx"), "utf8");
+  if (/isAuthenticated/.test(mobileNav)) {
+    failures.push(
+      "src/components/layout/mobile-nav.tsx: accepts an isAuthenticated prop again — the drawer must read useAuthState() instead of a prop the static shell cannot fill.",
+    );
+  }
+} catch {
+  /* file removed: the check above already reports it */
+}
+
 if (failures.length > 0) {
   console.error("static-shell guard failed:\n" + failures.map((line) => `  - ${line}`).join("\n"));
   console.error(
-    "\nResolve it by resolving account state in the browser (AuthNavActions already does) and keeping request reads out of layouts.",
+    "\nResolve it by resolving account state in the browser (AuthStateProvider does) and keeping request reads out of layouts.",
   );
   process.exit(1);
 }

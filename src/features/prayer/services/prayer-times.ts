@@ -8,7 +8,11 @@ const CACHE_TTL_MS = 60_000;
 const MAX_PRAYER_TIMES_CACHE_ENTRIES = 100;
 
 const prayerTimesCache = new Map<string, { expiresAt: number; data: PrayerTimesResponse | null }>();
-const prayerTimesInFlight = new Map<string, Promise<PrayerTimesResponse | null>>();
+// No in-flight promise map: a Promise cached at module scope outlives the
+// request that created it and the next request on the same Worker isolate
+// throws "promise was created by a request that has since ended". The value
+// cache below still absorbs repeat lookups.
+
 
 function prunePrayerTimesCache(now: number): void {
   for (const [key, entry] of prayerTimesCache) {
@@ -238,9 +242,6 @@ export async function getPrayerTimes(
   }
   if (cached) prayerTimesCache.delete(cacheKey);
 
-  const existingRequest = prayerTimesInFlight.get(cacheKey);
-  if (existingRequest) return existingRequest;
-
   const request = (async () => {
     try {
       const data = await fetchPrayerTimesUncached(validLatitude, validLongitude, date, method);
@@ -251,12 +252,9 @@ export async function getPrayerTimes(
       console.error('[prayer-times] Failed to fetch prayer times:', error);
       if (error instanceof ServiceError) return null;
       throw error;
-    } finally {
-      prayerTimesInFlight.delete(cacheKey);
     }
   })();
 
-  prayerTimesInFlight.set(cacheKey, request);
   return request;
 }
 
@@ -298,9 +296,6 @@ export async function getPrayerTimesByCity(
   }
   if (cached) prayerTimesCache.delete(cacheKey);
 
-  const existingRequest = prayerTimesInFlight.get(cacheKey);
-  if (existingRequest) return existingRequest;
-
   const request = (async () => {
     try {
       const params = new URLSearchParams({ method: method.toString() });
@@ -322,12 +317,9 @@ export async function getPrayerTimesByCity(
       console.error('[prayer-times] Failed to fetch prayer times by city:', error);
       if (error instanceof ServiceError) return null;
       throw error;
-    } finally {
-      prayerTimesInFlight.delete(cacheKey);
     }
   })();
 
-  prayerTimesInFlight.set(cacheKey, request);
   return request;
 }
 

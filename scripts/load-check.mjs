@@ -26,7 +26,21 @@ const concurrency = flag("concurrency", 50);
 const rounds = flag("rounds", 1);
 const requireHit = process.env.LOAD_CHECK_REQUIRE_HIT === "1";
 
-const routes = ["/", "/mushaf/2", "/lessons", "/quran/2"];
+// Every route a visitor lands on, in both locales: a failure class that only
+// shows on one page shape (a client page such as /settings, a listing, a detail
+// route) must fail the deploy instead of reaching visitors.
+const routes = [
+  "/",
+  "/settings",
+  "/profile",
+  "/mushaf/2",
+  "/lessons",
+  "/quran/2",
+  "/hadith",
+  "/about",
+  "/en",
+  "/en/mushaf/2",
+];
 
 const summary = [];
 let failures = 0;
