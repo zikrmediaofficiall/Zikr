@@ -1,6 +1,6 @@
 {
- "migrationCount": 494,
- "latestMigration": "20261203030000_kids_catalog_age_bounds_and_game_metadata",
+ "migrationCount": 495,
+ "latestMigration": "20261205060000_plan_engine",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -402,6 +402,13 @@
    "dropped": false
   },
   {
+   "table": "plan_days",
+   "createdIn": "20261205060000",
+   "rls": true,
+   "policies": 1,
+   "dropped": false
+  },
+  {
    "table": "prayer_locations",
    "createdIn": "20260610000012",
    "rls": true,
@@ -637,6 +644,13 @@
    "createdIn": "20260610000013",
    "rls": true,
    "policies": 14,
+   "dropped": false
+  },
+  {
+   "table": "user_plans",
+   "createdIn": "20261205060000",
+   "rls": true,
+   "policies": 1,
    "dropped": false
   },
   {
