@@ -62,8 +62,8 @@ export function AuthStateProvider({
     let supabase: Awaited<ReturnType<typeof loadSupabase>> = null;
 
     async function loadSupabase() {
-      const module = await import("@/lib/supabase/client");
-      return module.createClient();
+      const supabaseModule = await import("@/lib/supabase/client");
+      return supabaseModule.createClient();
     }
 
     if (!hasSupabaseAuthCookie()) {
