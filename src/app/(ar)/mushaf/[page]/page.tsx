@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const number = Number(page);
   if (!isValidPage(number)) {
     return pageMetadata({
-      title: isEnglish ? "The Holy Mushaf | ZIKR" : "المصحف الشريف | ذِكرٌ",
+      title: isEnglish ? "The Holy Mushaf" : "المصحف الشريف",
       description: isEnglish
         ? "The complete Holy Mushaf in Uthmani script across 604 pages."
         : "المصحف الشريف كاملًا بالرسم العثماني على 604 صفحة.",
@@ -54,8 +54,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const label = describe(data, isEnglish, slugs);
   return pageMetadata({
     title: isEnglish
-      ? `${label} · Page ${number} of the Mushaf | ZIKR`
-      : `${label} · صفحة ${number} من المصحف | ذِكرٌ`,
+      ? `${label} · Page ${number} of the Mushaf`
+      : `${label} · صفحة ${number} من المصحف`,
     description: isEnglish
       ? `Page ${number} of the Holy Mushaf (${label}) in Uthmani script, juz ${data.juz ?? "—"}.`
       : `صفحة ${number} من المصحف الشريف (${label}) بالرسم العثماني، جزء ${data.juz ?? "—"}.`,
