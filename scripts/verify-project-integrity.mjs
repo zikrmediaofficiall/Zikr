@@ -326,7 +326,7 @@ if (
   // host as the fallback. Pinning the retired Vercel literal here would fail the
   // audit on every deployment that moves.
   !siteSource.includes('process.env.NEXT_PUBLIC_SITE_URL') ||
-  !siteSource.includes('"https://zikr.mediaofficial.workers.dev"') ||
+  !/\|\|\s*\n\s*"https:\/\/[a-z0-9.-]+";/.test(siteSource) ||
   !siteSource.includes('url: PUBLIC_SEO_URL')
 ) {
   failures.push('src/lib/site.ts must remain the immutable canonical site URL source');
