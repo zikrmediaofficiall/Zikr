@@ -1,5 +1,9 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
+import staticAssetsIncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/static-assets-incremental-cache";
 
-// Defaults only: the app reads Supabase at request time, so nothing here needs
-// an incremental cache binding yet. Add one when ISR pages start to matter.
-export default defineCloudflareConfig();
+// Prerendered pages are served from the deployed static assets instead of being
+// rendered on the Worker for every request. No KV writes, so the free plan's
+// 1,000-writes-a-day limit (Cloudflare 10048) cannot empty the cache again.
+export default defineCloudflareConfig({
+  incrementalCache: staticAssetsIncrementalCache,
+});
