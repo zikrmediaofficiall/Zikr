@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 
 /** One ayah inside a mushaf page, keyed short to keep the per-page payload small. */
 export type MushafAyah = {
@@ -25,8 +23,6 @@ export type MushafIndex = {
 };
 
 export const MUSHAF_TOTAL_PAGES = 604;
-
-const DIR = path.join(process.cwd(), "public", "mushaf");
 
 export function isValidPage(page: number): boolean {
   return Number.isInteger(page) && page >= 1 && page <= MUSHAF_TOTAL_PAGES;
