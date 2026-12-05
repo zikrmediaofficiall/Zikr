@@ -194,8 +194,15 @@ async function selectCandidates(): Promise<HeldArticle[]> {
   );
   return rows
     .filter((article) => {
-      const meta = (article.metadata ?? {}) as { expansion?: unknown };
-      if (meta.expansion) return false;
+      const meta = (article.metadata ?? {}) as { expansion?: { chars?: number }; expansionFailure?: { runs?: number } };
+      // A failure marker bounds how many batches an article may burn. It used to apply only to
+      // held drafts, so a published article the model could not rewrite came back in every
+      // batch, four model calls each time, and never moved.
+      const runs = Number(meta.expansionFailure?.runs ?? 0);
+      if (runs >= MAX_FAILED_RUNS) return false;
+      // An article marked expanded under an older, lower depth bar is still short of the bar
+      // that stands today; only a body that already clears it counts as finished work.
+      if (meta.expansion && Number(meta.expansion.chars ?? 0) >= MIN_CHARS) return false;
       const words = wordCount(article.content);
       if (SCOPE === "published_band") {
         return PUBLISHED_MAX_WORDS > 0 && words >= PUBLISHED_MIN_WORDS && words < PUBLISHED_MAX_WORDS;
