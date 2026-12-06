@@ -481,6 +481,9 @@
       "path": "/en/sections"
     },
     {
+      "path": "/en/sections/:group"
+    },
+    {
       "path": "/en/settings"
     },
     {
@@ -662,6 +665,9 @@
     },
     {
       "path": "/sections"
+    },
+    {
+      "path": "/sections/:group"
     },
     {
       "path": "/settings"
