@@ -279,6 +279,22 @@ export async function searchLocalQuran(
     }
   }
 
+  // The Worker has no filesystem, so the corpus read below throws there and the
+  // catch returned an empty list: verse search silently matched nothing in
+  // production. Query the canonical table the same way the English branch does,
+  // and keep the local corpus as the fallback for runtimes that do have files.
+  try {
+    const encoded = encodeURIComponent(cleanQuery.replace(/[%_*]/g, " "));
+    const rows = await quranDbRequest<DbAyah[]>(
+      `/rest/v1/quran_ayahs?or=(text_simple.ilike.*${encoded}*,text_ar.ilike.*${encoded}*)&limit=50&order=surah_id.asc,ayah_number.asc&select=id,surah_id,ayah_number,text_ar,text_en,text_en_edition,text_uthmani,text_simple,page,juz,hizb,rub,sajda`,
+    );
+    if (Array.isArray(rows) && rows.length > 0) {
+      return rows.map((row) => mapDbAyah(row, "ar"));
+    }
+  } catch (error) {
+    console.error("[quran-server] Arabic Quran search unavailable:", error);
+  }
+
   try {
     const corpus = await loadLocalQuranCorpus();
     return corpus
