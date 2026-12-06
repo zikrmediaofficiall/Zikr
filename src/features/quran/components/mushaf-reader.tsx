@@ -8,6 +8,7 @@ import { MarkSurahRead } from "./mark-surah-read";
 import { useLanguage } from "@/components/layout/language-provider";
 import { MUSHAF_RECITER_NAME_EN } from "@/lib/content/mushaf-reciters-en";
 import { downloadQuranAudio, isQuranAudioDownloaded } from "@/features/quran/services/offline-audio";
+import pageLineLengths from "../../../../content/quran-page-lines.json";
 import { quranAyahAudioUrl, resolveQuranVideoReciter } from "@/features/videos/services/quran-reciter";
 import {
   READER_SCALE_MAX,
@@ -87,7 +88,18 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   const [audioDuration, setAudioDuration] = useState(0);
   const [favorite, setFavorite] = useState<"unknown" | "saved" | "not-saved">("unknown");
   const [offline, setOffline] = useState<"unknown" | "saved" | "not-saved">("unknown");
+  // ?layout=lines draws the page as the mushaf's own fixed rows instead of
+  // flowing text. Off by default until the grid has been checked on a phone.
+  const [lineMode, setLineMode] = useState(false);
   const [saving, setSaving] = useState<number | null>(null);
+
+  useEffect(() => {
+    try {
+      setLineMode(new URLSearchParams(window.location.search).get("layout") === "lines");
+    } catch {
+      setLineMode(false);
+    }
+  }, []);
   const [prefs, setPrefs] = useState<ReaderPrefs>({ scale: 1, night: false });
   const [bookmark, setBookmark] = useState<number | null>(null);
   const cache = useRef(new Map<number, MushafPage>());
@@ -470,11 +482,11 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
         onTouchEnd={onTouchEnd}
       >
         <article key={page.page} className={`mushaf-leaf mushaf-paper ${pending ? `mushaf-leaf-${pending.direction === "next" ? "out-next" : "out-prev"}` : ""}`}>
-          <MushafLeaf page={page} totalPages={totalPages} onAyah={openAyah} isEnglish={isEnglish} surahsIndex={surahsIndex} />
+          <MushafLeaf page={page} totalPages={totalPages} onAyah={openAyah} isEnglish={isEnglish} surahsIndex={surahsIndex} lines={lineMode ? pageLinesFor(page.page) : undefined} />
         </article>
         {pending ? (
           <article className={`mushaf-leaf mushaf-paper mushaf-leaf-overlay mushaf-leaf-${pending.direction === "next" ? "in-next" : "in-prev"}`}>
-            <MushafLeaf page={pending.page} totalPages={totalPages} onAyah={() => {}} isEnglish={isEnglish} surahsIndex={surahsIndex} />
+            <MushafLeaf page={pending.page} totalPages={totalPages} onAyah={() => {}} isEnglish={isEnglish} surahsIndex={surahsIndex} lines={lineMode ? pageLinesFor(pending.page.page) : undefined} />
           </article>
         ) : null}
       </div>
@@ -704,20 +716,142 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   );
 }
 
+/** Line lengths for one page, or undefined when the page has no line map. */
+function pageLinesFor(page: number): number[] | undefined {
+  const map = pageLineLengths as Record<string, number[]>;
+  const lengths = map[String(page)];
+  return Array.isArray(lengths) && lengths.length > 0 ? lengths : undefined;
+}
+
+type LeafItem = {
+  text: string;
+  s: number;
+  a: number;
+  ayahText: string;
+  number?: number;
+  sajda?: 1;
+};
+
+type LeafRow =
+  | { kind: "band"; label: string }
+  | { kind: "basmala" }
+  | { kind: "words"; items: LeafItem[] };
+
+/**
+ * Split a page into the mushaf's own rows. Word counts per row come from the
+ * quran.com line map, already scaled onto this text's word count, so a page
+ * draws as fixed justified lines instead of one flowing block.
+ */
+function buildLeafRows(page: MushafPage, lengths: number[], isEnglish: boolean, surahsIndex: SurahMeta[]): LeafRow[] {
+  const rows: LeafRow[] = [];
+  let items: LeafItem[] = [];
+  let rowIndex = 0;
+  let used = 0;
+  let previousSurah = 0;
+  const closeRow = () => {
+    if (items.length > 0) rows.push({ kind: "words", items });
+    items = [];
+    used = 0;
+  };
+  for (const ayah of page.ayahs) {
+    if (ayah.s !== previousSurah) {
+      closeRow();
+      const surah = page.surahs.find((row) => row.id === ayah.s);
+      rows.push({
+        kind: "band",
+        label: isEnglish ? englishName(surahsIndex.find((row) => row.id === ayah.s)) : `سورة ${surah?.name ?? ""}`,
+      });
+      if (ayah.b === 1) rows.push({ kind: "basmala" });
+      previousSurah = ayah.s;
+    }
+    const words = ayah.t.split(/\s+/).filter(Boolean);
+    for (const word of words) {
+      items.push({ text: word, s: ayah.s, a: ayah.a, ayahText: ayah.t });
+      used += 1;
+      if (used >= (lengths[rowIndex] ?? lengths[lengths.length - 1] ?? 10)) {
+        rowIndex += 1;
+        closeRow();
+      }
+    }
+    items.push({ text: "", s: ayah.s, a: ayah.a, ayahText: ayah.t, number: ayah.a, sajda: ayah.sajda });
+  }
+  closeRow();
+  return rows;
+}
+
 function MushafLeaf({
   page,
   totalPages,
   onAyah,
   isEnglish,
   surahsIndex,
+  lines,
 }: {
   page: MushafPage;
   totalPages: number;
   onAyah: (surah: number, ayah: number, text: string) => void;
   isEnglish: boolean;
   surahsIndex: SurahMeta[];
+  lines?: number[];
 }) {
   let previousSurah = 0;
+  if (lines) {
+    const rows = buildLeafRows(page, lines, isEnglish, surahsIndex);
+    return (
+      <div className="mushaf-paper">
+        <div className="mushaf-frame">
+          <div className="mushaf-lines">
+            {rows.map((row, index) => {
+              if (row.kind === "band") {
+                return (
+                  <div className="mushaf-line mushaf-line-band" key={`b-${index}`}>
+                    <span className="mushaf-surah-name">{row.label}</span>
+                  </div>
+                );
+              }
+              if (row.kind === "basmala") {
+                return (
+                  <div className="mushaf-line mushaf-line-basmala" key={`m-${index}`}>
+                    <span className="mushaf-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</span>
+                  </div>
+                );
+              }
+              return (
+                <div className="mushaf-line" key={`w-${index}`}>
+                  {row.items.map((item, itemIndex) =>
+                    item.number ? (
+                      <span
+                        className="mushaf-ayah-number"
+                        key={`n-${itemIndex}`}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onAyah(item.s, item.a, item.ayahText)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") onAyah(item.s, item.a, item.ayahText);
+                        }}
+                      >
+                        {toArabicNumber(item.number)}
+                        {item.sajda === 1 ? <span className="mushaf-sajda">۩</span> : null}
+                      </span>
+                    ) : (
+                      <span className="mushaf-word" key={`w-${itemIndex}`} onClick={() => onAyah(item.s, item.a, item.ayahText)}>
+                        {item.text}
+                      </span>
+                    ),
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="mushaf-footer">
+            <span>{toArabicNumber(page.page)}</span>
+            <span className="text-[10px] tracking-[0.3em] text-[#8a7443]">ذِكرٌ</span>
+            <span>{toArabicNumber(totalPages)}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mushaf-paper">
       <div className="mushaf-frame">

@@ -1040,3 +1040,39 @@ footer {
   background-color: #d9a53f !important;
   color: #1b1405 !important;
 }
+
+/* Fixed mushaf rows: the page draws as the mushaf's own lines instead of one
+   flowing block. The type is smaller than the flowing view on purpose, since
+   fifteen rows only fit a phone at this size, and the reader's type control
+   still scales the whole grid. */
+.mushaf-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1em;
+  font-family: var(--font-amiri-loaded), "Amiri", var(--font-noto-arabic-loaded), "Noto Naskh Arabic", serif;
+  font-size: calc(clamp(13px, 3.5vw, 18px) * var(--mushaf-scale, 1));
+  line-height: 1.95;
+  color: #2b2013;
+}
+
+.mushaf-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  white-space: nowrap;
+  gap: 0.18em;
+}
+
+.mushaf-line-band,
+.mushaf-line-basmala {
+  justify-content: center;
+}
+
+.mushaf-line .mushaf-word {
+  cursor: pointer;
+}
+
+.mushaf-night .mushaf-lines {
+  color: #f2e8d3;
+}
