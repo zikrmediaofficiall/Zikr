@@ -38,6 +38,8 @@ jobs:
         run: pnpm routes:check
       - name: Navigation contract
         run: pnpm navigation:check
+      - name: Lesson quiz contract
+        run: node scripts/verify-lesson-quiz.mjs
       - name: Lint (errors fail, warnings do not)
         run: pnpm lint
       - name: Types

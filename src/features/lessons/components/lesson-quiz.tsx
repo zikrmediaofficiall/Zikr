@@ -38,7 +38,7 @@ export function LessonQuiz({ questions }: { questions: LessonQuestion[] }) {
           const answeredHere = chosen !== undefined;
           return (
             <li key={question.q} className="rounded-xl border border-[#0e4b45]/12 p-3">
-              <p className="text-sm font-semibold leading-7 text-brand-emeraldDeep">
+              <p className="text-[17px] font-semibold leading-8 text-brand-emeraldDeep">
                 {ar(index + 1)}. {question.q}
               </p>
               <div className="mt-2 grid gap-1.5">
@@ -58,7 +58,7 @@ export function LessonQuiz({ questions }: { questions: LessonQuestion[] }) {
                       type="button"
                       disabled={answeredHere}
                       onClick={() => setPicked((current) => ({ ...current, [index]: optionIndex }))}
-                      className={`min-h-11 rounded-lg border px-3 py-2 text-start text-sm leading-6 transition-colors ${tone}`}
+                      className={`min-h-11 rounded-lg border px-3 py-2 text-start text-base leading-7 transition-colors ${tone}`}
                     >
                       {answeredHere && isRight ? "✓ " : answeredHere && isChosen ? "✕ " : ""}
                       {option}
@@ -67,7 +67,7 @@ export function LessonQuiz({ questions }: { questions: LessonQuestion[] }) {
                 })}
               </div>
               {answeredHere && question.why ? (
-                <p className="mt-2 text-xs leading-6 text-brand-emeraldDeep/70">{question.why}</p>
+                <p className="mt-2 text-[13px] leading-7 text-brand-emeraldDeep/70">{question.why}</p>
               ) : null}
             </li>
           );

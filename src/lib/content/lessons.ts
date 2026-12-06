@@ -9,8 +9,20 @@ export type LessonRule = { title: string; body: string };
 /** A recitation that demonstrates the lesson's rule, played from the ayah audio. */
 export type LessonAudioExample = { surah: number; ayah: number; name?: string; note?: string };
 
-/** One multiple-choice check on the lesson's own text. `answer` indexes `options`. */
-export type LessonQuestion = { q: string; options: string[]; answer: number; why?: string };
+/**
+ * One multiple-choice check on the lesson's own text. `answer` indexes `options`.
+ * `basis` quotes the lesson verbatim and `answerKey` is the phrase inside that
+ * quote which states the answer; scripts/verify-lesson-quiz.mjs fails the build
+ * if either stops matching the lesson, so an answer can never drift from its rule.
+ */
+export type LessonQuestion = {
+  q: string;
+  options: string[];
+  answer: number;
+  why?: string;
+  basis?: string;
+  answerKey?: string;
+};
 
 export type Lesson = {
   id: string;

@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
-    "prebuild": "tsx scripts/generate-omnis-import-graph.ts && node scripts/verify-offline-content.mjs && node scripts/ensure-ffmpeg.mjs && node scripts/verify-ios-associated-domain.mjs",
+    "prebuild": "tsx scripts/generate-omnis-import-graph.ts && node scripts/verify-offline-content.mjs && node scripts/verify-lesson-quiz.mjs && node scripts/ensure-ffmpeg.mjs && node scripts/verify-ios-associated-domain.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "check": "tsc --noEmit",
@@ -49,6 +49,7 @@
     "video:engine:check": "node scripts/video-engine-check.mjs",
     "social:backfill:native": "node scripts/import-youtube-takeout-native-facebook.mjs",
     "content:check": "node scripts/verify-content-integrity.mjs",
+    "lessons:quiz:check": "node scripts/verify-lesson-quiz.mjs",
     "auth:check": "node scripts/verify-auth-config.mjs",
     "canonical:check": "node scripts/verify-canonical-config.mjs",
     "quran:local:check": "node scripts/verify-local-quran.mjs",
