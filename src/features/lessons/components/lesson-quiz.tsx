@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { LessonQuestion } from "@/lib/content/lessons";
+import { markLessonComplete } from "@/features/lessons/services/lesson-progress";
 
 const AR_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
 const ar = (value: number) => String(value).split("").map((d) => AR_DIGITS[Number(d)] ?? d).join("");
@@ -12,7 +13,15 @@ const ar = (value: number) => String(value).split("").map((d) => AR_DIGITS[Numbe
  * answer is judged immediately and explained, so a wrong pick teaches the rule
  * instead of only costing a mark.
  */
-export function LessonQuiz({ questions }: { questions: LessonQuestion[] }) {
+export function LessonQuiz({
+  questions,
+  track,
+  slug,
+}: {
+  questions: LessonQuestion[];
+  track: string;
+  slug: string;
+}) {
   const [picked, setPicked] = useState<Record<number, number>>({});
 
   if (questions.length === 0) return null;
@@ -57,7 +66,22 @@ export function LessonQuiz({ questions }: { questions: LessonQuestion[] }) {
                       key={option}
                       type="button"
                       disabled={answeredHere}
-                      onClick={() => setPicked((current) => ({ ...current, [index]: optionIndex }))}
+                      onClick={() =>
+                        setPicked((current) => {
+                          const next = { ...current, [index]: optionIndex };
+                          // Answering the last check is what finishes the lesson,
+                          // so the track learns the rung from the same click.
+                          if (Object.keys(next).length === questions.length) {
+                            const right = questions.reduce(
+                              (total, question, questionIndex) =>
+                                next[questionIndex] === question.answer ? total + 1 : total,
+                              0,
+                            );
+                            markLessonComplete(track, slug, right, questions.length);
+                          }
+                          return next;
+                        })
+                      }
                       className={`min-h-11 rounded-lg border px-3 py-2 text-start text-base leading-7 transition-colors ${tone}`}
                     >
                       {answeredHere && isRight ? "✓ " : answeredHere && isChosen ? "✕ " : ""}

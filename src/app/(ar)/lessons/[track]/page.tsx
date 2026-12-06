@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
+import { DetailShell } from "@/features/sections/components/detail-shell";
 import { pageMetadata } from "@/lib/site";
 import { getTrack, visibleLessons } from "@/lib/content/lessons";
+import { LessonTrackList } from "@/features/lessons/components/lesson-track-list";
 
 export const revalidate = 3600;
 
@@ -40,27 +40,15 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
       title={found.title}
       subtitle={found.subtitle}
     >
-      <ol className="grid gap-3 md:grid-cols-2">
-        {lessons.map((lesson, index) => (
-          <li key={lesson.id}>
-            <Link href={`/lessons/${found.track}/${lesson.slug}`} className="block">
-              <DetailCard className="space-y-2 transition-all hover:border-brand-gold/60">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="text-lg font-bold text-[#8a6828]">
-                    {index + 1}. {lesson.title}
-                  </h2>
-                  {lesson.minutes ? (
-                    <span className="shrink-0 text-xs text-brand-emeraldDeep/55">{lesson.minutes} دقايق</span>
-                  ) : null}
-                </div>
-                {lesson.summary ? (
-                  <p className="text-sm leading-7 text-brand-emeraldDeep/80">{lesson.summary}</p>
-                ) : null}
-              </DetailCard>
-            </Link>
-          </li>
-        ))}
-      </ol>
+      <LessonTrackList
+        track={found.track}
+        lessons={lessons.map((lesson) => ({
+          slug: lesson.slug,
+          title: lesson.title,
+          summary: lesson.summary ?? null,
+          minutes: lesson.minutes ?? null,
+        }))}
+      />
 
       {found.source ? (
         <p className="mx-auto max-w-2xl text-center text-xs leading-6 text-brand-emeraldDeep/55">

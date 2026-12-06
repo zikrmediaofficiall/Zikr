@@ -7,6 +7,7 @@ import { getLesson } from "@/lib/content/lessons";
 import { LessonAudio } from "@/features/lessons/components/lesson-audio";
 import { LessonQuiz } from "@/features/lessons/components/lesson-quiz";
 import { LessonRecorder } from "@/features/lessons/components/lesson-recorder";
+import { LessonDoneBadge } from "@/features/lessons/components/lesson-done-badge";
 
 export const revalidate = 3600;
 
@@ -79,7 +80,11 @@ export default async function LessonPage({
 
       {lesson.drill ? <LessonRecorder /> : null}
 
-      {lesson.questions && lesson.questions.length > 0 ? <LessonQuiz questions={lesson.questions} /> : null}
+      <LessonDoneBadge track={parent.track} slug={lesson.slug} />
+
+      {lesson.questions && lesson.questions.length > 0 ? (
+        <LessonQuiz questions={lesson.questions} track={parent.track} slug={lesson.slug} />
+      ) : null}
 
       <nav className="flex items-center justify-between gap-3 pt-2">
         {previous ? (
