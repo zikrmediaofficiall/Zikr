@@ -1,0 +1,65 @@
+name: startup-lab
+
+# Measures Worker startup time without touching the live site.
+#
+# `wrangler versions upload` uploads a version without activating it and prints
+# the same "Worker Startup Time" a deploy does, so one build can be sampled
+# several times and a variant (for example the Worker without the admin routes)
+# can be compared against the baseline. Nothing here is deployed.
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "baseline or no-admin (removes the admin routes before the build, measurement only)"
+        default: baseline
+      samples:
+        description: "How many version uploads to sample"
+        default: "5"
+
+permissions:
+  contents: read
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply variant
+        run: |
+          if [ "${{ inputs.variant }}" = "no-admin" ]; then
+            rm -rf "src/app/(ar)/admin" src/app/api/admin
+            echo "removed admin routes for this measurement only"
+          fi
+
+      - name: OpenNext build
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: pnpm cf:build
+
+      - name: Bundle composition
+        run: node scripts/bundle-report.mjs .open-next | head -60
+
+      - name: Sample startup time
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          : > /tmp/samples.txt
+          for i in $(seq 1 "${{ inputs.samples }}"); do
+            npx wrangler versions upload --message "startup-lab ${{ inputs.variant }} $i" 2>&1 | tee /tmp/upload-$i.log | grep -E "Worker Startup Time|Total Upload|ERROR|rror:" || true
+            grep -oE "Worker Startup Time: [0-9.]+ ms" /tmp/upload-$i.log | grep -oE "[0-9.]+" >> /tmp/samples.txt || true
+          done
+          echo "### startup-lab ${{ inputs.variant }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "samples (ms): $(paste -sd' ' /tmp/samples.txt)" | tee -a "$GITHUB_STEP_SUMMARY"
