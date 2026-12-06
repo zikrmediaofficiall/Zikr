@@ -75,7 +75,13 @@ jobs:
         run: pnpm cf:build
 
       - name: Worker bundle composition
-        run: node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
+          # Where the prerendered HTML actually lands decides whether the asset
+          # layer can answer those routes before the Worker is invoked.
+          echo "### prerendered html in assets" | tee -a "$GITHUB_STEP_SUMMARY"
+          find .open-next/assets -name '*.html' | head -20 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "count: $(find .open-next/assets -name '*.html' | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The admin surface moves to its own Worker (wrangler.admin.jsonc). It is
       # deployed from this full build, before the public build is pruned, and its
