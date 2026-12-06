@@ -69,6 +69,20 @@ export default async function LessonPage({
         ))}
       </article>
 
+      {lesson.evidence && lesson.evidence.length > 0 ? (
+        <DetailCard className="space-y-2">
+          <h2 className="text-lg font-bold text-[#8a6828]">المصادر</h2>
+          <ul className="space-y-1 text-sm leading-7 text-brand-emeraldDeep/85">
+            {lesson.evidence.map((item) => (
+              <li key={item}>• {item}</li>
+            ))}
+          </ul>
+          <p className="text-xs leading-6 text-brand-emeraldDeep/55">
+            المصادر مأخوذة من متن الدرس، ودرجة كل حديث مذكورة في موضعه.
+          </p>
+        </DetailCard>
+      ) : null}
+
       {lesson.drill ? (
         <DetailCard className="space-y-2 border-brand-gold/40 bg-brand-gold/10">
           <h2 className="text-lg font-bold text-[#8a6828]">تمرين</h2>
