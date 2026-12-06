@@ -31,11 +31,14 @@ const utilityLinks = [
   { href: "/terms", ar: "الشروط والأحكام", en: "Terms", icon: "ClipboardList" },
 ];
 
+// The plan's bottom bar: five paths into the seven sections, in reading order.
+// Each tab opens its section page; "group" lets the tab stay lit on any page inside it.
 const bottomLinks = [
-  { href: "/", ar: "الرئيسية", en: "Home", icon: "House" },
-  { href: "/quran", ar: "القرآن", en: "Quran", icon: "BookOpen" },
-  { href: "/adhkar", ar: "الأذكار", en: "Adhkar", icon: "MoonStar" },
-  { href: "/prayer-times", ar: "الصلاة", en: "Prayer", icon: "Clock3" },
+  { href: "/sections/read", group: "read", ar: "اقرأ", en: "Read", icon: "BookOpen" },
+  { href: "/sections/remember", group: "remember", ar: "اذكر", en: "Remember", icon: "MoonStar" },
+  { href: "/sections/worship", group: "worship", ar: "اعبد", en: "Worship", icon: "Clock3" },
+  { href: "/kids", group: "kids", ar: "الأطفال", en: "Kids", icon: "Sparkle" },
+  { href: "/sections/mine", group: "mine", ar: "أدواتي", en: "My tools", icon: "Settings2" },
 ];
 
 function isCurrentPath(pathname: string, href: string) {
@@ -53,13 +56,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const hiddenHrefSet = useMemo(() => new Set(hiddenHrefs), [hiddenHrefs]);
   const sectionOrderIndex = useMemo(() => new Map(sectionOrder.map((key, index) => [key, index])), [sectionOrder]);
-  const visibleBottomLinks = bottomLinks
-    .filter((item) => !hiddenHrefSet.has(item.href))
-    .sort((a, b) => {
-      if (a.href === "/") return -1;
-      if (b.href === "/") return 1;
-      return (sectionOrderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (sectionOrderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER);
-    });
+  const visibleBottomLinks = bottomLinks.filter((item) => !hiddenHrefSet.has(item.href));
   const catalogGroups = useMemo(() => SITE_CATALOG.map((group) => ({
     ...group,
     items: group.items
@@ -314,7 +311,10 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                         <div className="space-y-1 border-t border-brand-cream/10 p-2">
                           {group.visibleItems.map((item) => {
                             const ItemIcon = resolveIcon(item.icon);
-                            const current = isCurrentPath(pathname, item.href);
+                            const bottomGroup = SITE_CATALOG.find((group) => group.id === item.group);
+            const current =
+              isCurrentPath(pathname, item.href) ||
+              Boolean(bottomGroup?.items.some((entry) => isCurrentPath(pathname, entry.href)));
                             return (
                               <Link
                                 key={item.href}
@@ -347,7 +347,10 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                 <div className="grid grid-cols-1 gap-1">
                   {filteredUtilityLinks.map((item) => {
                     const Icon = resolveIcon(item.icon);
-                    const current = isCurrentPath(pathname, item.href);
+                    const bottomGroup = SITE_CATALOG.find((group) => group.id === item.group);
+            const current =
+              isCurrentPath(pathname, item.href) ||
+              Boolean(bottomGroup?.items.some((entry) => isCurrentPath(pathname, entry.href)));
                     return (
                       <Link
                         key={item.href}
@@ -375,6 +378,19 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
         document.body,
       ) : null}
 
+      <button
+        type="button"
+        ref={menuButtonRef}
+        onClick={() => setOpen(true)}
+        aria-expanded={open}
+        aria-label={isEnglish ? "Open the menu" : "فتح القائمة"}
+        aria-haspopup="dialog"
+        aria-controls="mobile-navigation-dialog"
+        className="fixed bottom-20 start-3 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-brand-gold/40 bg-brand-emeraldDeep/95 text-brand-gold shadow-lg lg:hidden"
+      >
+        <ICON_REGISTRY.Menu className="h-5 w-5" aria-hidden="true" />
+      </button>
+
       <nav
         data-mobile-nav
         aria-label={isEnglish ? "Primary mobile navigation" : "التنقل السفلي"}
@@ -384,7 +400,10 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
         <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           {visibleBottomLinks.map((item) => {
             const Icon = resolveIcon(item.icon);
-            const current = isCurrentPath(pathname, item.href);
+            const bottomGroup = SITE_CATALOG.find((group) => group.id === item.group);
+            const current =
+              isCurrentPath(pathname, item.href) ||
+              Boolean(bottomGroup?.items.some((entry) => isCurrentPath(pathname, entry.href)));
             return (
               <Link
                 key={item.href}
@@ -400,19 +419,6 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
               </Link>
             );
           })}
-          <button
-            type="button"
-            ref={menuButtonRef}
-            onClick={() => setOpen(true)}
-            aria-expanded={open}
-            aria-label={isEnglish ? "Open the menu" : "فتح القائمة"}
-            aria-haspopup="dialog"
-            aria-controls="mobile-navigation-dialog"
-            className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10px] font-semibold text-brand-cream/65 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold"
-          >
-            <ICON_REGISTRY.Menu className="h-5 w-5" aria-hidden="true" />
-            <span>{isEnglish ? "More" : "المزيد"}</span>
-          </button>
         </div>
       </nav>
     </>
