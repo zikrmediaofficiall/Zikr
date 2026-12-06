@@ -19,7 +19,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A deploy must not land on red. These are the checks that were failing
+  # silently while deploys went out: route inventory, lint errors and types.
+  # The full Quality Gate still runs as its own workflow.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Route inventory
+        run: pnpm routes:check
+      - name: Navigation contract
+        run: pnpm navigation:check
+      - name: Lint (errors fail, warnings do not)
+        run: pnpm lint
+      - name: Types
+        run: pnpm check
+
   deploy:
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

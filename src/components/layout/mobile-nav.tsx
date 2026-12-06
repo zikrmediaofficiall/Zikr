@@ -380,7 +380,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
         aria-label={isEnglish ? "Open the menu" : "فتح القائمة"}
         aria-haspopup="dialog"
         aria-controls="mobile-navigation-dialog"
-        className="fixed bottom-20 start-3 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-brand-gold/40 bg-brand-emeraldDeep/95 text-brand-gold shadow-lg lg:hidden"
+        className="rounded-xl p-2 text-brand-cream/75 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold lg:hidden"
       >
         <ICON_REGISTRY.Menu className="h-5 w-5" aria-hidden="true" />
       </button>

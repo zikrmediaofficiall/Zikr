@@ -82,7 +82,7 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
           <Link
             href="/settings"
             aria-label={isEnglish ? "Settings" : "الإعدادات"}
-            className="rounded-xl p-2 text-brand-cream/75 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold"
+            className="hidden rounded-xl p-2 text-brand-cream/75 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold lg:block"
           >
             <Settings className="h-5 w-5" aria-hidden="true" />
           </Link>
