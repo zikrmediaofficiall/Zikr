@@ -8,7 +8,7 @@ import { LessonTrackList } from "@/features/lessons/components/lesson-track-list
 export const revalidate = 3600;
 
 export function generateStaticParams() {
-  return [{ track: "tajweed" }];
+  return [{ track: "tajweed" }, { track: "fiqh" }];
 }
 
 export async function generateMetadata({
