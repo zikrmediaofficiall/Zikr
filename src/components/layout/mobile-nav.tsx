@@ -8,6 +8,7 @@ import type { LucideIcon } from "lucide-react";
 import { ICON_REGISTRY, resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";
 import { logoutAction } from "@/app/(ar)/auth/actions";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
+import { isKidsPlayRoute } from "@/lib/navigation/kids-routes";
 import { useLanguage } from "./language-provider";
 import { useAuthState } from "./auth-state-provider";
 
@@ -170,7 +171,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
   const isNavigationExcluded =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/auth") ||
-    pathname.startsWith("/kids");
+    isKidsPlayRoute(pathname);
 
   if (isNavigationExcluded) return null;
 
