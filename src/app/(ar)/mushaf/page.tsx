@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { QuranCatalogPage } from "@/features/quran/components/quran-catalog-page";
 import { MushafJumpToPage } from "@/features/quran/components/mushaf-jump-to-page";
-import { MUSHAF_TOTAL_PAGES } from "@/lib/content/mushaf";
+import { MUSHAF_TOTAL_PAGES, readMushafIndex } from "@/lib/content/mushaf";
 import { pageMetadata } from "@/lib/site";
 
 export const dynamic = "force-static";
@@ -16,7 +16,18 @@ export const metadata: Metadata = pageMetadata({
   path: "/mushaf",
 });
 
-export default function MushafPage() {
+const AR_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+const arabicNumber = (value: number) =>
+  String(value).split("").map((digit) => AR_DIGITS[Number(digit)] ?? digit).join("");
+
+export default async function MushafPage() {
+  const index = await readMushafIndex();
+  const juzStarts = new Map<number, number>();
+  for (const entry of index.pages) {
+    if (entry.juz && !juzStarts.has(entry.juz)) juzStarts.set(entry.juz, entry.p);
+  }
+  const ajza = [...juzStarts.entries()].sort((a, b) => a[0] - b[0]);
+
   return (
     <main dir="rtl" className="min-h-screen">
       <section className="border-b border-brand-gold/20 bg-[radial-gradient(circle_at_50%_-20%,rgba(199,168,107,0.22),transparent_60%)] py-10">
@@ -40,6 +51,27 @@ export default function MushafPage() {
           </div>
           <div className="pt-2">
             <MushafJumpToPage totalPages={MUSHAF_TOTAL_PAGES} />
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-5xl px-4 pt-6">
+        <div className="rounded-2xl border border-[#0e4b45]/15 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-bold text-brand-gold">الأجزاء</h2>
+            <span className="text-xs text-brand-cream/60">اضغط على الجزء عشان تفتح أول صفحة فيه</span>
+          </div>
+          <div className="mt-3 grid grid-cols-6 gap-2 sm:grid-cols-10">
+            {ajza.map(([juz, page]) => (
+              <Link
+                key={juz}
+                href={`/mushaf/${page}`}
+                title={`الجزء ${arabicNumber(juz)} · صفحة ${arabicNumber(page)}`}
+                className="flex min-h-10 items-center justify-center rounded-xl border border-[#0e4b45]/15 bg-[#fbf7ef] text-sm font-bold tabular-nums text-[#0e4b45] transition hover:border-brand-gold hover:bg-brand-gold/10 hover:text-brand-gold"
+              >
+                {arabicNumber(juz)}
+              </Link>
+            ))}
           </div>
         </div>
       </section>
