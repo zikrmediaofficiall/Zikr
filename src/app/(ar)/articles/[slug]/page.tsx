@@ -216,11 +216,27 @@ export default async function ArticleDetailPage({
             className="prose prose-stone max-w-none text-[1.0625rem] leading-9 text-brand-emeraldDeep/90 prose-headings:font-bold prose-headings:text-brand-emeraldDeep prose-strong:text-brand-emeraldDeep prose-a:text-[#8a6828] prose-a:underline prose-a:decoration-brand-gold/40 prose-a:underline-offset-4"
             style={{ fontFamily: isEnglish ? undefined : "var(--font-noto-arabic), sans-serif" }}
           >
-            {paragraphs.map((paragraph, index) => (
-              <p key={`${article.slug}-paragraph-${index}`} className="mb-6 last:mb-0">
-                {paragraph}
-              </p>
-            ))}
+            {paragraphs.map((paragraph, index) => {
+              // The stored editorial body carries markdown headings ("## ...") that the
+              // paragraph splitter keeps as text. They render as real headings here so the
+              // reader never sees the hashes.
+              const heading = paragraph.trim().match(/^#{1,4}\s+(.+)$/);
+              if (heading) {
+                return (
+                  <h2
+                    key={`${article.slug}-heading-${index}`}
+                    className="mt-8 mb-3 text-xl font-bold text-brand-emeraldDeep first:mt-0"
+                  >
+                    {heading[1]}
+                  </h2>
+                );
+              }
+              return (
+                <p key={`${article.slug}-paragraph-${index}`} className="mb-6 last:mb-0">
+                  {paragraph}
+                </p>
+              );
+            })}
           </article>
         </DetailCard>
 
