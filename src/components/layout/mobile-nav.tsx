@@ -311,10 +311,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                         <div className="space-y-1 border-t border-brand-cream/10 p-2">
                           {group.visibleItems.map((item) => {
                             const ItemIcon = resolveIcon(item.icon);
-                            const bottomGroup = SITE_CATALOG.find((group) => group.id === item.group);
-            const current =
-              isCurrentPath(pathname, item.href) ||
-              Boolean(bottomGroup?.items.some((entry) => isCurrentPath(pathname, entry.href)));
+                            const current = isCurrentPath(pathname, item.href);
                             return (
                               <Link
                                 key={item.href}
@@ -347,10 +344,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                 <div className="grid grid-cols-1 gap-1">
                   {filteredUtilityLinks.map((item) => {
                     const Icon = resolveIcon(item.icon);
-                    const bottomGroup = SITE_CATALOG.find((group) => group.id === item.group);
-            const current =
-              isCurrentPath(pathname, item.href) ||
-              Boolean(bottomGroup?.items.some((entry) => isCurrentPath(pathname, entry.href)));
+                    const current = isCurrentPath(pathname, item.href);
                     return (
                       <Link
                         key={item.href}
