@@ -124,7 +124,7 @@ export default function SearchPage() {
             {results.map((result, idx) => (
               <Link key={idx} href={result.href}>
                 <Card className="p-5 flex items-center gap-4 hover:border-brand-gold/50 cursor-pointer transition-all">
-                  <Badge variant="outline" className="shrink-0 text-xs">
+                  <Badge variant="outline" className="shrink-0 border-brand-gold/60 bg-brand-gold/15 text-xs text-[#e6d7b3]">
                     {result.labelAr}
                   </Badge>
                   <div className="flex-1 min-w-0">

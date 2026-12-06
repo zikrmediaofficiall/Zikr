@@ -28,6 +28,27 @@ type LocalQuranMatch = Awaited<ReturnType<typeof searchLocalQuran>>[number];
 const surahNameAr = (surahNumber: number): string =>
   fallbackSurahs.find((row) => row.id === surahNumber)?.nameAr ?? "";
 
+/**
+ * The indexed RPC returns a surah row whose title is the surah's opening verse
+ * text (basmala included) and whose badge says «آية». Read as a result it looks
+ * like a duplicate verse with the wrong text, so it is rendered as what it is:
+ * a link into the surah, named, with its ayah count.
+ */
+function normalizeSurahRows(results: PublicSearchResult[]): PublicSearchResult[] {
+  return results.map((result) => {
+    if (result.type !== "surah") return result;
+    const match = /^\/quran\/(\d{1,3})/.exec(result.href);
+    const surah = match ? fallbackSurahs.find((row) => row.id === Number(match[1])) : undefined;
+    if (!surah) return result;
+    return {
+      ...result,
+      labelAr: "سورة",
+      title: `سورة ${surah.nameAr}`,
+      subtitle: `${surah.ayahCount} آية — ${surah.revelationPlace === "medinan" ? "مدنية" : "مكية"}`,
+    };
+  });
+}
+
 function ayahResults(matches: LocalQuranMatch[]): PublicSearchResult[] {
   return matches
     .filter((ayah): ayah is LocalQuranMatch & { surahNumber: number } => Boolean(ayah.surahNumber))
@@ -36,7 +57,7 @@ function ayahResults(matches: LocalQuranMatch[]): PublicSearchResult[] {
       id: `quran-${ayah.surahNumber}-${ayah.numberInSurah}`,
       type: "ayah",
       labelAr: "آية",
-      title: ayah.text.slice(0, 90),
+      title: ayah.text.replace(/^\uFEFF/, "").slice(0, 90),
       subtitle: `القرآن الكريم — سورة ${surahNameAr(ayah.surahNumber)} — آية ${ayah.numberInSurah}`,
       href: `/quran/${ayah.surahNumber}/${ayah.numberInSurah}`,
     }));
@@ -243,8 +264,8 @@ export async function globalSearch(query: string): Promise<PublicSearchResult[]>
         href: `/articles/${article.slug}`,
       }));
     const room = Math.max(0, 40 - verses.length - bundledArticles.length);
-    return [...verses, ...indexedResults.slice(0, room), ...bundledArticles].slice(0, 40);
+    return normalizeSurahRows([...verses, ...indexedResults.slice(0, room), ...bundledArticles]).slice(0, 40);
   }
 
-  return legacyGlobalSearch(cleanQuery);
+  return normalizeSurahRows(await legacyGlobalSearch(cleanQuery));
 }
