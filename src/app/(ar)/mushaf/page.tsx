@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { QuranCatalogPage } from "@/features/quran/components/quran-catalog-page";
+import { MushafJumpToPage } from "@/features/quran/components/mushaf-jump-to-page";
+import { MUSHAF_TOTAL_PAGES } from "@/lib/content/mushaf";
 import { pageMetadata } from "@/lib/site";
 
 export const dynamic = "force-static";
@@ -17,7 +19,7 @@ export const metadata: Metadata = pageMetadata({
 export default function MushafPage() {
   return (
     <main dir="rtl" className="min-h-screen">
-      <section className="border-b border-brand-gold/15 bg-gradient-to-b from-[#071A13] to-transparent py-10">
+      <section className="border-b border-brand-gold/20 bg-[radial-gradient(circle_at_50%_-20%,rgba(199,168,107,0.22),transparent_60%)] py-10">
         <div className="mx-auto max-w-5xl space-y-4 px-4 text-center">
           <p className="text-sm tracking-[0.25em] text-brand-gold/70">المصحف الشريف</p>
           <h1 className="font-arabic text-4xl font-bold text-brand-gold md:text-5xl">
@@ -35,6 +37,9 @@ export default function MushafPage() {
             >
               واجهة السور والتلاوة
             </Link>
+          </div>
+          <div className="pt-2">
+            <MushafJumpToPage totalPages={MUSHAF_TOTAL_PAGES} />
           </div>
         </div>
       </section>
