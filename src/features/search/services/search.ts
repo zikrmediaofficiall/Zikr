@@ -30,7 +30,7 @@ const surahNameAr = (surahNumber: number): string =>
 
 function ayahResults(matches: LocalQuranMatch[]): PublicSearchResult[] {
   return matches
-    .filter((ayah) => Boolean(ayah.surahNumber))
+    .filter((ayah): ayah is LocalQuranMatch & { surahNumber: number } => Boolean(ayah.surahNumber))
     .slice(0, MAX_RESULTS_PER_TYPE)
     .map((ayah) => ({
       id: `quran-${ayah.surahNumber}-${ayah.numberInSurah}`,
