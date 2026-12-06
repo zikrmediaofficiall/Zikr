@@ -14,7 +14,7 @@ const systemActions = read("src/app/(ar)/admin/system-actions.ts");
 if (/video_automation_ai_enabled"\s*\|\|\s*\)/.test(systemActions)) {
   failures.push("video automation boolean setting guard must not contain a trailing logical OR");
 }
-const permissions = read("src/features/admin/services/permissions.ts");
+const permissions = read("src/lib/access/admin-permissions.ts");
 const createRoute = read("src/app/api/admin/videos/create/route.ts");
 if (!createRoute.includes('requireAdminStepUpApi("video.manage"')) failures.push("video create API must require video.manage step-up");
 if (!createRoute.includes("SOURCE_LOCKED_CATEGORIES")) failures.push("video create API must enforce source-locked categories");

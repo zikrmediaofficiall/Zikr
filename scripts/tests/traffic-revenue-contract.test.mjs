@@ -6,7 +6,7 @@ const panel = readFileSync("src/features/admin/components/traffic-revenue-panel.
 const youtubeConnect = readFileSync("src/app/api/admin/social/youtube/connect/route.ts", "utf8");
 const page = readFileSync("src/app/(ar)/admin/analytics/page.tsx", "utf8");
 const metricsHelper = readFileSync("src/features/admin/services/traffic-revenue-metrics.ts", "utf8");
-const permissions = readFileSync("src/features/admin/services/permissions.ts", "utf8");
+const permissions = readFileSync("src/lib/access/admin-permissions.ts", "utf8");
 
 assert.match(service, /select\("id", \{ count: "exact", head: true \}\)/);
 assert.match(service, /video_generation_requests/);

@@ -6,7 +6,7 @@ const read = (path) => readFileSync(resolve(root, path), "utf8");
 const failures = [];
 const contracts = read("src/features/admin/omnis/contracts.ts");
 const service = read("src/features/admin/services/control-plane.ts");
-const permissions = read("src/features/admin/services/permissions.ts");
+const permissions = read("src/lib/access/admin-permissions.ts");
 
 for (const operation of ["read", "create", "update", "delete", "execute"]) {
   if (!contracts.includes(`"${operation}"`)) failures.push(`missing control-plane operation: ${operation}`);

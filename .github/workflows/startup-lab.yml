@@ -51,6 +51,10 @@ jobs:
             # The omnis import graph is generated from admin sources; the public
             # worker has no admin surface, so the generator becomes a no-op here.
             printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
+            # The repo's own scripts type-check against admin sources that this
+            # variant removes. The full Quality Gate still type-checks them on
+            # the real tree; the pruned worker build only needs src/.
+            sed -i 's#"scripts/\*\*/\*.ts",##' tsconfig.json
             echo "pruned admin and automation for the public worker"
           fi
           if [ "$VARIANT" = "no-admin" ]; then
