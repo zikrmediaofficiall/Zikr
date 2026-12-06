@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { Container } from "@/components/ui/container";
@@ -35,7 +36,6 @@ export async function SectionLanding({
         (orderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER),
     );
 
-  const GroupIcon = resolveIcon(group.icon);
   const name = isEnglish ? group.en : group.ar;
   const description = isEnglish ? group.descriptionEn : group.descriptionAr;
   const homeHref = isEnglish ? "/en" : "/";
@@ -70,7 +70,7 @@ export async function SectionLanding({
           <div className="py-8 sm:py-10">
             <div className="flex items-center gap-3">
               <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-brand-gold/40 bg-black/15 text-brand-gold">
-                <GroupIcon className="h-5 w-5" aria-hidden="true" />
+                {createElement(resolveIcon(group.icon), { className: "h-5 w-5", "aria-hidden": true })}
               </span>
               <h1
                 className="text-3xl font-bold leading-tight text-brand-gold sm:text-4xl"
@@ -91,7 +91,6 @@ export async function SectionLanding({
         <Container>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => {
-              const ItemIcon = resolveIcon(item.icon);
               return (
                 <li key={item.href}>
                   <Link
@@ -100,7 +99,7 @@ export async function SectionLanding({
                   >
                     <div className="flex items-start justify-between gap-3">
                       <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-brand-gold/30 bg-brand-gold/10 text-[#8a6828]">
-                        <ItemIcon className="h-5 w-5" aria-hidden="true" />
+                        {createElement(resolveIcon(item.icon), { className: "h-5 w-5", "aria-hidden": true })}
                       </span>
                       <ChevronLeft
                         className="mt-1 h-4 w-4 text-brand-emeraldDeep/30 transition-transform group-hover:-translate-x-1 group-hover:text-[#8a6828]"
