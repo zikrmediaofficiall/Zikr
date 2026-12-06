@@ -129,7 +129,7 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
   }
 
   return (
-    <footer className="relative mt-20 overflow-hidden border-t border-brand-gold/15 bg-black py-12 sm:py-16">
+    <footer className="relative mt-20 overflow-hidden border-t border-brand-gold/15 bg-brand-emeraldDeep py-12 sm:py-16">
       <div className="pointer-events-none absolute inset-0 bg-[url('/branding/pattern.svg')] opacity-[0.02]" />
       <Container className="relative grid grid-cols-2 gap-x-5 gap-y-10 sm:gap-x-8 lg:grid-cols-5">
         <div className="col-span-2 space-y-4 lg:col-span-1">
@@ -159,7 +159,7 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
             {xUrl ? <a href={xUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 text-brand-cream/70 hover:bg-brand-gold/10 hover:text-brand-gold">X</a> : null}
           </div>
           <Badge variant="outline" className="border-brand-gold/20 text-[10px] text-brand-gold/70">
-            Version {APP_VERSION}
+            {isEnglish ? "App version" : "إصدار التطبيق"} {APP_VERSION}
           </Badge>
         </div>
 

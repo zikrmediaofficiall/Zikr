@@ -22,7 +22,7 @@ export default async function PlansPage() {
   const total = plan?.days.length ?? 0;
 
   return (
-    <main dir="rtl" className="min-h-screen">
+    <main dir="rtl">
       <Container className="space-y-8 py-10">
         <header className="space-y-3 text-center">
           <h1 className="text-3xl font-bold text-brand-gold">خطط الحفظ والورد والختام</h1>
