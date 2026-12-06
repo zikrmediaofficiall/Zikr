@@ -178,7 +178,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   }, []);
 
   const place = useMemo(
-    () => ({ page: page.page, juz: page.juz, surah: page.surahs[0]?.name }),
+    () => ({ page: page.page, juz: page.juz ?? undefined, surah: page.surahs[0]?.name }),
     [page.page, page.juz, page.surahs],
   );
 
