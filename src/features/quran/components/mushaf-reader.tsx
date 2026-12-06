@@ -323,7 +323,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
         </button>
       </div>
 
-      <div className="mt-4 space-y-3 rounded-2xl border border-brand-gold/20 bg-[#0a1512] p-3 text-sm">
+      <div className="mt-4 space-y-3 rounded-2xl border border-brand-gold/20 bg-white p-3 text-sm">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -341,10 +341,10 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
               setAudioDuration(0);
               audio.current?.pause();
             }}
-            className="min-w-0 flex-1 rounded-full border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream/80"
+            className="min-w-0 flex-1 rounded-full border border-[#0e4b45]/20 bg-transparent px-3 py-2 text-brand-cream/80"
           >
             {reciters.map((row) => (
-              <option key={row.code} value={row.code} className="bg-[#0a1512]">
+              <option key={row.code} value={row.code} className="bg-white">
                 {isEnglish ? MUSHAF_RECITER_NAME_EN[row.code] ?? row.name : row.name}
               </option>
             ))}
@@ -397,15 +397,15 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           />
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-brand-cream/10 pt-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2 border-t border-[#0e4b45]/15 pt-3 text-xs">
           <MarkSurahRead surahId={pageSurah} lastAyah={pageSurahMeta?.ayahs ?? 1} />
-          <Link href="/wird" className="rounded-full border border-brand-cream/15 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold">
+          <Link href="/wird" className="rounded-full border border-[#0e4b45]/20 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold">
             {isEnglish ? "My daily wird" : "وردي اليومي وختمتي"}
           </Link>
           <button
             type="button"
             onClick={() => void toggleFavorite()}
-            className="rounded-full border border-brand-cream/15 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold"
+            className="rounded-full border border-[#0e4b45]/20 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold"
           >
             {favorite === "saved"
               ? isEnglish ? "★ Favourite" : "★ في المفضلة"
@@ -415,7 +415,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             type="button"
             onClick={() => void saveOffline()}
             disabled={saving !== null || offline === "saved"}
-            className="rounded-full border border-brand-cream/15 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold disabled:opacity-60"
+            className="rounded-full border border-[#0e4b45]/20 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold disabled:opacity-60"
           >
             {offline === "saved"
               ? isEnglish ? "✓ Saved offline" : "✓ محفوظة بدون إنترنت"
@@ -427,7 +427,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
       </div>
 
       {selected ? (
-        <div className="fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto rounded-t-3xl border-t border-brand-gold/30 bg-[#08120f] p-5 shadow-[0_-20px_60px_rgba(0,0,0,0.6)]">
+        <div className="fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto rounded-t-3xl border-t border-brand-gold/30 bg-white p-5 shadow-[0_-16px_40px_rgba(14,75,69,0.16)]">
           <div className="mx-auto max-w-2xl space-y-3">
             <div className="flex items-center justify-between text-xs text-brand-cream/50">
               <span>
@@ -435,7 +435,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
                   ? `${englishName(surahsIndex.find((row) => row.id === selected.s))} · Ayah ${selected.a}`
                   : `سورة ${page.surahs.find((row) => row.id === selected.s)?.name ?? ""} · آية ${toArabicNumber(selected.a)}`}
               </span>
-              <button type="button" onClick={() => setSelected(null)} className="rounded-full border border-brand-cream/20 px-3 py-1 text-brand-cream/70">
+              <button type="button" onClick={() => setSelected(null)} className="rounded-full border border-[#0e4b45]/25 px-3 py-1 text-brand-cream/70">
                 {isEnglish ? "Close" : "إغلاق"}
               </button>
             </div>

@@ -80,7 +80,7 @@ export default async function MushafPageRoute({ params }: PageProps) {
   ]);
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#050b09] pb-16">
+    <main dir="rtl" className="min-h-screen pb-16">
       <MushafReader
         initialPage={data}
         prevPage={prev}
