@@ -849,6 +849,9 @@ function MushafLeaf({
             <span>{toArabicNumber(totalPages)}</span>
           </div>
         </div>
+        <p className="mt-2 text-center text-[11px] leading-5 text-[#8a7443]">
+          {isEnglish ? "Page line layout: Quran Foundation" : "توزيع السطور على الصفحة: Quran Foundation"}
+        </p>
       </div>
     );
   }
