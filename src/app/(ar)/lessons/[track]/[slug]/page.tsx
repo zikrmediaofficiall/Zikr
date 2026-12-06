@@ -4,6 +4,9 @@ import { DetailCard, DetailShell } from "@/features/sections/components/detail-s
 import { Button } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/site";
 import { getLesson } from "@/lib/content/lessons";
+import { LessonAudio } from "@/features/lessons/components/lesson-audio";
+import { LessonQuiz } from "@/features/lessons/components/lesson-quiz";
+import { LessonRecorder } from "@/features/lessons/components/lesson-recorder";
 
 export const revalidate = 3600;
 
@@ -71,6 +74,12 @@ export default async function LessonPage({
           <p className="leading-8 text-brand-emeraldDeep/85">{lesson.drill}</p>
         </DetailCard>
       ) : null}
+
+      {lesson.audio ? <LessonAudio example={lesson.audio} /> : null}
+
+      {lesson.drill ? <LessonRecorder /> : null}
+
+      {lesson.questions && lesson.questions.length > 0 ? <LessonQuiz questions={lesson.questions} /> : null}
 
       <nav className="flex items-center justify-between gap-3 pt-2">
         {previous ? (
