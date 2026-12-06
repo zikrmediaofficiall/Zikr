@@ -17,6 +17,27 @@ export type { PublicSearchResult } from "@/features/search/public-search-results
 
 const MAX_RESULTS_PER_TYPE = 6;
 
+type LocalQuranMatch = Awaited<ReturnType<typeof searchLocalQuran>>[number];
+
+/**
+ * The Quran text lives in the repo, not in the search index, so its matches are
+ * mapped here and merged into both search paths. Without this the indexed path
+ * returned nothing for a verse and the mushaf's search entry led to a dead end.
+ */
+function ayahResults(matches: LocalQuranMatch[]): PublicSearchResult[] {
+  return matches
+    .filter((ayah) => Boolean(ayah.surahNumber))
+    .slice(0, MAX_RESULTS_PER_TYPE)
+    .map((ayah) => ({
+      id: `quran-${ayah.surahNumber}-${ayah.numberInSurah}`,
+      type: "ayah",
+      labelAr: "آية",
+      title: ayah.text.slice(0, 90),
+      subtitle: `القرآن الكريم — سورة ${ayah.surahNumber} — آية ${ayah.numberInSurah}`,
+      href: `/quran/${ayah.surahNumber}/${ayah.numberInSurah}`,
+    }));
+}
+
 async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> {
   const q = normalizeArabicSearchText(query);
   if (q.length < 2) return [];
@@ -34,19 +55,8 @@ async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> 
       getPublicContentLibrary(1000, "ar"),
     ]);
 
-  const results: PublicSearchResult[] = [];
+  const results: PublicSearchResult[] = [...ayahResults(quran)];
 
-  for (const ayah of quran.slice(0, MAX_RESULTS_PER_TYPE)) {
-    if (!ayah.surahNumber) continue;
-    results.push({
-      id: `quran-${ayah.surahNumber}-${ayah.numberInSurah}`,
-      type: "ayah",
-      labelAr: "آية",
-      title: ayah.text.slice(0, 90),
-      subtitle: `القرآن الكريم — سورة ${ayah.surahNumber} — آية ${ayah.numberInSurah}`,
-      href: `/quran/${ayah.surahNumber}/${ayah.numberInSurah}`,
-    });
-  }
 
   for (const item of hadith.slice(0, MAX_RESULTS_PER_TYPE)) {
     results.push({
@@ -202,8 +212,12 @@ export async function globalSearch(query: string): Promise<PublicSearchResult[]>
   const cleanQuery = query.trim();
   if (cleanQuery.length < 2 || cleanQuery.length > 100) return [];
 
-  const indexedResults = await searchIndexedContent(cleanQuery);
+  const [indexedResults, quran] = await Promise.all([
+    searchIndexedContent(cleanQuery),
+    searchLocalQuran(cleanQuery, "ar").catch(() => [] as LocalQuranMatch[]),
+  ]);
   if (indexedResults !== null) {
+    const verses = ayahResults(quran);
     const knownHrefs = new Set(indexedResults.map((item) => item.href));
     const bundledArticles = getBundledLongformArticles("ar")
       .filter((article) => {
@@ -224,7 +238,8 @@ export async function globalSearch(query: string): Promise<PublicSearchResult[]>
         subtitle: article.summary || article.author || "مقال تعليمي من مكتبة ذِكر",
         href: `/articles/${article.slug}`,
       }));
-    return [...indexedResults.slice(0, 40 - bundledArticles.length), ...bundledArticles].slice(0, 40);
+    const room = Math.max(0, 40 - verses.length - bundledArticles.length);
+    return [...verses, ...indexedResults.slice(0, room), ...bundledArticles].slice(0, 40);
   }
 
   return legacyGlobalSearch(cleanQuery);
