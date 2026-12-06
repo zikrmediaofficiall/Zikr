@@ -7,6 +7,7 @@ import { getProphets } from "@/features/prophets/services/prophets";
 import { getPublishedCompanions } from "@/features/companions/services/companions";
 import { getStories } from "@/features/stories/services/stories";
 import { searchLocalQuran } from "@/features/quran/services/quran-server";
+import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
 import { isSupabaseConfigured, supabaseServerAnonRequest } from "@/lib/supabase/server";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
@@ -24,6 +25,9 @@ type LocalQuranMatch = Awaited<ReturnType<typeof searchLocalQuran>>[number];
  * mapped here and merged into both search paths. Without this the indexed path
  * returned nothing for a verse and the mushaf's search entry led to a dead end.
  */
+const surahNameAr = (surahNumber: number): string =>
+  fallbackSurahs.find((row) => row.id === surahNumber)?.nameAr ?? "";
+
 function ayahResults(matches: LocalQuranMatch[]): PublicSearchResult[] {
   return matches
     .filter((ayah) => Boolean(ayah.surahNumber))
@@ -33,7 +37,7 @@ function ayahResults(matches: LocalQuranMatch[]): PublicSearchResult[] {
       type: "ayah",
       labelAr: "آية",
       title: ayah.text.slice(0, 90),
-      subtitle: `القرآن الكريم — سورة ${ayah.surahNumber} — آية ${ayah.numberInSurah}`,
+      subtitle: `القرآن الكريم — سورة ${surahNameAr(ayah.surahNumber)} — آية ${ayah.numberInSurah}`,
       href: `/quran/${ayah.surahNumber}/${ayah.numberInSurah}`,
     }));
 }

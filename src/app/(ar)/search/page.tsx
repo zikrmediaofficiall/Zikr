@@ -70,7 +70,7 @@ export default function SearchPage() {
     <Container className="py-12 space-y-10">
       <section className="text-center space-y-4">
         <h1 className="text-4xl font-bold text-brand-gold">بحث شامل</h1>
-        <p className="max-w-2xl mx-auto text-lg leading-8 arabic-muted">
+        <p className="max-w-2xl mx-auto text-lg leading-8 text-brand-cream/60">
           ابحث في القرآن والأحاديث والأنبياء والمقالات التعليمية
         </p>
       </section>
@@ -119,7 +119,7 @@ export default function SearchPage() {
 
       {results.length > 0 && (
         <section className="space-y-4">
-          <p className="text-sm arabic-muted">{results.length} نتيجة</p>
+          <p className="text-sm font-bold text-brand-cream/70">{results.length} نتيجة</p>
           <div className="grid gap-3">
             {results.map((result, idx) => (
               <Link key={idx} href={result.href}>
