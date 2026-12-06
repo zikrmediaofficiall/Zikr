@@ -8,6 +8,7 @@ import { MarkSurahRead } from "./mark-surah-read";
 import { useLanguage } from "@/components/layout/language-provider";
 import { MUSHAF_RECITER_NAME_EN } from "@/lib/content/mushaf-reciters-en";
 import { downloadQuranAudio, isQuranAudioDownloaded } from "@/features/quran/services/offline-audio";
+import { quranAyahAudioUrl, resolveQuranVideoReciter } from "@/features/videos/services/quran-reciter";
 import {
   READER_SCALE_MAX,
   READER_SCALE_MIN,
@@ -59,6 +60,20 @@ const formatClock = (seconds: number) => {
 
 type Pending = { page: MushafPage; direction: "next" | "prev" };
 
+/** How many times the memorisation loop replays one ayah before it stops. */
+const AYAH_REPEAT_OPTIONS = [1, 3, 5, 10] as const;
+
+/**
+ * Per-ayah files for the repeat loop. The mushaf player streams whole-surah
+ * files, which cannot be seeked to a single ayah without timing data, so the
+ * repeat uses the per-ayah CDN the teaching lessons already play (everyayah is
+ * in the media-src policy; the quranicaudio mirror is not).
+ */
+const AYAH_REPEAT_RECITER = {
+  ...resolveQuranVideoReciter("Husary"),
+  baseUrl: "https://everyayah.com/data/Husary_64kbps",
+};
+
 export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reciters, surahsIndex }: ReaderProps) {
   const { isEnglish } = useLanguage();
   const [page, setPage] = useState<MushafPage>(initialPage);
@@ -78,6 +93,10 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   const cache = useRef(new Map<number, MushafPage>());
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const ayahAudio = useRef<HTMLAudioElement | null>(null);
+  const repeatLeftRef = useRef(0);
+  const [repeatTarget, setRepeatTarget] = useState<number>(3);
+  const [repeatLeft, setRepeatLeft] = useState(0);
   const pageSurah = page.ayahs[0]?.s ?? 1;
   const pageSurahMeta = surahsIndex.find((row) => row.id === pageSurah);
   const surahForAudio = selected?.s ?? pageSurah;
@@ -319,6 +338,55 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   }, [audioUrl]);
 
 
+  const ayahUrl = useMemo(() => {
+    if (!selected) return null;
+    try {
+      return quranAyahAudioUrl(AYAH_REPEAT_RECITER, selected.s, selected.a);
+    } catch {
+      return null;
+    }
+  }, [selected]);
+
+  const stopAyahRepeat = useCallback(() => {
+    repeatLeftRef.current = 0;
+    setRepeatLeft(0);
+    const element = ayahAudio.current;
+    if (element) {
+      element.pause();
+      element.currentTime = 0;
+    }
+  }, []);
+
+  const startAyahRepeat = useCallback(() => {
+    const element = ayahAudio.current;
+    if (!element) return;
+    repeatLeftRef.current = repeatTarget;
+    setRepeatLeft(repeatTarget);
+    element.currentTime = 0;
+    void element.play();
+  }, [repeatTarget]);
+
+  const onAyahRepeatEnded = useCallback(() => {
+    const left = Math.max(0, repeatLeftRef.current - 1);
+    repeatLeftRef.current = left;
+    setRepeatLeft(left);
+    if (left === 0) return;
+    const element = ayahAudio.current;
+    if (!element) return;
+    element.currentTime = 0;
+    void element.play();
+  }, []);
+
+  useEffect(() => {
+    repeatLeftRef.current = 0;
+    setRepeatLeft(0);
+    const element = ayahAudio.current;
+    if (element) {
+      element.pause();
+      element.currentTime = 0;
+    }
+  }, [selected?.s, selected?.a]);
+
   const onTouchStart = (event: React.TouchEvent) => {
     const touch = event.touches[0];
     touchStart.current = { x: touch.clientX, y: touch.clientY };
@@ -554,6 +622,76 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
                   (isEnglish ? "No tafsir is recorded for this ayah yet." : "التفسير غير متاح لهذه الآية.")
                 : isEnglish ? "Loading the tafsir…" : "بنحمّل التفسير…"}
             </p>
+            <div className="rounded-2xl border border-[#0e4b45]/15 bg-[#fbf7ee] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-[#8a6828]">
+                  {isEnglish ? "Repeat this ayah" : "كرّر الآية للحفظ"}
+                </span>
+                <span className="text-[11px] tabular-nums text-brand-cream/55">
+                  {repeatLeft > 0
+                    ? isEnglish
+                      ? `${repeatLeft} of ${repeatTarget} left`
+                      : `باقي ${toArabicNumber(repeatLeft)} من ${toArabicNumber(repeatTarget)}`
+                    : isEnglish
+                      ? "Al-Husary"
+                      : "بصوت الحصري"}
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {AYAH_REPEAT_OPTIONS.map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    onClick={() => {
+                      repeatLeftRef.current = 0;
+                      setRepeatLeft(0);
+                      setRepeatTarget(count);
+                    }}
+                    aria-pressed={repeatTarget === count}
+                    className={`min-h-9 rounded-full border px-3 text-xs transition-colors ${
+                      repeatTarget === count
+                        ? "border-brand-gold bg-brand-gold/15 text-[#8a6828]"
+                        : "border-[#0e4b45]/20 text-brand-cream/70 hover:border-brand-gold/40"
+                    }`}
+                  >
+                    {count === 1
+                      ? isEnglish ? "Once" : "مرة"
+                      : isEnglish ? `${count}×` : `${toArabicNumber(count)} مرات`}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={startAyahRepeat}
+                  disabled={!ayahUrl}
+                  className="min-h-9 rounded-full bg-brand-gold/20 px-4 text-xs font-bold text-[#8a6828] transition-colors hover:bg-brand-gold/30 disabled:opacity-40"
+                >
+                  {isEnglish ? "Play and repeat" : "شغّل وكرّر"}
+                </button>
+                {repeatLeft > 0 ? (
+                  <button
+                    type="button"
+                    onClick={stopAyahRepeat}
+                    className="min-h-9 rounded-full border border-[#0e4b45]/20 px-3 text-xs text-brand-cream/70"
+                  >
+                    {isEnglish ? "Stop" : "إيقاف"}
+                  </button>
+                ) : null}
+              </div>
+              {ayahUrl ? (
+                <audio
+                  ref={ayahAudio}
+                  src={ayahUrl}
+                  preload="none"
+                  onEnded={onAyahRepeatEnded}
+                  className="hidden"
+                />
+              ) : null}
+              <p className="mt-2 text-[11px] leading-6 text-brand-cream/45">
+                {isEnglish
+                  ? "Al-Husary, one ayah at a time, so the loop repeats the exact verse."
+                  : "تلاوة محمود خليل الحصري، آية واحدة في كل مرة، فالإعادة تكون للآية نفسها."}
+              </p>
+            </div>
             <p className="text-[11px] text-brand-cream/40">
               {isEnglish
                 ? "Tafsir: Al-Muyassar — King Fahd Complex for the Printing of the Holy Quran."
