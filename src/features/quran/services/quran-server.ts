@@ -259,6 +259,35 @@ export async function getSurahFromDb(
   }
 }
 
+const AYAH_SEARCH_COLUMNS =
+  "id,surah_id,ayah_number,text_ar,text_en,text_en_edition,text_uthmani,text_simple,page,juz,hizb,rub,sajda";
+
+/**
+ * Builds a Postgres full-text query for the Arabic ayah search.
+ *
+ * searchable_normalized is a tsvector built from normalize_arabic_search_text,
+ * so it already holds the normalized tokens. Two details keep recall usable:
+ * each word matches as a prefix, and the Uthmani script drops the long-vowel
+ * alif that modern spelling keeps (ٱلصَّٰبِرِينَ tokenizes to الصبرين), so the
+ * stripped form is matched as well.
+ */
+function buildArabicTsQuery(normalized: string): string {
+  const words = normalized
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\p{Script=Arabic}\p{L}\p{N}]/gu, ""))
+    .filter(Boolean)
+    .slice(0, 8);
+
+  const terms = words.map((word) => {
+    const variants = new Set<string>([word]);
+    const stripped = word.replace(/(?!^)ا/gu, "");
+    if (stripped.length >= 2) variants.add(stripped);
+    return `(${[...variants].map((variant) => `${variant}:*`).join(" | ")})`;
+  });
+
+  return terms.join(" & ");
+}
+
 export async function searchLocalQuran(
   query: string,
   locale: Locale = "ar",
@@ -270,7 +299,7 @@ export async function searchLocalQuran(
     try {
       const encoded = encodeURIComponent(query.trim().replace(/[%_*]/g, " "));
       const rows = await quranDbRequest<DbAyah[]>(
-        `/rest/v1/quran_ayahs?and=(text_en.not.is.null,text_en.ilike.*${encoded}*)&limit=50&order=surah_id.asc,ayah_number.asc&select=id,surah_id,ayah_number,text_ar,text_en,text_en_edition,text_uthmani,text_simple,page,juz,hizb,rub,sajda`,
+        `/rest/v1/quran_ayahs?and=(text_en.not.is.null,text_en.ilike.*${encoded}*)&limit=50&order=surah_id.asc,ayah_number.asc&select=${AYAH_SEARCH_COLUMNS}`,
       );
       return (rows ?? []).map((row) => mapDbAyah(row, "en"));
     } catch (error) {
@@ -284,12 +313,21 @@ export async function searchLocalQuran(
   // production. Query the canonical table the same way the English branch does,
   // and keep the local corpus as the fallback for runtimes that do have files.
   try {
-    const encoded = encodeURIComponent(cleanQuery.replace(/[%_*]/g, " "));
-    const rows = await quranDbRequest<DbAyah[]>(
-      `/rest/v1/quran_ayahs?or=(text_simple.ilike.*${encoded}*,text_ar.ilike.*${encoded}*)&limit=50&order=surah_id.asc,ayah_number.asc&select=id,surah_id,ayah_number,text_ar,text_en,text_en_edition,text_uthmani,text_simple,page,juz,hizb,rub,sajda`,
-    );
-    if (Array.isArray(rows) && rows.length > 0) {
-      return rows.map((row) => mapDbAyah(row, "ar"));
+    const tsQuery = buildArabicTsQuery(cleanQuery);
+    if (tsQuery) {
+      const rows = await quranDbRequest<DbAyah[]>(
+        `/rest/v1/quran_ayahs?searchable_normalized=fts.${encodeURIComponent(tsQuery)}&limit=50&order=surah_id.asc,ayah_number.asc&select=${AYAH_SEARCH_COLUMNS}`,
+      );
+      if (Array.isArray(rows) && rows.length > 0) {
+        return rows.map((row) => mapDbAyah(row, "ar"));
+      }
+
+      const plainRows = await quranDbRequest<DbAyah[]>(
+        `/rest/v1/quran_ayahs?searchable_normalized=plfts.${encodeURIComponent(cleanQuery)}&limit=50&order=surah_id.asc,ayah_number.asc&select=${AYAH_SEARCH_COLUMNS}`,
+      );
+      if (Array.isArray(plainRows) && plainRows.length > 0) {
+        return plainRows.map((row) => mapDbAyah(row, "ar"));
+      }
     }
   } catch (error) {
     console.error("[quran-server] Arabic Quran search unavailable:", error);
