@@ -22,6 +22,8 @@ export type PlanDay = {
   unit: "page" | "ayah";
   /** Human label such as "الجزء ٣ · صفحة ٤٢". */
   label: string;
+  /** First mushaf page of the day, when the plan counts pages. */
+  page?: number;
 };
 
 export const TOTAL_PAGES = 604;
@@ -89,9 +91,16 @@ export function generatePlan(target: PlanTarget, pace: PlanPace, startDate: stri
       amount: take,
       unit,
       label: labelFor(target, done - take, take, unit),
+      ...(unit === "page" ? { page: pageFor(target, done - take) } : {}),
     });
   }
   return out;
+}
+
+/** First page of a page-counted day, so the reader can open it. */
+export function pageFor(target: PlanTarget, offset: number): number {
+  if (target.kind === "juz") return (target.juz - 1) * 20 + 1 + offset;
+  return offset + 1;
 }
 
 function labelFor(target: PlanTarget, offset: number, take: number, unit: "page" | "ayah"): string {

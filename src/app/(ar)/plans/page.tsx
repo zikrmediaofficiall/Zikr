@@ -1,4 +1,7 @@
+import Link from "next/link";
+
 import { Container } from "@/components/ui/container";
+import { generatePlan } from "@/lib/plans/generate";
 import { getActivePlan } from "@/features/plans/services/plan-store";
 import { pageMetadata } from "@/lib/site";
 
@@ -20,6 +23,10 @@ export default async function PlansPage() {
   const { plan, today, loggedIn } = await getActivePlan();
   const done = plan?.days.filter((day) => day.status === "done").length ?? 0;
   const total = plan?.days.length ?? 0;
+  // A logged-out visitor cannot open a stored plan, so the page shows the
+  // shape of one: the first three days of a sixty-day khatm, each linked to
+  // its mushaf page exactly as it would be inside an account.
+  const sample = generatePlan({ kind: "khatm" }, { kind: "days", days: 60 }, new Date().toISOString().slice(0, 10)).slice(0, 3);
 
   return (
     <main dir="rtl">
@@ -45,6 +52,27 @@ export default async function PlansPage() {
                   <p className="mt-2 text-sm leading-7 text-brand-cream/70">{item.body}</p>
                 </article>
               ))}
+            </div>
+            <div className="rounded-2xl border border-brand-gold/25 bg-white p-5">
+              <h2 className="text-lg font-bold text-brand-gold">شكل الخطة جوّه الحساب</h2>
+              <p className="mt-1 text-sm text-brand-cream/60">
+                مثال: ختمة كاملة في ٦٠ يوم. كل يوم بيفتح على صفحته في المصحف.
+              </p>
+              <ol className="mt-4 space-y-2">
+                {sample.map((day) => (
+                  <li key={day.index} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-cream/10 px-4 py-3">
+                    <span className="text-sm text-brand-cream/70">
+                      اليوم {ar(day.index)} · {day.label}
+                    </span>
+                    <Link
+                      href={`/mushaf/${day.page}`}
+                      className="inline-flex min-h-9 items-center rounded-full border border-brand-gold/30 px-3 text-xs text-brand-gold transition-colors hover:border-brand-gold hover:bg-brand-gold/10"
+                    >
+                      صفحة {ar(day.page ?? 1)} ←
+                    </Link>
+                  </li>
+                ))}
+              </ol>
             </div>
             <div className="rounded-2xl border border-[#0e4b45]/15 bg-white p-5 text-center">
               <p className="text-sm leading-7 text-brand-cream/70">
@@ -72,6 +100,14 @@ export default async function PlansPage() {
               <p className="text-sm text-brand-cream/60">
                 المقدار: {ar(today.amount)} {today.unit === "page" ? "صفحة" : "آية"}
               </p>
+              {today.page ? (
+                <Link
+                  href={`/mushaf/${today.page}`}
+                  className="mt-3 inline-flex min-h-10 items-center rounded-full border border-brand-gold/30 px-4 text-sm text-brand-gold transition-colors hover:border-brand-gold hover:bg-brand-gold/10"
+                >
+                  افتح ورد اليوم في المصحف ← صفحة {ar(today.page)}
+                </Link>
+              ) : null}
               <form action={completeDayAction} className="mt-3">
                 <input type="hidden" name="planId" value={plan.id} />
                 <input type="hidden" name="dayIndex" value={today.index} />

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { generatePlan, nextDay, type PlanDay, type PlanPace, type PlanTarget } from "@/lib/plans/generate";
+import { generatePlan, nextDay, pageFor, type PlanDay, type PlanPace, type PlanTarget } from "@/lib/plans/generate";
 
 export type StoredPlan = {
   id: string;
@@ -11,7 +11,7 @@ export type StoredPlan = {
   start_date: string;
   target: PlanTarget;
   pace: PlanPace;
-  days: { day_index: number; due_date: string; amount: number; unit: string; label: string; status: string }[];
+  days: { day_index: number; due_date: string; amount: number; unit: string; label: string; status: string; page?: number }[];
 };
 
 async function currentUser() {
@@ -113,13 +113,22 @@ export async function getActivePlan(): Promise<{ plan: StoredPlan | null; today:
 
   const today = new Date().toISOString().slice(0, 10);
   const completed = days.filter((day) => day.status === "done").map((day) => day.day_index);
-  const schedule = days.map((day) => ({
-    index: day.day_index,
-    date: day.due_date,
-    amount: day.amount,
-    unit: day.unit as "page" | "ayah",
-    label: day.label,
-  }));
+  // The day's first page is derived from the days before it, so plans stored
+  // before the page link existed still get one.
+  let offset = 0;
+  const schedule = days.map((day) => {
+    const unit = day.unit as "page" | "ayah";
+    const row = {
+      index: day.day_index,
+      date: day.due_date,
+      amount: day.amount,
+      unit,
+      label: day.label,
+      ...(unit === "page" ? { page: pageFor(plan.target as PlanTarget, offset) } : {}),
+    };
+    offset += day.amount;
+    return row;
+  });
   return {
     plan: { ...plan, target: plan.target as PlanTarget, pace: plan.pace as PlanPace, days } as StoredPlan,
     today: nextDay(schedule, completed, today),
