@@ -6,10 +6,7 @@ import { getQuranReciters } from '@/features/quran/services/quran-client';
 import type { Reciter } from '@/features/quran/types/quran';
 import { surahs as FALLBACK_SURAHS } from '@/features/quran/data/fallback';
 import Link from 'next/link';
-import { Container } from '@/components/ui/container';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
 import { QuranAudioPlayer } from '@/features/quran/components/audio-player';
 
 const SURAHS = FALLBACK_SURAHS.map((surah) => ({
@@ -37,88 +34,67 @@ export default function ReciterPage() {
     return () => { active = false; };
   }, [slug]);
 
+  const shell = (title: string, body: React.ReactNode, subtitle?: string | null, facts: string[] = []) => (
+    <DetailShell groupId="listen" sectionHref="/reciters" sectionLabel="تلاوات القراء" title={title} subtitle={subtitle} facts={facts}>
+      {body}
+    </DetailShell>
+  );
+
   if (loading) {
-    return (
-      <Container className="py-16">
-        <Card className="text-center space-y-4 py-12">
-          <h1 className="text-2xl text-brand-gold">جاري تحميل بيانات القارئ</h1>
-        </Card>
-      </Container>
-    );
+    return shell("جاري تحميل بيانات القارئ", <DetailCard className="text-center text-brand-emeraldDeep/70">لحظة من فضلك.</DetailCard>);
   }
 
   if (!reciter) {
-    return (
-      <Container className="py-16">
-        <Card className="text-center space-y-4 py-12">
-          <h1 className="text-2xl text-brand-gold">القارئ غير موجود</h1>
-          <p className="arabic-muted">لم يتم العثور على القارئ المطلوب.</p>
-          <Button href="/reciters" variant="secondary">العودة للقراء</Button>
-        </Card>
-      </Container>
+    return shell(
+      "القارئ غير موجود",
+      <DetailCard className="space-y-4 text-center">
+        <p className="text-brand-emeraldDeep/75">لم يتم العثور على القارئ المطلوب.</p>
+        <Link href="/reciters" className="inline-flex rounded-full border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-[#8a6828] hover:bg-brand-gold/10">
+          العودة للقراء
+        </Link>
+      </DetailCard>,
     );
   }
 
   const filtered = SURAHS.filter((s) => s.nameAr.includes(search));
-  return (
-    <Container className="py-12 space-y-8">
-      {/* Header */}
-      <nav className="text-sm arabic-muted">
-        <Link href="/reciters" className="hover:text-brand-gold transition-colors">القراء</Link>
-        {' / '}
-        <span className="text-brand-gold">{reciter.nameAr}</span>
-      </nav>
-
-      <section className="text-center space-y-3">
-        <div className="w-20 h-20 rounded-full bg-brand-gold/10 border border-brand-gold/30 mx-auto flex items-center justify-center">
-          <span className="text-3xl text-brand-gold/70" aria-hidden>&#9670;</span>
-        </div>
-        <h1 className="text-3xl font-bold text-brand-gold">{reciter.nameAr}</h1>
-        <p className="arabic-muted">{reciter.nameEn}</p>
-        <Badge variant="secondary">{reciter.type === 'surah' ? 'تلاوة كاملة' : 'تلاوة مقطعية'}</Badge>
-      </section>
-
-      {/* Canonical Quran audio */}
+  return shell(
+    reciter.nameAr,
+    <div className="space-y-6">
       {currentSurah && (
-        <QuranAudioPlayer
-          surahId={currentSurah}
-          initialReciterId={reciter.id}
-        />
+        <QuranAudioPlayer surahId={currentSurah} initialReciterId={reciter.id} />
       )}
 
-      {/* Search surahs */}
-      <div className="flex gap-2">
-        <input
-          type="text"
-          placeholder="ابحث عن سورة..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 rounded-lg border border-brand-gold/20 bg-black/20 p-3 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-gold focus:outline-none"
-          dir="rtl"
-        />
-      </div>
+      <input
+        type="text"
+        placeholder="ابحث عن سورة..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="w-full rounded-xl border border-brand-gold/30 bg-white/80 p-3 text-brand-emeraldDeep placeholder:text-brand-emeraldDeep/40 focus:border-brand-gold focus:outline-none"
+        dir="rtl"
+      />
 
-      {/* Surahs grid */}
-      <section className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
         {filtered.map((surah) => (
           <button
             key={surah.number}
             onClick={() => setCurrentSurah(surah.number)}
-            className={`rounded-lg border p-3 text-center text-sm transition-all hover:border-brand-gold/60 hover:bg-brand-gold/5 ${
+            className={`rounded-xl border p-3 text-center text-sm transition-all hover:border-brand-gold/70 hover:bg-brand-gold/10 ${
               currentSurah === surah.number
-                ? 'border-brand-gold bg-brand-gold/10 text-brand-gold'
-                : 'border-brand-gold/20 text-brand-cream/80'
+                ? 'border-brand-gold bg-brand-gold/15 font-bold text-[#8a6828]'
+                : 'border-brand-gold/25 bg-white/70 text-brand-emeraldDeep'
             }`}
           >
-            <span className="block text-xs text-brand-gold/50 mb-1">{surah.number}</span>
+            <span className="mb-1 block text-xs text-brand-emeraldDeep/45">{surah.number}</span>
             {surah.nameAr}
           </button>
         ))}
       </section>
 
-      <p className="text-center text-xs arabic-muted">
+      <p className="text-center text-xs text-brand-emeraldDeep/55">
         التلاوات المتاحة عبر مكتبة الصوت الداخلية لمنصة ذِكر. يُعرض المصدر الأصلي في بيانات التسجيل عند توفره.
       </p>
-    </Container>
+    </div>,
+    reciter.nameEn,
+    [reciter.type === 'surah' ? 'تلاوة كاملة' : 'تلاوة مقطعية'],
   );
 }

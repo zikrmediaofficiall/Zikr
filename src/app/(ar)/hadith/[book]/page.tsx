@@ -49,6 +49,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
 
   return (
     <DetailShell
+      groupId="remember"
       isEnglish={isEnglish}
       sectionHref="/hadith"
       sectionLabel={isEnglish ? "Hadith" : "الحديث"}

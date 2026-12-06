@@ -161,6 +161,7 @@ export default async function ArticleDetailPage({
 
   return (
     <DetailShell
+      groupId="know"
       isEnglish={isEnglish}
       sectionHref="/articles"
       sectionLabel={isEnglish ? "Articles" : "المقالات"}

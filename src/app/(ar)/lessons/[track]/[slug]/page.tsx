@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Container } from "@/components/ui/container";
-import { Card } from "@/components/ui/card";
+import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { Button } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/site";
 import { getLesson } from "@/lib/content/lessons";
@@ -42,36 +40,36 @@ export default async function LessonPage({
   if (!found) notFound();
   const { track: parent, lesson, previous, next } = found;
 
-  return (
-    <Container className="py-12 space-y-8 max-w-3xl">
-      <header className="space-y-3">
-        <Link href={`/lessons/${parent.track}`} className="text-sm text-brand-gold/70 hover:underline">
-          ← {parent.title}
-        </Link>
-        <h1 className="text-3xl font-bold text-brand-gold leading-snug">{lesson.title}</h1>
-        <p className="text-sm text-brand-cream/50">
-          الدرس {lesson.order} من {parent.lessons.length}
-          {lesson.minutes ? ` · ${lesson.minutes} دقايق قراية` : ""}
-        </p>
-        {lesson.summary ? <p className="text-lg leading-8 arabic-muted">{lesson.summary}</p> : null}
-      </header>
+  const facts = [
+    `الدرس ${lesson.order} من ${parent.lessons.length}`,
+    ...(lesson.minutes ? [`${lesson.minutes} دقايق قراية`] : []),
+  ];
 
+  return (
+    <DetailShell
+      groupId="read"
+      sectionHref={`/lessons/${parent.track}`}
+      sectionLabel={parent.title}
+      title={lesson.title}
+      subtitle={lesson.summary ?? null}
+      facts={facts}
+    >
       <article className="space-y-4">
         {(lesson.rules ?? []).map((rule, index) => (
-          <Card key={rule.title} className="p-5 space-y-2">
-            <h2 className="text-lg font-bold text-brand-gold">
+          <DetailCard key={rule.title} className="space-y-2">
+            <h2 className="text-lg font-bold text-[#8a6828]">
               {index + 1}. {rule.title}
             </h2>
-            <p className="leading-8 arabic-muted">{rule.body}</p>
-          </Card>
+            <p className="leading-8 text-brand-emeraldDeep/85">{rule.body}</p>
+          </DetailCard>
         ))}
       </article>
 
       {lesson.drill ? (
-        <Card className="p-5 space-y-2 border-brand-gold/30">
-          <h2 className="text-lg font-bold text-brand-gold">تمرين</h2>
-          <p className="leading-8 arabic-muted">{lesson.drill}</p>
-        </Card>
+        <DetailCard className="space-y-2 border-brand-gold/40 bg-brand-gold/10">
+          <h2 className="text-lg font-bold text-[#8a6828]">تمرين</h2>
+          <p className="leading-8 text-brand-emeraldDeep/85">{lesson.drill}</p>
+        </DetailCard>
       ) : null}
 
       <nav className="flex items-center justify-between gap-3 pt-2">
@@ -94,11 +92,11 @@ export default async function LessonPage({
       </nav>
 
       {parent.source ? (
-        <p className="text-xs leading-6 text-brand-cream/40">
+        <p className="text-xs leading-6 text-brand-emeraldDeep/55">
           المصدر: {parent.source.name}
           {parent.source.note ? ` — ${parent.source.note}` : ""}
         </p>
       ) : null}
-    </Container>
+    </DetailShell>
   );
 }

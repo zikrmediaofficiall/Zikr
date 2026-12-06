@@ -114,6 +114,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
 
   return (
     <DetailShell
+      groupId="listen"
       sectionHref="/videos"
       sectionLabel="الفيديوهات"
       title={video.title}

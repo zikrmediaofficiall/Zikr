@@ -96,6 +96,7 @@ export default async function DuaDetailPage({
 
   return (
     <DetailShell
+      groupId="remember"
       isEnglish={isEnglish}
       sectionHref="/dua"
       sectionLabel={isEnglish ? "Duas" : "الأدعية"}
