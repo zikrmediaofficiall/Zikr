@@ -917,3 +917,80 @@ footer {
     font-size: 0.72rem;
   }
 }
+
+
+/* ─────────────────────────────────────────────────────────────────────────
+   «نور» في قسم الأطفال — a brighter room in the same house.
+   The kids area keeps its own layout, icons and playful shapes, but it reads
+   on the same cream paper as the rest of the site, with deeper green type and
+   gold and teal used as the bright accents. Scoped to .kids-room (set on the
+   kids layout) so adult pages are untouched.
+   ───────────────────────────────────────────────────────────────────────── */
+
+#main-content .kids-room {
+  --surface-ink: 18, 33, 28;
+  --surface-gold: 138, 104, 40;
+  --kids-teal: #1f7a63;
+  --kids-coral: #c9553f;
+  --kids-sun: #b07c1e;
+}
+
+/* Page shells: the dark page background becomes warm paper. */
+#main-content .kids-room main[class*="bg-[#0"],
+#main-content .kids-room main[class*="bg-[#1"],
+#main-content .kids-room [class~="bg-[#061b24]"]:not(main) {
+  background-color: var(--paper, #fbf7ef) !important;
+}
+
+/* Panels and cards: every remaining dark fill becomes a raised paper card. */
+#main-content .kids-room [class*="bg-[#0"]:not(main),
+#main-content .kids-room [class*="bg-[#1"]:not(main),
+#main-content .kids-room [class*="bg-black/"] {
+  background-color: var(--paper-raised, #ffffff) !important;
+}
+
+/* Hero gradients: keep the shape, swap the night sky for morning light. */
+#main-content .kids-room [class*="linear-gradient(135deg,#092631"],
+#main-content .kids-room [class*="linear-gradient(135deg,#071b24"],
+#main-content .kids-room [class*="from-[#102631"] {
+  background-image:
+    radial-gradient(circle at 14% 6%, rgba(199, 168, 107, 0.28), transparent 46%),
+    radial-gradient(circle at 86% 0%, rgba(31, 122, 99, 0.16), transparent 44%),
+    linear-gradient(135deg, #fffdf8, #f5eddd) !important;
+  background-color: #fffdf8 !important;
+  border-color: rgba(14, 75, 69, 0.12) !important;
+}
+
+/* Thin white washes become white cards with a soft edge. */
+#main-content .kids-room [class*="bg-white/["] {
+  background-color: #ffffff !important;
+}
+
+#main-content .kids-room [class*="border-brand-cream/"],
+#main-content .kids-room [class*="border-white/"] {
+  border-color: rgba(14, 75, 69, 0.14) !important;
+}
+
+/* Accents: bright teal instead of the dark-theme mint, warm coral for play. */
+#main-content .kids-room [class~="text-brand-emerald"],
+#main-content .kids-room [class*="text-brand-emerald/"],
+#main-content .kids-room [class*="text-emerald-3"],
+#main-content .kids-room [class*="text-emerald-2"] {
+  color: var(--kids-teal) !important;
+}
+
+#main-content .kids-room [class*="text-fuchsia-3"],
+#main-content .kids-room [class*="text-violet-3"] {
+  color: var(--kids-coral) !important;
+}
+
+/* Shadows: the deep-theme black glow is too heavy on paper. */
+#main-content .kids-room [class*="shadow-black/"] {
+  box-shadow: 0 12px 32px rgba(14, 75, 69, 0.10) !important;
+}
+
+/* Keep gold type on buttons readable where it sits on a gold fill. */
+#main-content .kids-room [class~="bg-brand-gold"] {
+  background-color: #d9a53f !important;
+  color: #1b1405 !important;
+}
