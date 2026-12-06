@@ -49,6 +49,31 @@ export async function readMushafPage(page: number): Promise<MushafPage> {
   return entry;
 }
 
+/** One hizb of the mushaf: 60 of them, four quarters each in the source data. */
+export type MushafHizb = { hizb: number; start: number; end: number };
+
+/**
+ * The page files carry the quarter (1-240), so the 60 hizb boundaries are
+ * derived from the pages themselves instead of a hand-typed table that could
+ * drift from the text being displayed.
+ */
+export async function readMushafHizbs(): Promise<MushafHizb[]> {
+  const bundle = await mushafBundle();
+  const pages = bundle.pages as Record<string, MushafPage>;
+  const first = new Map<number, number>();
+  const last = new Map<number, number>();
+  for (let page = 1; page <= MUSHAF_TOTAL_PAGES; page += 1) {
+    const quarter = pages[String(page)]?.hizb;
+    if (!quarter) continue;
+    const hizb = Math.ceil(quarter / 4);
+    if (!first.has(hizb)) first.set(hizb, page);
+    last.set(hizb, page);
+  }
+  return [...first.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([hizb, start]) => ({ hizb, start, end: last.get(hizb) ?? start }));
+}
+
 export type MushafReciter = { code: string; name: string; template: string };
 
 export async function readMushafReciters(): Promise<MushafReciter[]> {
