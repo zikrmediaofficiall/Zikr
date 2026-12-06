@@ -32,8 +32,28 @@ export default async function PlansPage() {
         </header>
 
         {!loggedIn ? (
-          <section className="rounded-2xl border border-brand-gold/25 bg-white p-6 text-center text-brand-cream/70">
-            سجّل الدخول الأول عشان نقدر نحفظ خطتك وتقدمك.
+          <section className="space-y-5">
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                { title: "ختمة المصحف", body: "٦٠٤ صفحة موزّعة على الأيام اللي تختارها، والورد بيتظبط لوحده كل يوم.", badge: "٦٠٤ صفحة" },
+                { title: "حفظ جزء", body: "جزء واحد على مدة تحددها، بمراجعة للأجزاء اللي فاتت كل أسبوع.", badge: "٢٠ صفحة" },
+                { title: "حفظ سورة", body: "سورة واحدة بالآيات، مع تثبيت اللي حفظته قبل ما تزيد جديد.", badge: "آيات" },
+              ].map((item) => (
+                <article key={item.title} className="rounded-2xl border border-brand-gold/25 bg-white p-5 text-start">
+                  <span className="rounded-full bg-brand-gold/10 px-3 py-1 text-xs font-bold text-brand-gold">{item.badge}</span>
+                  <h2 className="mt-3 text-lg font-bold text-brand-gold">{item.title}</h2>
+                  <p className="mt-2 text-sm leading-7 text-brand-cream/70">{item.body}</p>
+                </article>
+              ))}
+            </div>
+            <div className="rounded-2xl border border-[#0e4b45]/15 bg-white p-5 text-center">
+              <p className="text-sm leading-7 text-brand-cream/70">
+                الخطة بتتحفظ على حسابك، عشان تفتحها من أي جهاز وتلاقي ورد اليوم مستني.
+              </p>
+              <a href="/auth/login" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-brand-gold px-6 py-3 text-sm font-bold text-black transition hover:bg-[#e1c27d]">
+                سجّل الدخول وابدأ خطة
+              </a>
+            </div>
           </section>
         ) : plan && today ? (
           <section className="space-y-4 rounded-2xl border border-brand-gold/25 bg-white p-6">
