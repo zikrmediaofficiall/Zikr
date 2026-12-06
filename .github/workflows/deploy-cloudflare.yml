@@ -74,6 +74,9 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: pnpm cf:build
 
+      - name: Worker bundle composition
+        run: node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Let wrangler delegate to `opennextjs-cloudflare deploy`: its populate step
       # is what installs the prerendered pages into the cache the Worker reads.
       # The incremental cache is the static assets one, so populate writes into
