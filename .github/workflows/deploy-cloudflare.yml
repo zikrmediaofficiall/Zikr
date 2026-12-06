@@ -77,6 +77,48 @@ jobs:
       - name: Worker bundle composition
         run: node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # The admin surface moves to its own Worker (wrangler.admin.jsonc). It is
+      # deployed from this full build, before the public build is pruned, and its
+      # routes (/admin*, /api/admin*) are attached by that config. Same hostname,
+      # so the Supabase session cookie is host-only and carries across with no
+      # second sign-in.
+      - name: Deploy the admin worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Cloudflare secrets are not set; skipping the admin worker."
+            exit 0
+          fi
+          npx wrangler deploy -c wrangler.admin.jsonc 2>&1 | tee /tmp/wrangler-admin.log
+          sleep 10
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://zikrmediaofficial.dpdns.org/admin)
+          echo "admin status after route attach: $code" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$code" = "404" ] || [ "$code" -ge 500 ]; then
+            echo "::error::the admin worker did not serve /admin; removing its routes so the public worker keeps serving it"
+            node scripts/remove-admin-routes.mjs
+            exit 1
+          fi
+
+      # Public worker: the same tree with the admin surface and the automation
+      # factory removed. Measured in startup-lab (split-public variant): handler
+      # 18.84 MB against 25.05 MB, upload 25,192 KiB against 32,705 KiB, pooled
+      # startup median 387 ms against 486 ms. The public Worker must not contain
+      # admin code, otherwise the split buys nothing.
+      - name: Build the public worker without the admin surface
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
+          printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
+          sed -i 's#"scripts/\*\*/\*.ts",##' tsconfig.json
+          pnpm cf:build
+          node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Let wrangler delegate to `opennextjs-cloudflare deploy`: its populate step
       # is what installs the prerendered pages into the cache the Worker reads.
       # The incremental cache is the static assets one, so populate writes into
