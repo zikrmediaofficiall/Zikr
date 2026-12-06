@@ -1,13 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import type { MushafPage } from "@/lib/content/mushaf";
 import { MarkSurahRead } from "./mark-surah-read";
 import { useLanguage } from "@/components/layout/language-provider";
 import { MUSHAF_RECITER_NAME_EN } from "@/lib/content/mushaf-reciters-en";
 import { downloadQuranAudio, isQuranAudioDownloaded } from "@/features/quran/services/offline-audio";
+import {
+  READER_SCALE_MAX,
+  READER_SCALE_MIN,
+  READER_SCALE_STEP,
+  clearBookmark,
+  readBookmark,
+  readPrefs,
+  saveBookmark,
+  savePosition,
+  savePrefs,
+  type ReaderPrefs,
+} from "@/features/quran/services/reading-position";
 
 type Reciter = { code: string; name: string; template: string };
 type TafsirRow = { s: number; a: number; t: string };
@@ -61,6 +73,8 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   const [favorite, setFavorite] = useState<"unknown" | "saved" | "not-saved">("unknown");
   const [offline, setOffline] = useState<"unknown" | "saved" | "not-saved">("unknown");
   const [saving, setSaving] = useState<number | null>(null);
+  const [prefs, setPrefs] = useState<ReaderPrefs>({ scale: 1, night: false });
+  const [bookmark, setBookmark] = useState<number | null>(null);
   const cache = useRef(new Map<number, MushafPage>());
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -154,6 +168,52 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   const openAyah = async (surah: number, ayah: number, text: string) => {
     setSelected({ s: surah, a: ayah, text });
     if (!tafsir) await loadTafsir(page.page);
+  };
+
+  // Display preferences and the saved bookmark are device-local, so they load
+  // after hydration; the first paint is always the default paper.
+  useEffect(() => {
+    setPrefs(readPrefs());
+    setBookmark(readBookmark()?.page ?? null);
+  }, []);
+
+  const place = useMemo(
+    () => ({ page: page.page, juz: page.juz, surah: page.surahs[0]?.name }),
+    [page.page, page.juz, page.surahs],
+  );
+
+  useEffect(() => {
+    savePosition(place);
+  }, [place]);
+
+  const nudgeScale = (direction: 1 | -1) => {
+    setPrefs((current) => {
+      const scale = Math.min(
+        READER_SCALE_MAX,
+        Math.max(READER_SCALE_MIN, Number((current.scale + direction * READER_SCALE_STEP).toFixed(2))),
+      );
+      const next = { ...current, scale };
+      savePrefs(next);
+      return next;
+    });
+  };
+
+  const toggleNight = () => {
+    setPrefs((current) => {
+      const next = { ...current, night: !current.night };
+      savePrefs(next);
+      return next;
+    });
+  };
+
+  const toggleBookmark = () => {
+    if (bookmark === page.page) {
+      setBookmark(null);
+      clearBookmark();
+      return;
+    }
+    saveBookmark(place);
+    setBookmark(page.page);
   };
 
   useEffect(() => {
@@ -292,7 +352,55 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
         <span className="w-9 shrink-0" aria-hidden="true" />
       </div>
 
-      <div className="mushaf-stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => nudgeScale(-1)}
+            disabled={prefs.scale <= READER_SCALE_MIN}
+            aria-label={isEnglish ? "Smaller text" : "تصغير الخط"}
+            className="min-h-9 min-w-9 rounded-full border border-brand-gold/25 text-sm font-bold text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
+          >
+            أ−
+          </button>
+          <button
+            type="button"
+            onClick={() => nudgeScale(1)}
+            disabled={prefs.scale >= READER_SCALE_MAX}
+            aria-label={isEnglish ? "Larger text" : "تكبير الخط"}
+            className="min-h-9 min-w-9 rounded-full border border-brand-gold/25 text-base font-bold text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
+          >
+            أ+
+          </button>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleNight}
+            aria-pressed={prefs.night}
+            className={`min-h-9 rounded-full border px-3 text-xs transition-colors ${prefs.night ? "border-brand-gold bg-brand-gold/15 text-brand-gold" : "border-brand-gold/25 text-brand-cream/70 hover:border-brand-gold/60"}`}
+          >
+            {prefs.night ? (isEnglish ? "Night on" : "الوضع الليلي") : (isEnglish ? "Night" : "وضع ليلي")}
+          </button>
+          <button
+            type="button"
+            onClick={toggleBookmark}
+            aria-pressed={bookmark === page.page}
+            className={`min-h-9 rounded-full border px-3 text-xs transition-colors ${bookmark === page.page ? "border-brand-gold bg-brand-gold/15 text-brand-gold" : "border-brand-gold/25 text-brand-cream/70 hover:border-brand-gold/60"}`}
+          >
+            {bookmark === page.page
+              ? isEnglish ? "★ Marked" : "★ معلّمة"
+              : isEnglish ? "☆ Mark page" : "☆ علّم الصفحة"}
+          </button>
+        </div>
+      </div>
+
+      <div
+        className={`mushaf-stage${prefs.night ? " mushaf-night" : ""}`}
+        style={{ "--mushaf-scale": prefs.scale } as CSSProperties}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
         <article key={page.page} className={`mushaf-leaf mushaf-paper ${pending ? `mushaf-leaf-${pending.direction === "next" ? "out-next" : "out-prev"}` : ""}`}>
           <MushafLeaf page={page} totalPages={totalPages} onAyah={openAyah} isEnglish={isEnglish} surahsIndex={surahsIndex} />
         </article>

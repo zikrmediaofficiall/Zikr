@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { QuranCatalogPage } from "@/features/quran/components/quran-catalog-page";
 import { MushafJumpToPage } from "@/features/quran/components/mushaf-jump-to-page";
+import { MushafContinueReading } from "@/features/quran/components/mushaf-continue-reading";
 import { MUSHAF_TOTAL_PAGES, readMushafIndex } from "@/lib/content/mushaf";
 import { pageMetadata } from "@/lib/site";
 
@@ -54,6 +55,8 @@ export default async function MushafPage() {
           </div>
         </div>
       </section>
+
+      <MushafContinueReading />
 
       <section className="mx-auto max-w-5xl px-4 pt-6">
         <div className="rounded-2xl border border-[#0e4b45]/15 bg-white p-4 sm:p-5">

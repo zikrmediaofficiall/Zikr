@@ -783,6 +783,52 @@ footer {
   color: #1a2a24 !important;
 }
 
+/* Reader controls: type size on the leaf, and a night paper for reading in the
+   dark. Both are the person's choice and persist on the device. */
+.mushaf-text {
+  font-size: calc(clamp(19px, 4.6vw, 27px) * var(--mushaf-scale, 1));
+}
+
+.mushaf-night .mushaf-paper {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(199, 168, 107, 0.1), transparent 45%),
+    linear-gradient(#0d302b, #092320) !important;
+  color: #f2e8d3 !important;
+  border-color: rgba(199, 168, 107, 0.4);
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(199, 168, 107, 0.24);
+}
+
+.mushaf-night .mushaf-frame {
+  border-color: rgba(199, 168, 107, 0.6);
+  box-shadow: inset 0 0 0 4px #0b2723, inset 0 0 0 5px rgba(199, 168, 107, 0.42);
+}
+
+.mushaf-night .mushaf-text {
+  color: #f2e8d3;
+}
+
+.mushaf-night .mushaf-ayah-number {
+  border-color: rgba(199, 168, 107, 0.65);
+  background: rgba(199, 168, 107, 0.16);
+  color: #dcc08a;
+}
+
+.mushaf-night .mushaf-surah-band {
+  border-color: rgba(199, 168, 107, 0.55);
+  background: linear-gradient(90deg, transparent, rgba(199, 168, 107, 0.16), transparent);
+}
+
+.mushaf-night .mushaf-surah-name,
+.mushaf-night .mushaf-basmala,
+.mushaf-night .mushaf-sajda,
+.mushaf-night .mushaf-footer {
+  color: #dcc08a;
+}
+
+.mushaf-night .mushaf-footer {
+  border-top-color: rgba(199, 168, 107, 0.45);
+}
+
 /* Form fields sit on paper now, so their own text and placeholder must follow. */
 #main-content input,
 #main-content textarea,
