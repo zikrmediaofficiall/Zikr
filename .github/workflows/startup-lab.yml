@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       variant:
-        description: "baseline or no-admin (removes the admin routes before the build, measurement only)"
+        description: "baseline, no-admin, or split-public (removes admin and the video factory with type checking on)"
         default: baseline
       samples:
         description: "How many version uploads to sample"
@@ -42,6 +42,14 @@ jobs:
           VARIANT="${{ inputs.variant }}"
           if [ -z "$VARIANT" ]; then VARIANT="${GITHUB_REF_NAME#lab/startup-}"; fi
           echo "VARIANT=$VARIANT" >> "$GITHUB_ENV"
+          if [ "$VARIANT" = "split-public" ]; then
+            # What the real admin split would ship: the public worker is built
+            # without the admin surface and without the automation/video factory.
+            # Type checking stays on, so this variant also proves the pruned tree
+            # compiles without ignoreBuildErrors.
+            rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
+            echo "pruned admin and automation for the public worker"
+          fi
           if [ "$VARIANT" = "no-admin" ]; then
             rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin/components/admin-setting-version-history.tsx src/features/admin/components/kids-content-manager.tsx
             sed -i "s/^const nextConfig: NextConfig = {/const nextConfig: NextConfig = {\n  typescript: { ignoreBuildErrors: true },/" next.config.ts
