@@ -48,6 +48,9 @@ jobs:
             # Type checking stays on, so this variant also proves the pruned tree
             # compiles without ignoreBuildErrors.
             rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
+            # The omnis import graph is generated from admin sources; the public
+            # worker has no admin surface, so the generator becomes a no-op here.
+            printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
             echo "pruned admin and automation for the public worker"
           fi
           if [ "$VARIANT" = "no-admin" ]; then
