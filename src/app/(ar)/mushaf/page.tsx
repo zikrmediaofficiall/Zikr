@@ -50,6 +50,12 @@ export default async function MushafPage() {
             >
               واجهة السور والتلاوة
             </Link>
+            <Link
+              href="/search"
+              className="rounded-full border border-brand-cream/15 px-4 py-2 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold"
+            >
+              ابحث في نص المصحف
+            </Link>
           </div>
           <div className="pt-2">
             <MushafJumpToPage totalPages={MUSHAF_TOTAL_PAGES} />
