@@ -117,6 +117,16 @@ export function LessonRecorder({ example }: { example?: LessonAudioExample }) {
     }
   };
 
+  /**
+   * A recorder can hand back a file the same browser refuses to decode (an old
+   * WebView that mangles its own mp4 fallback, for one). Without this the panel
+   * showed a player that simply never played and said nothing.
+   */
+  const onOwnUnplayable = () => {
+    setComparing(false);
+    setError("التسجيل اللي اتعمل مش بيتشغل على المتصفح ده. سجّل تاني، ولو اتكرر جرّب من كروم أو سفاري.");
+  };
+
   const onReferenceEnded = () => {
     const mine = own.current;
     if (!mine) {
@@ -124,7 +134,7 @@ export function LessonRecorder({ example }: { example?: LessonAudioExample }) {
       return;
     }
     mine.currentTime = 0;
-    void mine.play().catch(() => setComparing(false));
+    void mine.play().catch(onOwnUnplayable);
   };
 
   return (
@@ -194,6 +204,7 @@ export function LessonRecorder({ example }: { example?: LessonAudioExample }) {
             controls
             onEnded={() => setComparing(false)}
             onPause={() => setComparing(false)}
+            onError={onOwnUnplayable}
             className="mt-2 w-full"
           />
           <p className="mt-2 text-[11px] leading-6 text-brand-emeraldDeep/55">
