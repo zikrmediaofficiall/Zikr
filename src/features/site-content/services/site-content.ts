@@ -5,6 +5,7 @@ import type { Competition } from '@/features/competitions/types';
 import { FALLBACK_COMPETITIONS } from '@/features/competitions/data/fallback';
 import { CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
 
+import { withTimeout } from "@/lib/with-timeout";
 export type SiteSettingValue = {
   title?: string | null;
   body?: string | null;
@@ -88,10 +89,7 @@ export async function getSiteSetting(key: string): Promise<SiteSettingValue | nu
           next: { revalidate, tags: [`site-setting:${key}`] },
         },
       );
-    const rows = await Promise.race([
-      request,
-      new Promise<Array<{ value?: unknown }>>((resolve) => setTimeout(() => resolve([]), 4000)),
-    ]);
+    const rows = await withTimeout(request, [], 4000);
     return (rows?.[0]?.value as SiteSettingValue) ?? null;
   } catch {
     return null;
@@ -145,6 +143,29 @@ export async function getPinnedMessages(limit = 3): Promise<PinnedMessage[]> {
 }
 
 export async function getCompetitions(limit = 20): Promise<Competition[]> {
+  if (process.env.CONTENT_SOURCE !== "database") {
+    try {
+      const { getVisibleCompetitionFiles } = await import("@/lib/content/competitions");
+      const files = await getVisibleCompetitionFiles(new Date(), limit);
+      if (files.length) {
+        return files.map((file) => ({
+          id: file.id,
+          title: file.title,
+          description: file.description ?? undefined,
+          prize: file.prize ?? undefined,
+          starts_at: file.starts_at,
+          ends_at: file.ends_at,
+          metadata: {
+            ...(file.imageUrl ? { imageUrl: file.imageUrl } : {}),
+            ...(file.rules ? { rules: file.rules } : {}),
+          },
+        })) as Competition[];
+      }
+    } catch (error) {
+      console.error("[competitions] File catalogue unavailable:", error);
+    }
+  }
+
   try {
     const supabase = await createClient();
     const { data } = await supabase

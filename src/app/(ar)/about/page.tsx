@@ -22,7 +22,12 @@ import { getBattles } from "@/features/battles/services/battles";
 import { getConquests } from "@/features/conquests/services/conquests";
 import { getDuas } from "@/features/dua/services/dua";
 
-export const revalidate = 3600;
+// Fully static: prerendered at build time and served straight from the deployed
+// assets. An ISR page (revalidate > 0) needs a writable cache at runtime, and on
+// the free plan the KV write quota is 1,000 a day, so an ISR page silently falls
+// back to rendering on the Worker for every request.
+export const dynamic = "force-static";
+export const revalidate = false;
 
 export const metadata: Metadata = pageMetadata({
   title: "عن منصة ذِكرٌ",

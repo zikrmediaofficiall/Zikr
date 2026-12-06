@@ -230,7 +230,7 @@ for (const href of [...new Set(duplicateHrefs)]) {
 const permissionRefs = [
   ...navigation.matchAll(/permission:\s*["']([^"']+)["']/g),
 ].map((m) => m[1]);
-const permissions = read("src/features/admin/services/permissions.ts");
+const permissions = read("src/lib/access/admin-permissions.ts");
 for (const permission of [...new Set(permissionRefs)]) {
   if (
     !permissions.includes("'" + permission + "'") &&

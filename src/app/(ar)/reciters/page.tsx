@@ -9,6 +9,17 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+
+function normalizeArabic(value: string): string {
+  return value
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .trim()
+    .toLowerCase();
+}
+
 export default function RecitersPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [reciters, setReciters] = useState<Reciter[]>([]);
@@ -26,10 +37,12 @@ export default function RecitersPage() {
     return () => { active = false; };
   }, []);
 
+  const query = normalizeArabic(searchQuery);
   const filtered = reciters.filter(
     (r) =>
-      r.nameAr.includes(searchQuery) ||
-      r.nameEn.toLowerCase().includes(searchQuery.toLowerCase()),
+      !query ||
+      normalizeArabic(r.nameAr).includes(query) ||
+      normalizeArabic(r.nameEn).includes(query),
   );
 
   return (

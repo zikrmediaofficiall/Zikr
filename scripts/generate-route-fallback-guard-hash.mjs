@@ -1,9 +1,8 @@
-// The route-fallback guard is a plain same-origin script, and the production CSP
-// uses 'strict-dynamic', which makes 'self' and 'unsafe-inline' ignored. A script
-// tag without a nonce is therefore blocked, so the guard is authorised by its
-// SHA-256 instead: the hash goes into script-src and the tag carries integrity.
-// This keeps every public page statically renderable (a per-request nonce would
-// force them all dynamic). Run this after any change to public/loading-guard.js.
+// The route-fallback guard is a plain same-origin script loaded from the root
+// document with a subresource-integrity hash. The CSP itself stays hash-free in
+// script-src (a hash there disables 'unsafe-inline' and blocks Next's inline
+// bootstrap on prerendered pages), so this hash only authorises the tag's own
+// integrity check. Run this after any change to public/loading-guard.js.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 

@@ -1,0 +1,211 @@
+name: deploy-cloudflare
+
+# OpenNext build + deploy to Cloudflare. The build runs here because the
+# sandbox that edits this repo has 2 GB of RAM and the Next.js build workers
+# die there; a runner has enough.
+#
+# Required repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+# Required repository variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/mushaf-604]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # A deploy must not land on red. These are the checks that were failing
+  # silently while deploys went out: route inventory, lint errors and types.
+  # The full Quality Gate still runs as its own workflow.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Route inventory
+        run: pnpm routes:check
+      - name: Navigation contract
+        run: pnpm navigation:check
+      - name: Lesson quiz contract
+        run: node scripts/verify-lesson-quiz.mjs
+      - name: Lint (errors fail, warnings do not)
+        run: pnpm lint
+      - name: Types
+        run: pnpm check
+
+  deploy:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Fails the build if the shared shell or a layout starts reading the request
+      # (cookies/headers), which turns every page dynamic and took the Worker over
+      # its resource limit on 2026-12-05.
+      - name: Static shell guard
+        run: node scripts/verify-static-shell.mjs
+
+      - name: OpenNext build
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: pnpm cf:build
+
+      - name: Worker bundle composition
+        run: |
+          node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
+          # Where the prerendered HTML actually lands decides whether the asset
+          # layer can answer those routes before the Worker is invoked.
+          echo "### prerendered html in assets" | tee -a "$GITHUB_STEP_SUMMARY"
+          find .open-next/assets -name '*.html' | head -20 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "count: $(find .open-next/assets -name '*.html' | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The admin surface moves to its own Worker (wrangler.admin.jsonc). It is
+      # deployed from this full build, before the public build is pruned, and its
+      # routes (/admin*, /api/admin*) are attached by that config. Same hostname,
+      # so the Supabase session cookie is host-only and carries across with no
+      # second sign-in.
+      - name: Deploy the admin worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Cloudflare secrets are not set; skipping the admin worker."
+            exit 0
+          fi
+          npx wrangler deploy -c wrangler.admin.jsonc 2>&1 | tee /tmp/wrangler-admin.log
+          sleep 10
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://zikrmediaofficial.dpdns.org/admin)
+          echo "admin status after route attach: $code" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$code" = "404" ] || [ "$code" -ge 500 ]; then
+            echo "::error::the admin worker did not serve /admin; removing its routes so the public worker keeps serving it"
+            node scripts/remove-admin-routes.mjs
+            exit 1
+          fi
+
+      # Public worker: the same tree with the admin surface and the automation
+      # factory removed. Measured in startup-lab (split-public variant): handler
+      # 18.84 MB against 25.05 MB, upload 25,192 KiB against 32,705 KiB, pooled
+      # startup median 387 ms against 486 ms. The public Worker must not contain
+      # admin code, otherwise the split buys nothing.
+      - name: Build the public worker without the admin surface
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
+          printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
+          sed -i 's#"scripts/\*\*/\*.ts",##' tsconfig.json
+          pnpm cf:build
+          node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Let wrangler delegate to `opennextjs-cloudflare deploy`: its populate step
+      # is what installs the prerendered pages into the cache the Worker reads.
+      # The incremental cache is the static assets one, so populate writes into
+      # the build output, not into KV — the free plan's 1,000 KV writes a day are
+      # not involved.
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Cloudflare secrets are not set yet; the build above is the only gate."
+            exit 0
+          fi
+          npx wrangler deploy 2>&1 | tee /tmp/wrangler-deploy.log
+
+      # Startup CPU is what rejected the build on 2026-12-05 ("Script startup
+      # exceeded CPU time limit"), and it is the one number that tells us how
+      # much headroom is left. Wrangler prints it on every successful deploy, so
+      # record it next to the bundle size on the run summary.
+      - name: Report startup CPU headroom
+        if: always()
+        run: |
+          node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log >> "$GITHUB_STEP_SUMMARY"
+
+      # Warm the cache and prove the deploy is healthy before anything else runs.
+      # A cold Worker on the free plan (10ms CPU/request against a 16-19ms p50)
+      # answers a burst with Error 1102, which is what visitors were seeing in the
+      # minutes after each deploy. The guard warms the key routes and the newest
+      # content pages, then re-checks every one of them and fails on any 5xx.
+      - name: Warm cache and health-check the deploy
+        id: guard
+        if: success()
+        env:
+          GUARD_BASE_URL: https://zikrmediaofficial.dpdns.org
+        run: node scripts/postdeploy-guard.mjs "$GUARD_BASE_URL"
+
+      # A deploy that cannot serve its own routes is rolled back on the spot,
+      # without waiting for a human: the previous version is still in Cloudflare.
+      - name: Roll back when the deploy fails its health check
+        if: failure() && steps.guard.outcome == 'failure'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          echo "Post-deploy guard failed; rolling back to the previous Worker version."
+          npx wrangler rollback --name zikr --yes --message "auto-rollback: post-deploy guard failed on ${GITHUB_SHA:0:8}"
+          sleep 15
+          node scripts/postdeploy-guard.mjs https://zikrmediaofficial.dpdns.org --warm-only
+          echo "::error::Deploy ${GITHUB_SHA:0:8} was rolled back after a failed health check."
+
+      # Burst check against the live worker: 50 concurrent requests on the public
+      # routes, and the run fails on any 5xx so a regression cannot ship quietly.
+      - name: Post-deploy load check
+        if: success()
+        env:
+          LOAD_CHECK_BASE_URL: https://zikrmediaofficial.dpdns.org
+        run: |
+          sleep 20
+          node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 50
+
+      # Phone-viewport smoke against the live worker: signed out and signed in,
+      # 390px, fails on any 5xx, on horizontal overflow, and on a drawer that
+      # shows the wrong auth state.
+      - name: Post-deploy smoke (390px, signed out + signed in)
+        if: success()
+        env:
+          SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
+          SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
+          SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
+          SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/postdeploy-smoke.mjs "$SMOKE_BASE_URL"
+
+      - name: Upload build output
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: open-next-build
+          path: .open-next
+          retention-days: 7
+          include-hidden-files: true

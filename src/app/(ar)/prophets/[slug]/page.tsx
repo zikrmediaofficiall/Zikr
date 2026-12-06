@@ -1,10 +1,8 @@
 import Link from "next/link";
+import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Container } from "@/components/ui/container";
 import {
   ContentReferences,
   getContentReferences,
@@ -97,11 +95,6 @@ export default async function ProphetDetailPage({
   if (!prophet) notFound();
 
   const references = getContentReferences(prophet.metadata);
-  const storyCharCount = prophet.sections.reduce(
-    (total, section) =>
-      total + (isEnglish ? section.contentEn ?? "" : section.contentAr).length,
-    0,
-  );
   const storyStatus =
     typeof prophet.metadata?.content_status === "string"
       ? prophet.metadata.content_status
@@ -110,66 +103,33 @@ export default async function ProphetDetailPage({
         : "summary_only";
 
   return (
-    <main className="min-h-screen" dir={isEnglish ? "ltr" : "rtl"}>
-      <section className="bg-gradient-to-b from-[#0A2A1E] to-[#071A13] py-16">
-        <Container className="max-w-4xl space-y-6">
-          <Link
-            href="/prophets"
-            className="inline-flex items-center gap-2 text-sm text-brand-gold/60 transition-colors hover:text-brand-gold"
-          >
-            <span aria-hidden="true">←</span>
-            <span>{isEnglish ? "Back to prophet stories" : "العودة إلى قصص الأنبياء"}</span>
-          </Link>
-
-          <div className="space-y-4">
-            {prophet.orderNum && (
-              <span className="inline-flex rounded-full border border-brand-gold/20 px-3 py-1 text-xs text-brand-gold/60">
-                {isEnglish ? `Prophet ${prophet.orderNum}` : `النبي رقم ${prophet.orderNum}`}
-              </span>
-            )}
-
-            <h1 className="font-arabic text-5xl font-bold leading-tight text-brand-gold md:text-6xl">
-              {isEnglish ? prophet.nameEn : prophet.nameAr}
-            </h1>
-
-            <div className="flex flex-wrap gap-2">
-              <Badge
-                variant="outline"
-                className="border-brand-gold/30 text-brand-gold/80"
-              >
-                {prophet.sections.length > 0
-                  ? `${prophet.sections.length} ${isEnglish ? "sections" : "أقسام"}`
-                  : (isEnglish ? "Profile" : "نبذة تعريفية")}
-              </Badge>
-
-              {storyCharCount > 0 && (
-                <Badge
-                  variant="outline"
-                  className="border-brand-gold/20 text-brand-gold/65"
-                >
-                  {storyCharCount.toLocaleString(isEnglish ? "en-US" : "ar-EG")} {isEnglish ? "characters" : "حرفًا"}
-                </Badge>
-              )}
-            </div>
-          </div>
-
+    <DetailShell
+      sectionHref="/prophets"
+      sectionLabel={isEnglish ? "Prophets" : "الأنبياء"}
+      groupId="know"
+      title={isEnglish ? prophet.nameEn : prophet.nameAr}
+      subtitle={
+        prophet.orderNum ? (isEnglish ? `Prophet ${prophet.orderNum}` : `النبي رقم ${prophet.orderNum}`) : null
+      }
+    >
+      <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
             {(isEnglish ? prophet.birthPlaceEn : prophet.birthPlaceAr) && (
-              <Card className="border-brand-gold/10 bg-black/20 p-5">
+              <DetailCard className="p-5">
                 <p className="text-xs text-brand-gold/50">{isEnglish ? "Birth / upbringing place" : "مكان الميلاد / النشأة"}</p>
-                <p className="mt-2 text-sm leading-7 text-brand-cream/80">
+                <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/85">
                   {isEnglish ? prophet.birthPlaceEn : prophet.birthPlaceAr}
                 </p>
-              </Card>
+              </DetailCard>
             )}
 
             {(isEnglish ? prophet.deathPlaceEn : prophet.deathPlaceAr) && (
-              <Card className="border-brand-gold/10 bg-black/20 p-5">
+              <DetailCard className="p-5">
                 <p className="text-xs text-brand-gold/50">{isEnglish ? "Place of death" : "مكان الوفاة"}</p>
-                <p className="mt-2 text-sm leading-7 text-brand-cream/80">
+                <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/85">
                   {isEnglish ? prophet.deathPlaceEn : prophet.deathPlaceAr}
                 </p>
-              </Card>
+              </DetailCard>
             )}
           </div>
 
@@ -181,7 +141,7 @@ export default async function ProphetDetailPage({
               <h2 id="prophet-summary" className="text-lg font-bold text-brand-gold">
                 نبذة
               </h2>
-              <p className="mt-3 text-base leading-9 text-brand-cream/80">
+              <p className="mt-3 text-base leading-9 text-brand-emeraldDeep/85">
                 {isEnglish ? prophet.bioEn : prophet.bioAr}
               </p>
             </section>
@@ -189,12 +149,12 @@ export default async function ProphetDetailPage({
 
           <section
             aria-labelledby="content-status"
-            className="rounded-2xl border border-brand-gold/15 bg-black/20 p-5"
+            className="rounded-2xl border border-brand-gold/15 bg-white/70 p-5"
           >
             <h2 id="content-status" className="text-base font-bold text-brand-gold">
               {isEnglish ? "Content status" : "حالة المحتوى"}
             </h2>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs text-brand-cream/65">
+            <div className="mt-3 flex flex-wrap gap-2 text-xs text-brand-emeraldDeep/70">
               <span className="rounded-full border border-brand-gold/15 px-3 py-1">
                 {storyStatus === "published"
                   ? (isEnglish ? "Story content available" : "المحتوى القصصي متاح")
@@ -208,17 +168,13 @@ export default async function ProphetDetailPage({
               </span>
             </div>
           </section>
-        </Container>
-      </section>
-
-      <Container className="max-w-4xl space-y-8 py-10">
         {prophet.sections.length > 0 ? (
           <section className="space-y-6" aria-labelledby="prophet-story">
             <div>
               <h2 id="prophet-story" className="text-2xl font-bold text-brand-gold">
                 {isEnglish ? "Story and content" : "القصة والمحتوى"}
               </h2>
-              <p className="mt-2 text-sm leading-7 text-brand-cream/55">
+              <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/60">
                 {isEnglish
                   ? "Content is shown as stored in the published catalog, preserving section order without merging it into a single summary."
                   : "يعرض المحتوى كما هو محفوظ في الكتالوج المنشور، مع الحفاظ على ترتيب الأقسام وعدم دمج النصوص في ملخص واحد."}
@@ -226,10 +182,10 @@ export default async function ProphetDetailPage({
             </div>
 
             {prophet.sections.map((section, index) => (
-              <Card
+              <DetailCard
                 key={section.id || `${prophet.id}-section-${index}`}
-                className="space-y-4 border-brand-gold/10 bg-black/20 p-7"
-              >
+                className="space-y-4 p-6"
+                >
                 <div className="flex items-start gap-3">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-gold/20 bg-brand-gold/10 text-xs font-bold text-brand-gold">
                     {index + 1}
@@ -254,7 +210,7 @@ export default async function ProphetDetailPage({
                 <p className="whitespace-pre-wrap pr-11 text-base leading-9 text-brand-cream/85">
                   {isEnglish ? section.contentEn : section.contentAr}
                 </p>
-              </Card>
+              </DetailCard>
             ))}
           </section>
         ) : (
@@ -262,7 +218,7 @@ export default async function ProphetDetailPage({
             <h2 className="text-2xl font-bold text-brand-gold">
               {isEnglish ? "No story sections are published yet" : "لا توجد أقسام قصصية منشورة بعد"}
             </h2>
-            <p className="mt-3 text-sm leading-8 text-brand-cream/65">
+            <p className="mt-3 text-sm leading-8 text-brand-emeraldDeep/70">
               {isEnglish
                 ? "Only profile data is currently available. No generated or attributed religious narrative is shown as a complete story before it exists in the published catalog."
                 : "تتوفر حاليًا البيانات التعريفية فقط. لن يتم عرض محتوى مُنشأ أو منسوب إلى مصادر دينية على أنه قصة كاملة قبل توفره في الكتالوج المنشور."}
@@ -285,7 +241,7 @@ export default async function ProphetDetailPage({
             {isEnglish ? "← Back to all prophets" : "← عودة إلى جميع الأنبياء"}
           </Link>
         </section>
-      </Container>
-    </main>
+      </div>
+    </DetailShell>
   );
 }

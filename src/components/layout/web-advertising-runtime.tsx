@@ -94,12 +94,11 @@ export function WebAdvertisingRuntime() {
 
     installConsentModeDefaults();
     let started = false;
-    const interactionEvents = ["pointerdown", "keydown", "touchstart", "scroll"] as const;
     const startThirdParties = () => {
       if (started) return;
       started = true;
       window.clearTimeout(timeoutId);
-      interactionEvents.forEach(name => window.removeEventListener(name, startThirdParties));
+      window.clearTimeout(idleTimerId);
 
       if (!document.querySelector('meta[name="google-adsense-account"]')) {
         const meta = document.createElement("meta");
@@ -132,13 +131,19 @@ export function WebAdvertisingRuntime() {
       }
     };
 
-    const timeoutId = window.setTimeout(startThirdParties, 4000);
-    interactionEvents.forEach(name =>
-      window.addEventListener(name, startThirdParties, { once: true, passive: true }),
-    );
+    // Advertising must never land on the interaction path: loading it on the
+    // first tap or scroll put ~250 KB of Google script on the main thread exactly
+    // when the visitor started using the page (TBT 1472 ms on a phone). It now
+    // waits for the page to be idle, at least eight seconds after mount.
+    const timeoutId = window.setTimeout(startThirdParties, 12000);
+    const idleTimerId = window.setTimeout(() => {
+      const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number })
+        .requestIdleCallback;
+      if (typeof idle === "function") idle(startThirdParties);
+    }, 8000);
     return () => {
       window.clearTimeout(timeoutId);
-      interactionEvents.forEach(name => window.removeEventListener(name, startThirdParties));
+      window.clearTimeout(idleTimerId);
     };
   }, []);
 

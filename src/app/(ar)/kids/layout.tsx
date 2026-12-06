@@ -13,9 +13,9 @@ export default function KidsLayout({
   children: React.ReactNode;
 }) {
   return (
-    <>
+    <div className="kids-room">
       <KidsSectionNavigation />
       {children}
-    </>
+    </div>
   );
 }

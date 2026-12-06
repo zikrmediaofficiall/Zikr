@@ -15,25 +15,34 @@ const RIGHTS_POINTS = [
  * AI may touch, without claiming anything about a specific episode that the
  * platform cannot verify.
  */
-export function VideoRightsDisclosure() {
+export function VideoRightsDisclosure({ tone = "dark" }: { tone?: "light" | "dark" }) {
+  const isLight = tone === "light";
   return (
-    <Card className="p-6 space-y-4 bg-black/30 border-brand-gold/30" dir="rtl">
-      <h2 className="text-lg font-bold text-brand-gold">الحقوق والإفصاح</h2>
-      <ul className="space-y-2 text-sm leading-7 text-brand-cream/80">
+    <Card
+      className={`p-6 space-y-4 ${isLight ? "border-brand-gold/25 bg-white/70" : "bg-black/30 border-brand-gold/30"}`}
+      dir="rtl"
+    >
+      <h2 className={`text-lg font-bold ${isLight ? "text-[#8a6828]" : "text-brand-gold"}`}>الحقوق والإفصاح</h2>
+      <ul className={`space-y-2 text-sm leading-7 ${isLight ? "text-brand-emeraldDeep/85" : "text-brand-cream/80"}`}>
         {RIGHTS_POINTS.map((point) => (
           <li key={point} className="flex items-start gap-2">
-            <span aria-hidden="true" className="mt-1 text-brand-gold">◆</span>
+            <span aria-hidden="true" className={`mt-1 ${isLight ? "text-brand-gold" : "text-brand-gold"}`}>◆</span>
             <span>{point}</span>
           </li>
         ))}
       </ul>
-      <p className="text-sm leading-7 text-brand-cream/70">
+      <p className={`text-sm leading-7 ${isLight ? "text-brand-emeraldDeep/75" : "text-brand-cream/70"}`}>
         قد تُستخدم أدوات الذكاء الاصطناعي في توليد المشاهد المرئية والتعليق الصوتي. النص الديني مقفل من
         مصدر منشور، ولا يُنشئ الذكاء الاصطناعي آية ولا حديثًا ولا ينسب قولًا إلى عالم أو كتاب بغير أصله.
       </p>
-      <p className="text-sm leading-7 text-brand-cream/60">
+      <p className={`text-sm leading-7 ${isLight ? "text-brand-emeraldDeep/60" : "text-brand-cream/60"}`}>
         التفاصيل في{" "}
-        <Link href="/editorial-policy" className="text-brand-gold underline decoration-brand-gold/40 underline-offset-4 hover:decoration-brand-gold">
+        <Link
+          href="/editorial-policy"
+          className={`underline decoration-brand-gold/40 underline-offset-4 hover:decoration-brand-gold ${
+            isLight ? "text-[#8a6828]" : "text-brand-gold"
+          }`}
+        >
           سياسة التحرير وحقوق المحتوى
         </Link>
         .

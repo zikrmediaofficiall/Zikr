@@ -5,7 +5,7 @@ import ArabicPage from "@/app/(ar)/companions/[slug]/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
 export default withEnglishLocale(ArabicPage);
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 export { generateStaticParams } from "@/app/(ar)/companions/[slug]/page";
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/companions/[slug]");

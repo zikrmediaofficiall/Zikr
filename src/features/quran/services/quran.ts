@@ -2,6 +2,7 @@ import { getPublicEnv } from "@/lib/env";
 import type { Ayah, Juz, Surah, Reciter } from "@/features/quran/types/quran";
 import { reciters as FALLBACK_RECITERS } from "@/features/quran/data/fallback";
 import { getCanonicalAyahCount } from "@/features/quran/utils/surah-mapping";
+import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 
 const DEBUG_QURAN = process.env.NODE_ENV !== "production";
 
@@ -81,11 +82,39 @@ export function mapDbSurah(surah: DbSurah, locale: Locale): Surah {
   };
 }
 
+const BASMALA_NORMALIZED = "بسم الله الرحمن الرحيم";
+
+/**
+ * The canonical table stores the basmala inside ayah 1 of every surah (except
+ * at-Tawbah, which has none), so a verse rendered straight from the row showed
+ * «بسم الله الرحمن الرحيم الم» for al-Baqarah 2:1 instead of «الم». Al-Fatiha
+ * 1:1 is the one place where the basmala is the ayah itself, so it is left
+ * alone, and the static mushaf pages already ship without the prefix.
+ */
+function stripLeadingBasmala(surahId: number, ayahNumber: number, text: string): string {
+  if (ayahNumber !== 1 || surahId === 1) return text;
+  const raw = text.replace(/^\uFEFF/, "");
+  if (!normalizeArabicSearchText(raw).startsWith(BASMALA_NORMALIZED)) return text;
+  let prefix = "";
+  for (let index = 0; index < raw.length; index += 1) {
+    prefix += raw[index];
+    if (normalizeArabicSearchText(prefix).length >= BASMALA_NORMALIZED.length) {
+      // The cut lands right after the final letter, before its own harakah.
+      return raw
+        .slice(index + 1)
+        .replace(/^[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\s]+/u, "")
+        .trim();
+    }
+  }
+  return text;
+}
+
 export function mapDbAyah(ayah: DbAyah, locale: Locale): Ayah {
+  const arabicText = stripLeadingBasmala(ayah.surah_id, ayah.ayah_number, ayah.text_ar);
   return {
     number: ayah.ayah_number,
-    text: locale === "en" ? ayah.text_en?.trim() || ayah.text_ar : ayah.text_ar,
-    textAr: ayah.text_ar,
+    text: locale === "en" ? ayah.text_en?.trim() || arabicText : arabicText,
+    textAr: arabicText,
     textEn: ayah.text_en,
     textEnEdition: ayah.text_en_edition ?? null,
     translationAvailable: Boolean(ayah.text_en?.trim()),

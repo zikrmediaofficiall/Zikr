@@ -7,22 +7,21 @@ import { getArticles } from '@/features/articles/services/articles';
 import { FeaturedVideos } from '@/features/home/components/featured-videos';
 import { HomeInteractive } from '@/features/home/components/home-interactive';
 import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
-import * as Icons from 'lucide-react';
+import { CARD_TONE_CLASSES, ICON_TONE_CLASSES, toneForGroup } from '@/lib/navigation/tone';
+import { resolveIcon as resolveCatalogIcon } from '@/components/ui/icon-registry';
 import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
+import { DualDate } from '@/components/ui/dual-date';
 
+import { withTimeout } from "@/lib/with-timeout";
 export const metadata: import("next").Metadata = { alternates: { canonical: "/" } };
 
-export const revalidate = 600;
-
-const QUICK_ACTIONS = [
-  { href: '/quran', ar: 'القرآن', en: 'Quran', icon: 'BookOpen', tone: 'قراءة وتلاوة', toneEn: 'Read and listen' },
-  { href: '/hadith', ar: 'الحديث', en: 'Hadith', icon: 'ScrollText', tone: 'السنة والمصادر', toneEn: 'Sunnah and sources' },
-  { href: '/adhkar', ar: 'الأذكار', en: 'Adhkar', icon: 'Sparkles', tone: 'الورد اليومي', toneEn: 'Daily remembrance' },
-  { href: '/prayer-times', ar: 'الصلاة', en: 'Prayer', icon: 'Clock3', tone: 'المواقيت والتنبيهات', toneEn: 'Times and alerts' },
-  { href: '/audio', ar: 'الصوت', en: 'Audio', icon: 'Headphones', tone: 'أذان وذكر وتلاوات', toneEn: 'Adhan, dhikr, recitations' },
-  { href: '/kids', ar: 'الأطفال', en: 'Kids', icon: 'Gamepad2', tone: 'تعلم ولعب', toneEn: 'Learn and play' },
-] as const;
+// Fully static: prerendered at build time and served straight from the deployed
+// assets. An ISR page (revalidate > 0) needs a writable cache at runtime, and on
+// the free plan the KV write quota is 1,000 a day, so an ISR page silently falls
+// back to rendering on the Worker for every request.
+export const dynamic = "force-static";
+export const revalidate = false;
 
 const DAILY_TOOLS = [
   { href: '/wird', ar: 'الورد اليومي', en: 'Daily Wird', icon: 'Sun', text: 'خطة بسيطة للقراءة والذكر والاستمرارية.', textEn: 'Build a steady reading and remembrance routine.' },
@@ -74,19 +73,11 @@ function safeSocialUrl(value: string | null | undefined, allowedHosts: readonly 
 }
 
 function resolveIcon(name: string): LucideIcon {
-  const candidate = (Icons as unknown as Record<string, unknown>)[name];
-  return (typeof candidate === 'function' || (typeof candidate === 'object' && candidate !== null)) ? (candidate as LucideIcon) : Icons.Circle;
+  return resolveCatalogIcon(name);
 }
 
 
 const dailyVerse = 'إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ';
-
-function withTimeout<T>(promise: Promise<T>, fallback: T, timeoutMs = 4000): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), timeoutMs)),
-  ]);
-}
 
 export default async function HomePage() {
   const locale = await getRequestLocale();
@@ -150,12 +141,6 @@ export default async function HomePage() {
         ? 'A focused Islamic knowledge and worship platform.'
         : 'منصة إسلامية مرتبة للقراءة والذكر والتعلّم والعمل.';
 
-  const visibleQuickActions = bySectionOrder(QUICK_ACTIONS.filter(item => {
-    if (!isSectionVisible(item.href)) return false;
-    if (item.href === '/quran') return homepageSetting?.showQuran !== false;
-    if (item.href === '/hadith') return homepageSetting?.showHadith !== false;
-    return true;
-  }));
   const visibleDailyTools = bySectionOrder(DAILY_TOOLS.filter((item) => isSectionVisible(item.href)));
   const visibleGuidedPaths = bySectionOrder(GUIDED_PATHS.filter((item) => isSectionVisible(item.href)));
 
@@ -179,7 +164,7 @@ export default async function HomePage() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-brand-emeraldDeep text-brand-cream">
       <section
-        className="relative overflow-hidden border-b border-brand-gold/15 bg-[radial-gradient(circle_at_50%_8%,rgba(199,168,107,0.18),transparent_34%),radial-gradient(circle_at_12%_44%,rgba(14,75,69,0.36),transparent_28%),linear-gradient(180deg,#06140f_0%,#0A2A1E_55%,#072e2a_100%)]"
+        className="relative overflow-hidden border-b border-brand-gold/15 bg-[radial-gradient(circle_at_50%_6%,rgba(199,168,107,0.30),transparent_38%),radial-gradient(circle_at_10%_46%,rgba(14,75,69,0.10),transparent_30%),linear-gradient(180deg,#fdfaf2_0%,#f8f2e4_55%,#fbf7ef_100%)]"
         aria-label={isEnglish ? 'Home page' : 'الصفحة الرئيسية'}
       >
         <Container className="relative z-10 pb-8 pt-8 sm:pb-12 sm:pt-12">
@@ -204,6 +189,7 @@ export default async function HomePage() {
             >
               {homeBody}
             </p>
+            <DualDate locale={isEnglish ? 'en' : 'ar'} className="mt-6" />
             <form action="/search" method="get" role="search" className="mx-auto mt-7 w-full min-w-0 max-w-3xl" dir={dir}>
               <label htmlFor="home-search" className="sr-only">
                 {isEnglish ? 'Search ZIKR' : 'البحث في ذِكر'}
@@ -241,7 +227,7 @@ export default async function HomePage() {
             <div className="relative mx-auto w-full min-w-0 max-w-[320px] sm:max-w-[380px] lg:max-w-[440px]">
               <div
                 aria-hidden="true"
-                className="relative aspect-[9/10] overflow-hidden rounded-[2rem] border border-brand-gold/20 bg-[#0b251d] shadow-[0_28px_90px_rgba(0,0,0,.36)]"
+                className="on-dark relative aspect-[9/10] overflow-hidden rounded-[2rem] border border-brand-gold/20 bg-[#0b251d] shadow-[0_28px_90px_rgba(18,33,28,.22)]"
               >
                 {/* A real image element (not a CSS background) so the browser discovers and
                     prioritises the largest visual immediately; dimensions are fixed
@@ -249,7 +235,7 @@ export default async function HomePage() {
                 <HomeHeroArt />
                 <div className="absolute inset-0" style={{ backgroundImage: "linear-gradient(180deg,rgba(4,18,13,.02),rgba(4,18,13,.4))" }} />
               </div>
-              <div className="absolute inset-x-4 bottom-4 rounded-2xl border border-brand-gold/25 bg-[#061610]/85 p-4 shadow-xl backdrop-blur-sm sm:inset-x-6 sm:bottom-6">
+              <div className="on-dark absolute inset-x-4 bottom-4 rounded-2xl border border-brand-gold/25 bg-[#061610]/85 p-4 shadow-xl backdrop-blur-sm sm:inset-x-6 sm:bottom-6">
                 <p className="text-[10px] font-semibold tracking-[0.2em] text-brand-gold/60">{isEnglish ? "A CALMER WAY TO LEARN" : "معرفة وذكر في تجربة واحدة"}</p>
                 <p className="mt-2 break-words text-lg font-bold leading-8 text-brand-cream sm:text-xl">{isEnglish ? "Read, listen, reflect and keep your daily practice close." : "اقرأ، واستمع، وتدبّر، واجعل وردك اليومي أقرب إليك."}</p>
                 <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-brand-cream/70">
@@ -258,7 +244,7 @@ export default async function HomePage() {
                   <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{isEnglish ? "Daily practice" : "الورد اليومي"}</span>
                 </div>
               </div>
-              <div className="absolute -top-3 left-5 rounded-xl border border-brand-gold/25 bg-[#0b2b22]/95 px-4 py-2 text-xs font-semibold text-brand-gold shadow-lg sm:left-8">{isEnglish ? "Explore at your own pace" : "اكتشف على مهل"}</div>
+              <div className="on-dark absolute -top-3 left-5 rounded-xl border border-brand-gold/25 bg-[#0b2b22]/95 px-4 py-2 text-xs font-semibold text-brand-gold shadow-lg sm:left-8">{isEnglish ? "Explore at your own pace" : "اكتشف على مهل"}</div>
             </div>
           </div>
         </Container>
@@ -271,46 +257,78 @@ export default async function HomePage() {
       </section>
 
       <main>
+        <section hidden={!showDailyVerse} className="bg-[radial-gradient(circle_at_50%_10%,rgba(199,168,107,0.08),transparent_44%)] px-3 py-10 sm:px-4 sm:py-14" aria-labelledby="verse-heading">
+          <Container className="mx-auto max-w-4xl text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
+              {isEnglish ? 'Daily reflection' : 'تدبر اليوم'}
+            </p>
+            <h2 id="verse-heading" className="mt-2 text-2xl font-bold text-brand-gold">
+              {isEnglish ? 'A verse to keep close' : 'آية للتدبر والعمل'}
+            </h2>
+            <blockquote className="mt-6 rounded-3xl border border-brand-gold/12 bg-black/15 p-6 sm:p-10" dir="rtl">
+              <p className="text-xl font-bold leading-loose text-brand-cream sm:text-3xl" style={{ fontFamily: 'var(--font-amiri)' }}>
+                “{dailyVerse}”
+              </p>
+              <cite className="mt-4 block text-sm not-italic text-brand-gold/55">
+                Surah Al-Isra — Verse 9
+              </cite>
+            </blockquote>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link href="/quran" className="rounded-xl bg-brand-gold px-6 py-3 text-sm font-bold text-brand-emeraldDeep hover:bg-brand-goldSoft">
+                {isEnglish ? 'Read Quran' : 'اقرأ القرآن'}
+              </Link>
+              <Link href="/adhkar" className="rounded-xl border border-brand-gold/25 px-6 py-3 text-sm text-brand-cream/75 hover:border-brand-gold hover:text-brand-gold">
+                {isEnglish ? 'Open Adhkar' : 'افتح الأذكار'}
+              </Link>
+            </div>
+          </Container>
+        </section>
+
         <section
           className="border-b border-brand-gold/10 px-3 py-8 sm:px-4 sm:py-10"
           aria-labelledby="quick-start-heading"
-          hidden={!showQuickStart || visibleQuickActions.length === 0}
+          hidden={!showQuickStart || visibleGroups.length === 0}
         >
           <Container>
-            <div className="mb-5 flex items-end justify-between gap-4" dir={dir}>
+            <div className="mb-5 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between" dir={dir}>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
-                  {isEnglish ? 'Quick start' : 'ابدأ بسرعة'}
+                  {isEnglish ? 'The seven sections' : 'أقسام ذِكر'}
                 </p>
                 <h2 id="quick-start-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-                  {isEnglish ? 'The six most useful entry points' : 'أهم ستة مداخل في المنصة'}
+                  {isEnglish ? 'Seven sections, each with its own path' : 'سبعة أقسام، كل واحد له مساره'}
                 </h2>
               </div>
-              <Link href="/sections" className="text-sm text-brand-gold/65 hover:text-brand-gold">
+              <Link href="/sections" className="shrink-0 text-sm text-brand-gold/65 hover:text-brand-gold">
                 {isEnglish ? 'All sections' : 'كل الأقسام'}
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {visibleQuickActions.map(action => (
-                <Link
-                  key={action.href}
-                  href={action.href}
-                  className="group min-h-40 rounded-2xl border border-brand-gold/15 bg-gradient-to-br from-white/[.035] to-black/25 p-4 text-center shadow-[0_12px_32px_rgba(0,0,0,.12)] transition duration-200 hover:-translate-y-1 hover:border-brand-gold/40 hover:shadow-[0_18px_42px_rgba(0,0,0,.2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
-                  dir={dir}
-                >
-                  {(() => {
-                    const ActionIcon = resolveIcon(action.icon);
-                    return <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold" aria-hidden="true"><ActionIcon className="h-6 w-6" /></span>;
-                  })()}
-                  <h3 className="mt-3 font-bold text-brand-cream group-hover:text-brand-gold">
-                    {isEnglish ? action.en : action.ar}
-                  </h3>
-                  <p className="mt-1 text-[11px] leading-5 text-brand-cream/40">
-                    {isEnglish ? action.toneEn : action.tone}
-                  </p>
-                </Link>
-              ))}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {visibleGroups.map((group) => {
+                const GroupIcon = resolveCatalogIcon(group.icon);
+                return (
+                  <Link
+                    key={group.id}
+                    href={`/sections#${group.id}`}
+                    className="group flex min-h-40 flex-col rounded-2xl border border-brand-gold/25 bg-white/65 p-4 shadow-[0_10px_28px_rgba(14,75,69,0.07)] transition hover:border-brand-gold/55 hover:bg-white/85"
+                    dir={dir}
+                  >
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-brand-gold/30 bg-brand-gold/10 text-[#8a6828]">
+                      <GroupIcon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <h3 className="mt-3 font-bold text-brand-emeraldDeep group-hover:text-[#8a6828]">
+                      {isEnglish ? group.en : group.ar}
+                    </h3>
+                    <p className="mt-1 text-[11px] leading-5 text-brand-emeraldDeep/65">
+                      {isEnglish ? group.descriptionEn : group.descriptionAr}
+                    </p>
+                    <span className="mt-auto pt-2 text-[11px] font-semibold text-[#8a6828]">
+                      {group.items.length} {isEnglish ? 'paths' : 'مسارات'}
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
           </Container>
         </section>
@@ -382,14 +400,14 @@ export default async function HomePage() {
               {visibleGroups.map(group => (
                 <article
                   key={group.id}
-                  className="rounded-3xl border border-brand-gold/14 bg-brand-emerald/18 p-5 shadow-[0_18px_60px_rgba(0,0,0,0.14)] sm:p-6"
+                  className={"rounded-3xl border p-5 shadow-[0_18px_60px_rgba(0,0,0,0.14)] transition duration-200 hover:-translate-y-0.5 sm:p-6 " + CARD_TONE_CLASSES[toneForGroup(group.id)]}
                   dir={dir}
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       {(() => {
                         const GroupIcon = resolveIcon(group.icon);
-                        return <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold" aria-hidden="true"><GroupIcon className="h-6 w-6" /></span>;
+                        return <span className={"inline-flex h-11 w-11 items-center justify-center rounded-xl border " + ICON_TONE_CLASSES[toneForGroup(group.id)]} aria-hidden="true"><GroupIcon className="h-6 w-6" /></span>;
                       })()}
                       <h3 className="mt-3 text-xl font-bold text-brand-gold">
                         {isEnglish ? group.en : group.ar}
@@ -398,12 +416,17 @@ export default async function HomePage() {
                         {isEnglish ? group.descriptionEn : group.descriptionAr}
                       </p>
                     </div>
-                    <Link
-                      href={'/sections#' + group.id}
-                      className="shrink-0 rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold/70 hover:border-brand-gold/40 hover:text-brand-gold"
-                    >
-                      {isEnglish ? 'Explore' : 'استكشف'}
-                    </Link>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      <span className="rounded-full border border-brand-cream/10 px-2.5 py-1 text-[11px] text-brand-cream/55">
+                        {group.items.length} {isEnglish ? 'paths' : 'مسارات'}
+                      </span>
+                      <Link
+                        href={'/sections#' + group.id}
+                        className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold/70 hover:border-brand-gold/40 hover:text-brand-gold"
+                      >
+                        {isEnglish ? 'Explore' : 'استكشف'}
+                      </Link>
+                    </div>
                   </div>
                   <div className="mt-5 grid gap-2 sm:grid-cols-3">
                     {group.items.slice(0, 3).map(item => (
@@ -622,32 +645,6 @@ export default async function HomePage() {
           </Container>
         </section>
 
-        <section hidden={!showDailyVerse} className="bg-[radial-gradient(circle_at_50%_10%,rgba(199,168,107,0.08),transparent_44%)] px-3 py-10 sm:px-4 sm:py-14" aria-labelledby="verse-heading">
-          <Container className="mx-auto max-w-4xl text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
-              {isEnglish ? 'Daily reflection' : 'تدبر اليوم'}
-            </p>
-            <h2 id="verse-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-              {isEnglish ? 'A verse to keep close' : 'آية للتدبر والعمل'}
-            </h2>
-            <blockquote className="mt-6 rounded-3xl border border-brand-gold/12 bg-black/15 p-6 sm:p-10" dir="rtl">
-              <p className="text-xl font-bold leading-loose text-brand-cream sm:text-3xl" style={{ fontFamily: 'var(--font-amiri)' }}>
-                “{dailyVerse}”
-              </p>
-              <cite className="mt-4 block text-sm not-italic text-brand-gold/55">
-                Surah Al-Isra — Verse 9
-              </cite>
-            </blockquote>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link href="/quran" className="rounded-xl bg-brand-gold px-6 py-3 text-sm font-bold text-brand-emeraldDeep hover:bg-brand-goldSoft">
-                {isEnglish ? 'Read Quran' : 'اقرأ القرآن'}
-              </Link>
-              <Link href="/adhkar" className="rounded-xl border border-brand-gold/25 px-6 py-3 text-sm text-brand-cream/75 hover:border-brand-gold hover:text-brand-gold">
-                {isEnglish ? 'Open Adhkar' : 'افتح الأذكار'}
-              </Link>
-            </div>
-          </Container>
-        </section>
       </main>
     </div>
   );

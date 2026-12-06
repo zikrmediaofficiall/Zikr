@@ -15,7 +15,7 @@ const read = (path) => {
 
 const navigationPath = "src/features/admin/config/navigation.ts";
 const navigation = read(navigationPath);
-const permissions = read("src/features/admin/services/permissions.ts");
+const permissions = read("src/lib/access/admin-permissions.ts");
 const layout = read("src/app/(ar)/admin/layout.tsx");
 const sidebar = read("src/features/admin/components/admin-sidebar.tsx");
 const adminService = read("src/features/admin/services/admin.ts");

@@ -14,7 +14,11 @@ assert.match(helper, /cache: "no-store"/);
 assert.match(helper, /return "unknown"/);
 assert.match(helper, /CACHE_TTL_MS/);
 assert.match(helper, /UNKNOWN_CACHE_TTL_MS/);
-assert.match(helper, /inFlightLookups/);
+// The Worker leaks a module-scope in-flight promise across requests (500
+// "promise was created by a request that has since ended"), so the helper must
+// cache resolved values only and never hold a pending lookup.
+assert.doesNotMatch(helper, /inFlightLookups/);
+assert.doesNotMatch(helper, /new Map<string, Promise/);
 assert.match(helper, /export async function getDatabasePublicationStates/);
 assert.match(helper, /BATCH_LOOKUP_SIZE/);
 assert.match(helper, /select=slug,published/);
@@ -53,7 +57,11 @@ const companionService = readFileSync("src/features/companions/services/companio
 const companionDetail = companionService.slice(companionService.indexOf("export async function getCompanionBySlug"));
 
 const companionDetailPage = readFileSync("src/app/(ar)/companions/[slug]/page.tsx", "utf8");
-assert.match(companionDetailPage, /export const dynamic = ["']force-dynamic["']/, "companion detail must render dynamically because publication and story reads use no-store");
+// Deliberate change: the detail page is prerendered at build from the published
+// companion list, so it no longer renders per request. Unknown or newly
+// published slugs still render on demand through dynamicParams.
+assert.match(companionDetailPage, /export const dynamic = ["']force-static["']/, "companion detail must be prerendered from the published list");
+assert.match(companionDetailPage, /export async function generateStaticParams/, "companion detail must enumerate its prerendered slugs");
 assert.doesNotMatch(companionDetailPage, /export const revalidate = 3600/, "companion detail must not declare ISR caching while its database reads are no-store");
 const companionListPage = readFileSync("src/app/(ar)/companions/page.tsx", "utf8");
 assert.match(companionListPage, /export const dynamic = ["']force-dynamic["']/, "companion list must render dynamically because publication verification uses no-store reads");

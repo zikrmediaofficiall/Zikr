@@ -77,6 +77,25 @@ export async function createClient() {
   });
 }
 
+/**
+ * Nav-only session read. Decodes the session cookie locally (no Auth round trip,
+ * no network) so the header and the mobile drawer can render the real account
+ * state on the first render instead of swapping it in after hydration.
+ */
+export async function getNavSessionUser(): Promise<{ id: string; email: string | null } | null> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user;
+    if (!user?.id) return null;
+    return { id: user.id, email: user.email ?? null };
+  } catch {
+    return null;
+  }
+}
+
 export async function getSupabaseUser() {
   const supabase = await createClient();
   const {

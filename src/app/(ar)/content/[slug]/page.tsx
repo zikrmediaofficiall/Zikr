@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 
 import {
   getPrimaryContentSource,
@@ -57,68 +57,36 @@ export default async function ContentDetails({
       )
     : null;
 
+  const facts = [item.category, item.content_type, item.author ? (isEnglish ? `Author: ${item.author}` : `المؤلف: ${item.author}`) : null, publishedDate ? (isEnglish ? `Published ${publishedDate}` : `نُشر ${publishedDate}`) : null].filter((v): v is string => Boolean(v && String(v).trim()));
+
   return (
-    <main
-      className="min-h-screen bg-brand-emeraldDeep text-brand-cream"
-      dir={isEnglish ? "ltr" : "rtl"}
+    <DetailShell
+      isEnglish={isEnglish}
+      groupId="know"
+      sectionHref="/library"
+      sectionLabel={isEnglish ? "Library" : "المكتبة"}
+      title={item.title}
+      facts={facts}
     >
-      <article className="mx-auto max-w-4xl px-4 py-12 md:px-8">
-        <Link
-          href="/library"
-          className="text-sm text-brand-gold/70 hover:text-brand-gold"
-        >
-          {isEnglish ? "← Back to library" : "← العودة إلى المكتبة"}
-        </Link>
-
-        <div className="mt-6 text-xs text-brand-gold/60">
-          {item.category} · {item.content_type}
-        </div>
-
-        <h1 className="mt-2 text-4xl font-bold leading-tight text-brand-gold">
-          {item.title}
-        </h1>
-
-        {(item.author || publishedDate) && (
-          <div className="mt-5 text-sm text-brand-cream/45">
-            {item.author
-              ? isEnglish
-                ? `Author: ${item.author}`
-                : `المؤلف: ${item.author}`
-              : ""}
-            {item.author && publishedDate ? " · " : ""}
-            {publishedDate
-              ? isEnglish
-                ? `Published ${publishedDate}`
-                : `نُشر ${publishedDate}`
-              : ""}
-          </div>
-        )}
-
+      <div dir={isEnglish ? "ltr" : "rtl"} className="space-y-8">
         {item.summary && (
-          <div className="mt-8 rounded-2xl border border-brand-gold/15 bg-black/20 p-5 leading-8 text-brand-cream/70">
-            {item.summary}
-          </div>
+          <DetailCard className="leading-8 text-brand-emeraldDeep/80">{item.summary}</DetailCard>
         )}
 
         {item.body ? (
-          <div className="prose prose-invert mt-10 max-w-none whitespace-pre-wrap text-lg leading-10 text-brand-cream/80">
-            {item.body}
-          </div>
+          <DetailCard className="whitespace-pre-wrap text-lg leading-10 text-brand-emeraldDeep/90">{item.body}</DetailCard>
         ) : (
-          <div className="mt-10 rounded-2xl border border-brand-gold/10 bg-black/15 p-6 text-brand-cream/55">
+          <DetailCard className="text-brand-emeraldDeep/60">
             {isEnglish
               ? "A full published text is not currently available in this language."
               : "لا يتوفر نص كامل منشور لهذه المادة حاليًا."}
-          </div>
+          </DetailCard>
         )}
 
         {item.tags && item.tags.length > 0 && (
-          <div className="mt-10 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {item.tags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-full border border-brand-gold/10 px-3 py-1 text-xs text-brand-cream/45"
-              >
+              <span key={tag} className="rounded-full border border-brand-gold/30 px-3 py-1 text-xs text-brand-emeraldDeep/60">
                 #{tag}
               </span>
             ))}
@@ -126,33 +94,25 @@ export default async function ContentDetails({
         )}
 
         {source && (
-          <section className="mt-10 rounded-2xl border border-brand-gold/15 bg-black/20 p-5">
-            <h2 className="font-bold text-brand-gold">
-              {isEnglish ? "Source & verification" : "المصدر والتوثيق"}
-            </h2>
-            <p className="mt-2 text-sm leading-7 text-brand-cream/55">
+          <DetailCard className="space-y-1">
+            <h2 className="font-bold text-[#8a6828]">{isEnglish ? "Source & verification" : "المصدر والتوثيق"}</h2>
+            <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/75">
               {isEnglish ? source.nameEn : source.nameAr}
               {source.reference ? ` · ${source.reference}` : ""}
               {source.author ? ` · ${source.author}` : ""}
             </p>
             {source.publisher && (
-              <p className="text-xs text-brand-cream/40">
-                {isEnglish ? "Publisher: " : "الناشر: "}{source.publisher}
-              </p>
+              <p className="text-xs text-brand-emeraldDeep/55">{isEnglish ? "Publisher: " : "الناشر: "}{source.publisher}</p>
             )}
             {source.license && (
-              <p className="text-xs text-brand-cream/40">
-                {isEnglish ? "License: " : "الترخيص: "}{source.license}
-              </p>
+              <p className="text-xs text-brand-emeraldDeep/55">{isEnglish ? "License: " : "الترخيص: "}{source.license}</p>
             )}
             {source.attribution && (
-              <p className="text-xs text-brand-cream/40">
-                {isEnglish ? "Attribution: " : "النسبة: "}{source.attribution}
-              </p>
+              <p className="text-xs text-brand-emeraldDeep/55">{isEnglish ? "Attribution: " : "النسبة: "}{source.attribution}</p>
             )}
-          </section>
+          </DetailCard>
         )}
-      </article>
-    </main>
+      </div>
+    </DetailShell>
   );
 }

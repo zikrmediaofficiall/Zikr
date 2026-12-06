@@ -8,7 +8,7 @@ const migrationPath = resolve(
   "supabase/migrations/20261030050000_admin_rbac_permission_scope.sql",
 );
 const migration = readFileSync(migrationPath, "utf8");
-const permissionService = readFileSync(resolve(process.cwd(), "src/features/admin/services/permissions.ts"), "utf8");
+const permissionService = readFileSync(resolve(process.cwd(), "src/lib/access/admin-permissions.ts"), "utf8");
 const publicRpcMigration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261030100000_admin_public_rpc_invoker.sql"),
   "utf8",

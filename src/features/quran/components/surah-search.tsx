@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { useLanguage } from "@/components/layout/language-provider";
 import { Badge } from "@/components/ui/badge";
+import { surahHref } from "@/lib/content/surah-pages";
 
 interface Surah {
   number: number;
@@ -78,7 +79,7 @@ export function SurahSearch({ initialSurahs }: { initialSurahs: Surah[] }) {
           {filteredSurahs.map(surah => (
             <Link
               key={surah.number}
-              href={`/quran/${surah.number}`}
+              href={surahHref(surah.number)}
               style={{
                 contentVisibility: "auto",
                 containIntrinsicSize: "0 104px",

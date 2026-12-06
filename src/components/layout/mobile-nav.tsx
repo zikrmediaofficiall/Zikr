@@ -4,20 +4,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import * as Icons from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { ICON_REGISTRY, resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";
 import { logoutAction } from "@/app/(ar)/auth/actions";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
+import { isKidsPlayRoute } from "@/lib/navigation/kids-routes";
 import { useLanguage } from "./language-provider";
+import { useAuthState } from "./auth-state-provider";
 
-type MobileNavProps = { isAuthenticated?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; inApp?: boolean };
+type MobileNavProps = { hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; inApp?: boolean };
 
 type IconName = string;
 
 function resolveIcon(name?: IconName): LucideIcon {
-  if (!name) return Icons.Circle;
-  const candidate = (Icons as unknown as Record<string, unknown>)[name];
-  return (typeof candidate === "function" || (typeof candidate === "object" && candidate !== null)) ? (candidate as LucideIcon) : Icons.Circle;
+  return resolveCatalogIcon(name);
 }
 
 const utilityLinks = [
@@ -32,18 +32,21 @@ const utilityLinks = [
   { href: "/terms", ar: "الشروط والأحكام", en: "Terms", icon: "ClipboardList" },
 ];
 
+// The plan's bottom bar: five paths into the seven sections, in reading order.
+// Each tab opens its section page; "group" lets the tab stay lit on any page inside it.
 const bottomLinks = [
-  { href: "/", ar: "الرئيسية", en: "Home", icon: "House" },
-  { href: "/quran", ar: "القرآن", en: "Quran", icon: "BookOpen" },
-  { href: "/adhkar", ar: "الأذكار", en: "Adhkar", icon: "MoonStar" },
-  { href: "/prayer-times", ar: "الصلاة", en: "Prayer", icon: "Clock3" },
+  { href: "/sections/read", group: "read", ar: "اقرأ", en: "Read", icon: "BookOpen" },
+  { href: "/sections/remember", group: "remember", ar: "اذكر", en: "Remember", icon: "MoonStar" },
+  { href: "/sections/worship", group: "worship", ar: "اعبد", en: "Worship", icon: "Clock3" },
+  { href: "/kids", group: "kids", ar: "الأطفال", en: "Kids", icon: "Sparkle" },
+  { href: "/sections/mine", group: "mine", ar: "أدواتي", en: "My tools", icon: "Settings2" },
 ];
 
 function isCurrentPath(pathname: string, href: string) {
   return pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
 }
 
-export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOrder = [], labelOverrides, inApp = false }: MobileNavProps) {
+export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides, inApp = false }: MobileNavProps) {
   const pathname = usePathname() ?? "/";
   const { isEnglish, dir } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -54,13 +57,7 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const hiddenHrefSet = useMemo(() => new Set(hiddenHrefs), [hiddenHrefs]);
   const sectionOrderIndex = useMemo(() => new Map(sectionOrder.map((key, index) => [key, index])), [sectionOrder]);
-  const visibleBottomLinks = bottomLinks
-    .filter((item) => !hiddenHrefSet.has(item.href))
-    .sort((a, b) => {
-      if (a.href === "/") return -1;
-      if (b.href === "/") return 1;
-      return (sectionOrderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (sectionOrderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER);
-    });
+  const visibleBottomLinks = bottomLinks.filter((item) => !hiddenHrefSet.has(item.href));
   const catalogGroups = useMemo(() => SITE_CATALOG.map((group) => ({
     ...group,
     items: group.items
@@ -165,13 +162,16 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
     };
   }, [open]);
 
-  // Opening the menu must never wait for a Supabase session request. Auth actions
-  // are handled by the dedicated auth controls; this navigation remains instant.
-  const showAuthenticated = isAuthenticated;
+  // Opening the menu must never wait for a Supabase session request. The drawer
+  // reads the same AuthStateProvider value as the header, so a signed-in visitor
+  // can never see "sign in" here while the header shows the account.
+  const { user } = useAuthState();
+  const showAuthenticated = Boolean(user);
+  const authUnknown = user === undefined;
   const isNavigationExcluded =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/auth") ||
-    pathname.startsWith("/kids");
+    isKidsPlayRoute(pathname);
 
   if (isNavigationExcluded) return null;
 
@@ -209,7 +209,7 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
                 className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-brand-gold/15 text-brand-gold hover:bg-brand-gold/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold"
                 aria-label={isEnglish ? "Close" : "إغلاق"}
               >
-                <Icons.X className="h-5 w-5" aria-hidden="true" />
+                <ICON_REGISTRY.X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -219,7 +219,7 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
                   {isEnglish ? "Find a section or tool" : "ابحث عن قسم أو أداة"}
                 </label>
                 <div className="flex items-center gap-2">
-                  <Icons.Search className="h-4 w-4 shrink-0 text-brand-cream/45" aria-hidden="true" />
+                  <ICON_REGISTRY.Search className="h-4 w-4 shrink-0 text-brand-cream/45" aria-hidden="true" />
                   <input
                     ref={searchInputRef}
                     id="mobile-platform-menu-search"
@@ -249,14 +249,16 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
                 onClick={() => setOpen(false)}
                 className="mb-4 flex min-h-12 items-center gap-3 rounded-2xl border border-brand-gold/30 bg-brand-gold/10 px-3 text-sm font-bold text-brand-gold hover:bg-brand-gold/15"
               >
-                <Icons.Grid3X3 className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <ICON_REGISTRY.Grid3X3 className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">{isEnglish ? "All sections and tools" : "كل الأقسام والأدوات"}</span>
-                <Icons.ChevronLeft className={["h-4 w-4 shrink-0", dir === "rtl" ? "rotate-180" : ""].join(" ")} aria-hidden="true" />
+                <ICON_REGISTRY.ChevronLeft className={["h-4 w-4 shrink-0", dir === "rtl" ? "rotate-180" : ""].join(" ")} aria-hidden="true" />
               </Link>
               <div className="mb-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-3">
-                {showAuthenticated ? (
+                {authUnknown ? (
+                  <div aria-hidden="true" className="h-10 animate-pulse rounded-lg bg-brand-gold/10" />
+                ) : showAuthenticated ? (
                   <div className="flex items-center gap-2">
-                    <Icons.UserCircle2 className="h-5 w-5 text-brand-gold" aria-hidden="true" />
+                    <ICON_REGISTRY.UserCircle2 className="h-5 w-5 text-brand-gold" aria-hidden="true" />
                     <Link href="/profile" onClick={() => setOpen(false)} className="min-h-10 flex-1 content-center text-sm font-semibold text-brand-gold">
                       {isEnglish ? "My profile" : "الملف الشخصي"}
                     </Link>
@@ -268,7 +270,7 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
                   </div>
                 ) : (
                   <Link href="/auth/login" onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
-                    <Icons.LogIn className="h-5 w-5" aria-hidden="true" />
+                    <ICON_REGISTRY.LogIn className="h-5 w-5" aria-hidden="true" />
                     {isEnglish ? "Sign in" : "تسجيل الدخول"}
                   </Link>
                 )}
@@ -303,7 +305,7 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
                         <span className="inline-flex min-w-7 items-center justify-center rounded-full border border-brand-cream/10 px-2 py-1 text-[10px] tabular-nums text-brand-cream/65">
                           {group.visibleItems.length}
                         </span>
-                        <Icons.ChevronDown className={["h-4 w-4 shrink-0 transition-transform", expanded ? "rotate-180 text-brand-gold" : "text-brand-cream/50"].join(" ")} aria-hidden="true" />
+                        <ICON_REGISTRY.ChevronDown className={["h-4 w-4 shrink-0 transition-transform", expanded ? "rotate-180 text-brand-gold" : "text-brand-cream/50"].join(" ")} aria-hidden="true" />
                       </button>
 
                       {expanded ? (
@@ -371,6 +373,19 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
         document.body,
       ) : null}
 
+      <button
+        type="button"
+        ref={menuButtonRef}
+        onClick={() => setOpen(true)}
+        aria-expanded={open}
+        aria-label={isEnglish ? "Open the menu" : "فتح القائمة"}
+        aria-haspopup="dialog"
+        aria-controls="mobile-navigation-dialog"
+        className="rounded-xl p-2 text-brand-cream/75 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold lg:hidden"
+      >
+        <ICON_REGISTRY.Menu className="h-5 w-5" aria-hidden="true" />
+      </button>
+
       <nav
         data-mobile-nav
         aria-label={isEnglish ? "Primary mobile navigation" : "التنقل السفلي"}
@@ -380,7 +395,10 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
         <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           {visibleBottomLinks.map((item) => {
             const Icon = resolveIcon(item.icon);
-            const current = isCurrentPath(pathname, item.href);
+            const bottomGroup = SITE_CATALOG.find((group) => group.id === item.group);
+            const current =
+              isCurrentPath(pathname, item.href) ||
+              Boolean(bottomGroup?.items.some((entry) => isCurrentPath(pathname, entry.href)));
             return (
               <Link
                 key={item.href}
@@ -396,18 +414,6 @@ export function MobileNav({ isAuthenticated = false, hiddenHrefs = [], sectionOr
               </Link>
             );
           })}
-          <button
-            type="button"
-            ref={menuButtonRef}
-            onClick={() => setOpen(true)}
-            aria-expanded={open}
-            aria-haspopup="dialog"
-            aria-controls="mobile-navigation-dialog"
-            className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10px] font-semibold text-brand-cream/65 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold"
-          >
-            <Icons.Menu className="h-5 w-5" aria-hidden="true" />
-            <span>{isEnglish ? "More" : "المزيد"}</span>
-          </button>
         </div>
       </nav>
     </>

@@ -23,7 +23,7 @@ export async function QuranCatalogPage({ showHeader = true }: { showHeader?: boo
     }
 
     return (
-      <Container className="space-y-8 py-12">
+      <Container className={showHeader ? "space-y-8 py-12" : "space-y-6 pb-12 pt-2"}>
         {showHeader ? <QuranPageHeader /> : null}
 
         {isSupabaseConfigured() ? (

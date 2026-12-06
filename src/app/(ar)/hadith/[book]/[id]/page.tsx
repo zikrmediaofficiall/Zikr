@@ -1,12 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BookmarkButton } from '@/features/quran/components/bookmark-button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Container } from '@/components/ui/container';
+import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
 import { getHadithByNumber } from '@/features/hadith/services/hadith';
 import { resolveHadithDisplay } from '@/features/hadith/types/hadith';
-import { Button } from '@/components/ui/button';
-import { ChevronLeft } from 'lucide-react';
 import { ShareButton } from '@/components/ui/share-button';
 import Link from 'next/link';
 import { pageMetadata, siteConfig } from '@/lib/site';
@@ -55,59 +52,57 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
   const bookName = book?.name ?? bookSlug;
   const total = book?.total ?? 0;
 
+  const title = isEnglish ? `Hadith ${h.number}` : `حديث رقم ${h.number}`;
+
   return (
-    <Container className='py-12 max-w-4xl' dir={isEnglish ? "ltr" : "rtl"}>
-      <Link href={`/hadith/${bookSlug}`}>
-        <Button variant="ghost" className="mb-6">
-          <ChevronLeft className="ml-2 h-4 w-4" />
-          {isEnglish ? "Back to collection" : "العودة للكتاب"}
-        </Button>
-      </Link>
-
-      <Card className="shadow-lg">
-        <CardHeader className="border-b bg-muted/30">
-          <CardTitle className='text-2xl text-brand-gold text-center'>{isEnglish ? `Hadith ${h.number}` : `حديث رقم ${h.number}`}</CardTitle>
-        </CardHeader>
-        <CardContent className="p-8">
-          <div className="space-y-8">
-            <p className={`text-3xl leading-relaxed ${display.contentLocale === "en" ? "text-left" : "text-right"} font-arabic`} dir={display.contentLocale === "en" ? "ltr" : "rtl"}>
-              {display.text}
+    <DetailShell
+      isEnglish={isEnglish}
+      groupId="remember"
+      sectionHref="/hadith"
+      sectionLabel={isEnglish ? "Hadith" : "الحديث الشريف"}
+      title={title}
+      subtitle={bookName !== bookSlug ? bookName : null}
+    >
+      <div dir={isEnglish ? "ltr" : "rtl"} className="space-y-6">
+        <DetailCard className="space-y-6 bg-[#fdfaf3]">
+          <p
+            className="text-2xl leading-[2.3] text-brand-emeraldDeep sm:text-3xl"
+            dir={display.contentLocale === "en" ? "ltr" : "rtl"}
+            style={display.contentLocale === "en" ? undefined : { fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
+          >
+            {display.text}
+          </p>
+          {display.usedArabicFallback && (
+            <p role="note" className="text-sm leading-6 text-[#8a6828]">
+              English translation unavailable. Showing the original Arabic text.
             </p>
-            {display.usedArabicFallback && (
-              <p role="note" className="text-sm leading-6 text-amber-700 dark:text-amber-300">
-                English translation unavailable — showing the original Arabic text.
-              </p>
-            )}
-
-            <div className='flex items-center justify-between pt-6 border-t'>
-              <div className="flex gap-4">
-                <BookmarkButton keyRef={`hadith:${bookSlug}:${h.number}`} itemType="hadith" />
-                <ShareButton
-                  title={isEnglish ? `Hadith ${h.number}` : `حديث رقم ${h.number}`}
-                  text={display.text}
-                  label={isEnglish ? "Share" : "مشاركة"}
-                  sharedLabel={isEnglish ? "Share sheet opened." : "تم فتح خيارات المشاركة."}
-                  copiedLabel={isEnglish ? "Hadith text and link copied." : "تم نسخ الحديث والرابط."}
-                  errorLabel={isEnglish ? "Could not share or copy the link." : "تعذرت مشاركة الحديث أو نسخ الرابط."}
-                />
-              </div>
-
-              <div className="text-sm text-muted-foreground">
-                {isEnglish ? "Collection: " : "المصدر: "}{bookSlug}
-              </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-gold/20 pt-5">
+            <div className="flex gap-4">
+              <BookmarkButton keyRef={`hadith:${bookSlug}:${h.number}`} itemType="hadith" />
+              <ShareButton
+                title={title}
+                text={display.text}
+                label={isEnglish ? "Share" : "مشاركة"}
+                sharedLabel={isEnglish ? "Share sheet opened." : "تم فتح خيارات المشاركة."}
+                copiedLabel={isEnglish ? "Hadith text and link copied." : "تم نسخ الحديث والرابط."}
+                errorLabel={isEnglish ? "Could not share or copy the link." : "تعذرت مشاركة الحديث أو نسخ الرابط."}
+              />
             </div>
+            <Link href={`/hadith/${bookSlug}`} className="text-sm font-semibold text-[#8a6828] hover:underline">
+              {isEnglish ? "Back to collection" : "العودة للكتاب"}
+            </Link>
           </div>
-        </CardContent>
-      </Card>
+        </DetailCard>
 
       <div className='flex items-center justify-between gap-3 pt-4'>
         {num > 1 ? (
-          <Link href={`/hadith/${bookSlug}/${num - 1}`} className='text-sm text-brand-gold hover:underline'>
+          <Link href={`/hadith/${bookSlug}/${num - 1}`} className='text-sm font-semibold text-[#8a6828] hover:underline'>
             {isEnglish ? '← Previous hadith' : '→ الحديث السابق'}
           </Link>
         ) : <span />}
         {total === 0 || num < total ? (
-          <Link href={`/hadith/${bookSlug}/${num + 1}`} className='text-sm text-brand-gold hover:underline'>
+          <Link href={`/hadith/${bookSlug}/${num + 1}`} className='text-sm font-semibold text-[#8a6828] hover:underline'>
             {isEnglish ? 'Next hadith →' : '← الحديث التالي'}
           </Link>
         ) : <span />}
@@ -132,6 +127,7 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
           }),
         }}
       />
-    </Container>
+      </div>
+    </DetailShell>
   );
 }

@@ -8,12 +8,15 @@ const UNKNOWN_CACHE_TTL_MS = 5_000;
 const BATCH_LOOKUP_SIZE = 40;
 type CacheEntry = { state: DatabasePublicationState; expiresAt: number };
 const publicationStateCache = new Map<string, CacheEntry>();
-const inFlightLookups = new Map<string, Promise<DatabasePublicationState>>();
 
 /**
  * Resolve an authoritative publication state for a known offline/static slug.
- * Callers must first confirm that a fallback record exists; the bounded cache
- * and in-flight map prevent repeated public misses from amplifying service-role reads.
+ * Callers must first confirm that a fallback record exists; the bounded value
+ * cache prevents repeated public misses from amplifying service-role reads.
+ * Values only: a promise cached at module scope outlives the request that
+ * created it, and a Worker isolate that is reused across requests throws
+ * "promise was created by a request that has since ended" when a later request
+ * awaits it.
  */
 export async function getDatabasePublicationState(
   table: PublicContentTable,
@@ -25,9 +28,6 @@ export async function getDatabasePublicationState(
   const cacheKey = table + ":" + cleanSlug;
   const cached = publicationStateCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.state;
-  const pending = inFlightLookups.get(cacheKey);
-  if (pending) return pending;
-
   const lookup = (async (): Promise<DatabasePublicationState> => {
     try {
       const rows = await supabaseServerAdminRequest<Array<{ published: boolean | null }>>(
@@ -42,14 +42,13 @@ export async function getDatabasePublicationState(
     }
   })();
 
-  inFlightLookups.set(cacheKey, lookup);
   try {
     const state = await lookup;
     const ttl = state === "unknown" ? UNKNOWN_CACHE_TTL_MS : CACHE_TTL_MS;
     publicationStateCache.set(cacheKey, { state, expiresAt: Date.now() + ttl });
     return state;
-  } finally {
-    inFlightLookups.delete(cacheKey);
+  } catch {
+    return "unknown";
   }
 }
 
@@ -65,7 +64,6 @@ export async function getDatabasePublicationStates(
   const cleanSlugs = [...new Set(slugs.map((slug) => slug.trim()).filter(Boolean))];
   const states = new Map<string, DatabasePublicationState>();
   const unresolved: string[] = [];
-  const pendingReads: Promise<void>[] = [];
 
   for (const slug of cleanSlugs) {
     const cacheKey = table + ":" + slug;
@@ -75,17 +73,8 @@ export async function getDatabasePublicationStates(
       continue;
     }
 
-    const pending = inFlightLookups.get(cacheKey);
-    if (pending) {
-      pendingReads.push(pending.then((state) => {
-        states.set(slug, state);
-      }));
-    } else {
-      unresolved.push(slug);
-    }
+    unresolved.push(slug);
   }
-
-  await Promise.all(pendingReads);
 
   for (let offset = 0; offset < unresolved.length; offset += BATCH_LOOKUP_SIZE) {
     const batch = unresolved.slice(offset, offset + BATCH_LOOKUP_SIZE);
@@ -120,13 +109,6 @@ export async function getDatabasePublicationStates(
       }
     })();
 
-    const pendingBySlug = new Map<string, Promise<DatabasePublicationState>>();
-    for (const slug of batch) {
-      const pending = lookup.then((batchStates) => batchStates.get(slug) ?? "unknown");
-      pendingBySlug.set(slug, pending);
-      inFlightLookups.set(table + ":" + slug, pending);
-    }
-
     const batchStates = await lookup;
     for (const slug of batch) {
       const state = batchStates.get(slug) ?? "unknown";
@@ -134,9 +116,6 @@ export async function getDatabasePublicationStates(
       const cacheKey = table + ":" + slug;
       publicationStateCache.set(cacheKey, { state, expiresAt: Date.now() + ttl });
       states.set(slug, state);
-      if (inFlightLookups.get(cacheKey) === pendingBySlug.get(slug)) {
-        inFlightLookups.delete(cacheKey);
-      }
     }
   }
 
