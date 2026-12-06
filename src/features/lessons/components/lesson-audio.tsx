@@ -29,7 +29,7 @@ export function LessonAudio({ example }: { example: LessonAudioExample }) {
       {example.note ? <p className="mt-1 text-sm leading-7 text-brand-emeraldDeep/80">{example.note}</p> : null}
       <audio controls preload="none" src={url} className="mt-3 w-full" />
       <p className="mt-2 text-[11px] leading-6 text-brand-emeraldDeep/55">
-        تلاوة: محمود خليل الحصري — سورة {example.surah}، الآية {example.ayah}
+        تلاوة: محمود خليل الحصري — سورة {example.name ?? example.surah}، الآية {example.ayah}
       </p>
     </section>
   );

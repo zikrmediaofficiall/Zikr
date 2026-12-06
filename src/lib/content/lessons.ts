@@ -7,7 +7,7 @@
 export type LessonRule = { title: string; body: string };
 
 /** A recitation that demonstrates the lesson's rule, played from the ayah audio. */
-export type LessonAudioExample = { surah: number; ayah: number; note?: string };
+export type LessonAudioExample = { surah: number; ayah: number; name?: string; note?: string };
 
 /** One multiple-choice check on the lesson's own text. `answer` indexes `options`. */
 export type LessonQuestion = { q: string; options: string[]; answer: number; why?: string };
