@@ -32,11 +32,11 @@ export default async function PlansPage() {
         </header>
 
         {!loggedIn ? (
-          <section className="rounded-2xl border border-brand-gold/25 bg-[#0a1512] p-6 text-center text-brand-cream/70">
+          <section className="rounded-2xl border border-brand-gold/25 bg-white p-6 text-center text-brand-cream/70">
             سجّل الدخول الأول عشان نقدر نحفظ خطتك وتقدمك.
           </section>
         ) : plan && today ? (
-          <section className="space-y-4 rounded-2xl border border-brand-gold/25 bg-[#0a1512] p-6">
+          <section className="space-y-4 rounded-2xl border border-brand-gold/25 bg-white p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-bold text-brand-gold">{plan.title}</h2>
               <span className="text-sm text-brand-cream/60">
@@ -62,15 +62,15 @@ export default async function PlansPage() {
             </div>
           </section>
         ) : (
-          <section className="rounded-2xl border border-brand-gold/25 bg-[#0a1512] p-6">
+          <section className="rounded-2xl border border-brand-gold/25 bg-white p-6">
             <h2 className="mb-3 text-lg font-bold text-brand-gold">ابدأ خطة</h2>
             <form action={createPlanAction} className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm text-brand-cream/70">
                 الهدف
                 <select name="kind" className="mt-1 w-full rounded-lg border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream">
-                  <option value="khatm" className="bg-[#0a1512]">ختمة المصحف كاملة</option>
-                  <option value="juz" className="bg-[#0a1512]">حفظ جزء</option>
-                  <option value="surah" className="bg-[#0a1512]">حفظ سورة</option>
+                  <option value="khatm" className="bg-white">ختمة المصحف كاملة</option>
+                  <option value="juz" className="bg-white">حفظ جزء</option>
+                  <option value="surah" className="bg-white">حفظ سورة</option>
                 </select>
               </label>
               <label className="text-sm text-brand-cream/70">
@@ -80,8 +80,8 @@ export default async function PlansPage() {
               <label className="text-sm text-brand-cream/70">
                 السرعة
                 <select name="pace" className="mt-1 w-full rounded-lg border border-brand-cream/15 bg-transparent px-3 py-2 text-brand-cream">
-                  <option value="days" className="bg-[#0a1512]">عدد أيام الخطة</option>
-                  <option value="pages" className="bg-[#0a1512]">صفحات في اليوم</option>
+                  <option value="days" className="bg-white">عدد أيام الخطة</option>
+                  <option value="pages" className="bg-white">صفحات في اليوم</option>
                 </select>
               </label>
               <label className="text-sm text-brand-cream/70">
