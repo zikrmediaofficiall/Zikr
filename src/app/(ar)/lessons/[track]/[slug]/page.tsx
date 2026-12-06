@@ -78,7 +78,7 @@ export default async function LessonPage({
 
       {lesson.audio ? <LessonAudio example={lesson.audio} /> : null}
 
-      {lesson.drill ? <LessonRecorder /> : null}
+      {lesson.drill ? <LessonRecorder example={lesson.audio ?? undefined} /> : null}
 
       <LessonDoneBadge track={parent.track} slug={lesson.slug} />
 
